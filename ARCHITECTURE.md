@@ -149,7 +149,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 
 | Package | Version | Why |
 |---|---|---|
-| supabase (CLI) | 3.1.0 | Migrations, Postgres functions, type generation, pgTAP tests. Local stack needs Docker |
+| supabase (CLI) | 3.1.0 | Migrations, Postgres functions, type generation, pgTAP tests, run against a hosted free dev project (no Docker) |
 | eas-cli | 27.10.0 | Cloud iOS/Android builds (EAS Build, a service) |
 
 **Later slices (approve now or when we reach them)**
