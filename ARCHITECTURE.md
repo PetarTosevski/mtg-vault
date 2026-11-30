@@ -18,7 +18,7 @@ notetaker, dualityheart and Matière Atelier.
 
 ## Status
 
-Spec phase (started 2026-11-30). The user is writing the full spec; nothing is
+Spec phase (started 2026-11-30). The spec is the Night Vault canvas plus the decisions below; nothing is
 built yet. The conversation is logged in beads (`bd list --type decision`,
 `bd list --label question`).
 
