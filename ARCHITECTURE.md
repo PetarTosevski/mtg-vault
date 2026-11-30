@@ -64,6 +64,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | History | Keep a history of every movement, sale and trade | user |
 | 2026-11-30 | App stack | Expo (React Native) + TypeScript for phones, VisionCamera + on-device ML Kit text recognition, SQLite on device, EAS Build for iOS; libraries signed off before install | user |
 | 2026-11-30 | Web and desktop | Expo builds everything now (phones and web; desktop uses the web build). A separate desktop-first website is planned for later; logic stays in core and shared hooks so only views are rebuilt | user |
+| 2026-11-30 | Design features | Target and estimated Commander bracket (Game Changers); deck role checks from Scryfall Tagger lists fetched weekly; goldfish playtest; offline Scryfall-style search plus location keys; collection stats; 'for trade' flag and Trade pile; 'fits these decks'; Batch and Single scan, torch, xN; deck views and per-deck export; binder tabs, filter, foil marker; nav Vault / Binders / Scan / Build / Me | user (agreed) |
 | 2026-11-30 | Engineering rules | Rulebook adapted from the other projects; beads for tasks and the discussion log | user |
 
 ## Proposed (not approved)
