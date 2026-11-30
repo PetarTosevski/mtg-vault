@@ -93,7 +93,7 @@ apps/
 docs/best-practices.md   the rulebook
 ```
 
-## Proposed libraries (pending sign-off, checked on npm 2026-11-30)
+## Libraries (approved 2026-11-30, checked on npm that day)
 
 Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK 58 pins the React Native family; those versions are Expo's, not ours.
 
