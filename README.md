@@ -1,4 +1,4 @@
-# mtg-deckbuilder
+# mtg-vault
 
 MTG Vault: a Magic: The Gathering collection manager and deck builder for
 phone, web and desktop, built around where each physical card actually is.

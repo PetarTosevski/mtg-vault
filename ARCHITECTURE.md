@@ -26,7 +26,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 
 | Date | Topic | Decision | By |
 |---|---|---|---|
-| 2026-11-30 | Repository | `PetarTosevski/mtg-deckbuilder`, private, default branch `master` | user |
+| 2026-11-30 | Repository | `PetarTosevski/mtg-vault` (created as `mtg-deckbuilder`, renamed the same day), private, default branch `master`; beads data syncs to its own private repo `PetarTosevski/mtg-vault-beads`, as in Matière, so Dolt refs never reach the app repo | user |
 | 2026-11-30 | Platforms | One app for phone, web and desktop; holds the user's entire collection | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
