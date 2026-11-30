@@ -62,13 +62,13 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
 | 2026-11-30 | History | Keep a history of every movement, sale and trade | user |
+| 2026-11-30 | App stack | Expo (React Native) + TypeScript for phones, VisionCamera + on-device ML Kit text recognition, SQLite on device, EAS Build for iOS; libraries signed off before install | user |
 | 2026-11-30 | Engineering rules | Rulebook adapted from the other projects; beads for tasks and the discussion log | user |
 
 ## Proposed (not approved)
 
 | Topic | Proposal |
 |---|---|
-| App stack | Revised 2026-11-30 (app is mainly phone-based): Expo (React Native) + TypeScript for iOS, Android and web; desktop uses the web app. Continuous scanning via real-time camera frames and on-device text recognition; native gestures for the binder page turn; SQLite on device. Earlier proposal (React web app + Capacitor + Tauri) kept as the alternative |
 | Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card action UI | Desktop hover, mobile tap or long-press sheet |
