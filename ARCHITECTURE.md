@@ -1,0 +1,68 @@
+# MTG Vault: Architecture (draft)
+
+A Magic: The Gathering collection manager and deck builder for phone, web and
+desktop. Every card is a physical copy in a physical place (a deck, a binder
+pocket, a bulk box), so the app answers "what do I own and where is it", and
+the deck builder works from that.
+
+Visual spec: the Claude Design canvas "Night Vault"
+(https://claude.ai/artifact/EwNERZDB2mHpHYuAUrxDyP): mobile collection home,
+scan, binder (page turn) and deck builder; desktop collection and deck
+builder. It will be improved as we build.
+
+## Engineering rules
+
+Binding rules (SOLID layering, error codes, validation, the event log, UI,
+testing, tooling, workflow) live in `docs/best-practices.md`, adapted from
+notetaker, dualityheart and Matière Atelier.
+
+## Status
+
+Spec phase (started 2026-11-30). The user is writing the full spec; nothing is
+built yet. The conversation is logged in beads (`bd list --type decision`,
+`bd list --label question`).
+
+## Decided
+
+| Date | Topic | Decision | By |
+|---|---|---|---|
+| 2026-11-30 | Repository | `PetarTosevski/mtg-deckbuilder`, private, default branch `master` | user |
+| 2026-11-30 | Platforms | One app for phone, web and desktop; holds the user's entire collection | user |
+| 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
+| 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
+| 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
+| 2026-11-30 | History | Keep a history of every movement, sale and trade | user |
+| 2026-11-30 | Engineering rules | Rulebook adapted from the other projects; beads for tasks and the discussion log | user |
+
+## Proposed (not approved)
+
+| Topic | Proposal |
+|---|---|
+| App stack | One React + TypeScript web app, wrapped with Capacitor (iOS/Android) and Tauri (desktop). Chosen over React Native because the design is HTML/CSS and the binder page turn and drag-heavy desktop deck builder are easier on the web; Capacitor gives native camera and on-device text recognition |
+| Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
+| Scanning | On-device text recognition of the name line plus the set code and collector number, fuzzy-matched against the local catalog; the printing picker handles the rest |
+| Storage and sync | Store everything on the device first (SQLite), sync through a small backend, so scanning works offline and the phone's scans appear on desktop |
+| Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
+| Card actions | Desktop hover, mobile tap or long-press sheet. Send to deck / binder / bulk (a move); Sold (optional price, buyer); Traded (links the cards that came in); maybe Lent. Multi-select for batches |
+| Removed card's pocket | Left empty (like the real binder) rather than shifting the rest up |
+| Auto-sort | Previews the new layout and lists the physical moves to make |
+
+## Proposed layout (pnpm monorepo, pending stack approval)
+
+```
+packages/
+  protocol/          zod schemas: cards, copies, locations, events, imports
+  core/              framework-free domain: event log, location model,
+                     binders, decks, deck checks; ports + contract suites
+  catalog-scryfall/  CardCatalog over Scryfall bulk data
+  ...                storage, recognizer, price and sync adapters
+apps/
+  web/               React app (also the UI inside the mobile and desktop shells)
+  mobile/            Capacitor shell
+  desktop/           Tauri shell
+docs/best-practices.md   the rulebook
+```
+
+## Open questions
+
+Tracked as beads issues labelled `question` (`bd list --label question`).

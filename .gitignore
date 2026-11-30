@@ -5,3 +5,16 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Node
+node_modules/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# Local agent-tool state
+.omc/

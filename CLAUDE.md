@@ -1,8 +1,44 @@
-# Project Instructions for AI Agents
+# CLAUDE.md
 
-This file provides instructions and context for AI coding agents working on this project.
+The full project instructions are in `AGENTS.md`; read it before any task.
+The rulebook is `docs/best-practices.md`; read the sections that apply before
+changing code. Decisions and the stack proposal: `ARCHITECTURE.md`.
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
+## Binding rules (copy of AGENTS.md; keep identical)
+
+Top rules, verbatim from `docs/best-practices.md`. The full rulebook there
+(architecture/SOLID, code, errors, data, security, UI, testing, tooling and
+workflow, each with its reason and enforcement) is binding too; read the
+sections that apply before you change code. Keep this list identical in
+`AGENTS.md` and `CLAUDE.md`.
+
+1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, the DOM, Capacitor, Tauri, Node APIs or a database driver.
+2. Core depends on small ports (`CardCatalog`, `EventStore`, `Clock`, `IdGenerator`, later `PriceSource`, `CardRecognizer`, `SyncTransport`), passed in by a composition root. No `Date.now()`, `Math.random()` or global singletons in core.
+3. New card sources, storage backends, platforms and recognizers are added as new modules implementing a port, never by adding a `switch` or `if (platform === ...)` to core.
+4. Every implementation of a port passes that port's contract suite. One suite per port, shared by all implementations.
+5. Expected failures throw `VaultError` with a code from `packages/core/src/errors.ts` (one `as const` object per domain). Programming errors are never wrapped. Tests and UI check the code, never the message text.
+6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, messages between native shell and web view.
+7. Persisted data (events, settings, cached card data) carries `schemaVersion`; readers dispatch on it. Change a shape by widen → migrate → narrow.
+8. The collection is an append-only event log. Where every copy is, binder layouts, deck contents and totals are derived from it. Corrections and undo are new events, never silent edits.
+9. Every owned copy is in exactly one place at a time (a deck, a binder slot, a bulk box, unfiled) until it leaves the collection (sold, traded, lost). A move is one event; no copy is ever in two places or silently gone.
+10. Identify cards by Scryfall ids (printing id for a copy, oracle id for "the same card"), never by name. Money is integer minor units plus an ISO currency code, never floats; prices are snapshots with source and date.
+11. Commands send intents (move copy X to slot Y), never a client-computed snapshot of a whole binder or deck. Applying an event is idempotent: replaying or syncing it twice never duplicates a copy.
+12. Strict TypeScript plus the typed lint rules (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). Lint and typecheck errors block a change.
+13. Run `pnpm check` (lint, typecheck, tests) before calling any task done; coverage thresholds are only raised.
+14. Dependencies: pinned exact versions published ≥ 2 weeks ago (`minimumReleaseAge`); ask before adding a dependency, service or framework.
+15. Work in tracer bullets tracked in beads: each issue is a thin end-to-end slice with acceptance criteria, and it is done only when they pass. Never guess product behaviour the user has not specified: ask.
+
+## Project rules (copy of AGENTS.md; keep identical)
+
+- **Commits:** commit after every finished change (`pnpm check` green once the workspace exists), without asking, one focused commit per change (W6). The author is petar (the existing git config). Never add a `Co-Authored-By` trailer; the `commit-msg` hook rejects it (W5).
+- **Pushing:** never push (git or `bd dolt push`) unless the user asks.
+- These override the conservative commit default in the beads block below.
+- **Task tracking:** `bd` (beads) for all tasks, `bd remember` for persistent knowledge. No markdown TODO lists.
+- **Discussion log (W3):** every decision from the spec conversation is a beads `decision` issue (date, what, why, decided by the user or only proposed); every open question is an open issue labelled `question`. Keep the summary table in `ARCHITECTURE.md` in step.
+- **Unspecified behaviour (W4):** never guess; ask the user. Discuss in prose and bounce ideas; no multiple-choice menus.
+- **Stack:** nothing is approved yet beyond TypeScript and pnpm. The proposal lives in `ARCHITECTURE.md`; don't scaffold or add dependencies until the user approves it.
+
+<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -46,6 +82,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
    # Team-maintainer opt-in only, unless current instructions forbid it:
    git pull --rebase
+   bd dolt push
    git push
    git status
    ```
@@ -56,22 +93,3 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
-
-
-## Build & Test
-
-_Add your build and test commands here_
-
-```bash
-# Example:
-# npm install
-# npm test
-```
-
-## Architecture Overview
-
-_Add a brief overview of your project architecture_
-
-## Conventions & Patterns
-
-_Add your project-specific conventions here_

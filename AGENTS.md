@@ -1,27 +1,70 @@
-# Agent Instructions
+# AGENTS.md
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+The authoritative instructions for agents and humans in this repository.
+`CLAUDE.md` points here. Only the user's explicit current instructions
+override these rules.
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
-> remote — separate from `refs/heads/*` where your code lives.
-> `.beads/issues.jsonl` is a passive export, not the wire protocol.
->
-> See [sync-concepts](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md)
-> for the one-screen overview and anti-patterns (don't treat JSONL as the
-> source of truth; don't `bd import` during normal operation; don't
-> reach for third-party Dolt hosting before trying the default).
+## Project
 
-## Quick Reference
+MTG Vault: a Magic: The Gathering collection manager and deck builder for
+phone, web and desktop. Every card is a physical copy in a physical place
+(deck, binder pocket, bulk box). Design, decisions and the stack proposal:
+`ARCHITECTURE.md`.
+
+## Binding rules
+
+Top rules, verbatim from `docs/best-practices.md`. The full rulebook there
+(architecture/SOLID, code, errors, data, security, UI, testing, tooling and
+workflow, each with its reason and enforcement) is binding too; read the
+sections that apply before you change code. Keep this list identical in
+`AGENTS.md` and `CLAUDE.md`.
+
+1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, the DOM, Capacitor, Tauri, Node APIs or a database driver.
+2. Core depends on small ports (`CardCatalog`, `EventStore`, `Clock`, `IdGenerator`, later `PriceSource`, `CardRecognizer`, `SyncTransport`), passed in by a composition root. No `Date.now()`, `Math.random()` or global singletons in core.
+3. New card sources, storage backends, platforms and recognizers are added as new modules implementing a port, never by adding a `switch` or `if (platform === ...)` to core.
+4. Every implementation of a port passes that port's contract suite. One suite per port, shared by all implementations.
+5. Expected failures throw `VaultError` with a code from `packages/core/src/errors.ts` (one `as const` object per domain). Programming errors are never wrapped. Tests and UI check the code, never the message text.
+6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, messages between native shell and web view.
+7. Persisted data (events, settings, cached card data) carries `schemaVersion`; readers dispatch on it. Change a shape by widen → migrate → narrow.
+8. The collection is an append-only event log. Where every copy is, binder layouts, deck contents and totals are derived from it. Corrections and undo are new events, never silent edits.
+9. Every owned copy is in exactly one place at a time (a deck, a binder slot, a bulk box, unfiled) until it leaves the collection (sold, traded, lost). A move is one event; no copy is ever in two places or silently gone.
+10. Identify cards by Scryfall ids (printing id for a copy, oracle id for "the same card"), never by name. Money is integer minor units plus an ISO currency code, never floats; prices are snapshots with source and date.
+11. Commands send intents (move copy X to slot Y), never a client-computed snapshot of a whole binder or deck. Applying an event is idempotent: replaying or syncing it twice never duplicates a copy.
+12. Strict TypeScript plus the typed lint rules (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). Lint and typecheck errors block a change.
+13. Run `pnpm check` (lint, typecheck, tests) before calling any task done; coverage thresholds are only raised.
+14. Dependencies: pinned exact versions published ≥ 2 weeks ago (`minimumReleaseAge`); ask before adding a dependency, service or framework.
+15. Work in tracer bullets tracked in beads: each issue is a thin end-to-end slice with acceptance criteria, and it is done only when they pass. Never guess product behaviour the user has not specified: ask.
+
+## Project rules
+
+- **Commits:** commit after every finished change (`pnpm check` green once the workspace exists), without asking, one focused commit per change (W6). The author is petar (the existing git config). Never add a `Co-Authored-By` trailer; the `commit-msg` hook rejects it (W5).
+- **Pushing:** never push (git or `bd dolt push`) unless the user asks.
+- These override the conservative commit default in the beads block below.
+- **Task tracking:** `bd` (beads) for all tasks, `bd remember` for persistent knowledge. No markdown TODO lists.
+- **Discussion log (W3):** every decision from the spec conversation is a beads `decision` issue (date, what, why, decided by the user or only proposed); every open question is an open issue labelled `question`. Keep the summary table in `ARCHITECTURE.md` in step.
+- **Unspecified behaviour (W4):** never guess; ask the user. Discuss in prose and bounce ideas; no multiple-choice menus.
+- **Stack:** nothing is approved yet beyond TypeScript and pnpm. The proposal lives in `ARCHITECTURE.md`; don't scaffold or add dependencies until the user approves it.
+
+## Build & Test
+
+Nothing is scaffolded yet. Once the workspace exists:
 
 ```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work atomically
-bd close <id>         # Complete work
-bd dolt push          # Push beads data to remote
+pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
+pnpm check            # lint + typecheck + tests: run before calling anything done
+pnpm test:coverage    # with thresholds (only ever raised)
 ```
+
+Until then the hooks are active through `git config core.hooksPath .beads/hooks`;
+the pre-commit check skips itself while `node_modules` is missing.
+
+## Definition of done
+
+- The beads issue's acceptance criteria pass.
+- `pnpm check` is green; coverage thresholds hold.
+- New behaviour has tests; new ports have a contract suite.
+- Loading, empty, error and accessibility states are handled.
+- `ARCHITECTURE.md`, this file and `docs/best-practices.md` match what was built.
 
 ## Non-Interactive Shell Commands
 
