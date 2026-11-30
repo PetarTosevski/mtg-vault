@@ -1,0 +1,29 @@
+import { CardPrinting } from "@mtg/protocol";
+
+/** Hand-picked printings (ids from Scryfall, rule Q3). No card text or art (rule S4). */
+export const fixturePrintings: readonly CardPrinting[] = [
+  {
+    id: "46ca0b66-a000-4483-b916-f5b89e710244",
+    oracleId: "6ad8011d-3471-4369-9d68-b264cc027487",
+    name: "Sol Ring",
+    set: "cmm",
+    collectorNumber: "410",
+    rarity: "uncommon",
+  },
+  {
+    id: "d573ef03-4730-45aa-93dd-e45ac1dbaf4a",
+    oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",
+    name: "Lightning Bolt",
+    set: "lea",
+    collectorNumber: "161",
+    rarity: "common",
+  },
+  {
+    id: "1920dae4-fb92-4f19-ae4b-eb3276b8dac7",
+    oracleId: "cc187110-1148-4090-bbb8-e205694a39f5",
+    name: "Counterspell",
+    set: "mh2",
+    collectorNumber: "267",
+    rarity: "uncommon",
+  },
+].map((printing) => CardPrinting.parse(printing));

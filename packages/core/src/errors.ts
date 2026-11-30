@@ -3,6 +3,7 @@
 
 export const CollectionErrors = {
   COPY_NOT_FOUND: "That copy is not in the collection.",
+  COPY_ALREADY_EXISTS: "That copy is already in the collection.",
   PRINTING_UNKNOWN: "That printing is not in the card catalog.",
 } as const satisfies Record<string, string>;
 
