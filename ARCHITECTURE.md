@@ -39,6 +39,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Commander checks | Red circle (illegal): non-singleton, outside colour identity unless the commander allows it. Yellow triangle (warning): banned card, illegal commander. For now only signs on the card, nothing prevented | user |
 | 2026-11-30 | Deck size and copies | 60 is a minimum in Standard/Modern (62/60 is legal); basics and 'any number' cards skip copy limits; Commander may exceed its limits when the commander allows it (data on the card) | user |
 | 2026-11-30 | Deck sections and faces | 15-card sideboard in 60-card formats; 'maybe' section in Commander; two commanders both shown as the face; a companion always shown as a smaller card beside it; other formats use a card the user picks; casual / no-format option; format can be changed later | user |
+| 2026-11-30 | Commander size | Over 99 is red (illegal) unless a Rulebreaker commander lifts it, e.g. Whtz, the Bibliophile (no maximum deck size); Rulebreaker effects are per-card data | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
