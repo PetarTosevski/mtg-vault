@@ -36,6 +36,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Sharing | Built in order: (1) private collections, (2) read-only sharing of binders, decks and trade lists, (3) trades between users; data model owner-aware from day one | user |
 | 2026-11-30 | Decks | Built decks hold real owned copies; list decks reference cards (may be unowned or in other decks) and show where copies are; building makes a pull list; taking apart returns cards to previous slots, unfiled or a chosen place | user (agreed) |
 | 2026-11-30 | Deck formats | Format chosen first (Commander, Standard, Modern, Vintage, Oathbreaker, Pauper, …); it drives the counter (x/99 + commander slot, x/60), copy limits (singleton vs multiples) and format rules; the commander is the deck's face | user |
+| 2026-11-30 | Commander checks | Red circle (illegal): non-singleton, outside colour identity unless the commander allows it. Yellow triangle (warning): banned card, illegal commander. For now only signs on the card, nothing prevented | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
