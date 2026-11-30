@@ -33,6 +33,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Backend host | Supabase: Postgres, auth, row-level security, realtime, storage in one service; vendor code stays in adapters behind ports | user |
 | 2026-11-30 | Offline | Everything works offline where possible: local copy of all data the user can see, changes queue and sync later, conflicts rejected with a notice | user |
 | 2026-11-30 | Offline card data | Catalog always on device; images of owned printings always cached; others fetched on demand; optional Wi-Fi download caches only the first regular paper printing per card (no promos, digital-only or alt arts); searching unowned cards shows that art | user |
+| 2026-11-30 | Sharing | Built in order: (1) private collections, (2) read-only sharing of binders, decks and trade lists, (3) trades between users; data model owner-aware from day one | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
@@ -46,7 +47,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | App stack | One React + TypeScript web app, wrapped with Capacitor (iOS/Android) and Tauri (desktop). Chosen over React Native because the design is HTML/CSS and the binder page turn and drag-heavy desktop deck builder are easier on the web; Capacitor gives native camera and on-device text recognition |
 | Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
 | Scanning | On-device text recognition of the name line plus the set code and collector number, fuzzy-matched against the local catalog; the printing picker handles the rest |
-| Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Sync engine open: PowerSync or our own push/pull |
+| Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Our own push/pull sync for private collections; revisit PowerSync before read-only sharing |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card actions | Desktop hover, mobile tap or long-press sheet. Send to deck / binder / bulk (a move); Sold (optional price, buyer); Traded (links the cards that came in); maybe Lent. Multi-select for batches |
 | Removed card's pocket | Left empty (like the real binder) rather than shifting the rest up |
