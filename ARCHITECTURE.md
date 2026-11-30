@@ -44,6 +44,8 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Intake | Each intake picks a destination (remembered); Unfiled is the default inbox; trades land in From Trade unless chosen; suggested destinations are a small popup the user accepts; a per-kind "always accept" setting (off by default) can apply them automatically | user |
 | 2026-11-30 | Default filing rules | Rares and mythics to binders, uncommons to one bulk box, commons to another; users can set their own rules | user |
 | 2026-11-30 | Scheme matching | Binders matched by colour or set scheme (e.g. 'Blue', a set name); several matches are all offered; basics and tokens to their own box; cards over 5 (\$) get a 'worth something, don't bulk' suggestion; list-deck-missing and duplicate suggestions kept | user |
+| 2026-11-30 | Binder schemes | Explicit scheme per binder (prefilled from its name); matches are suggestions; multicolour: exact or Multicolour binder, else set binder, else both colour binders | user |
+| 2026-11-30 | Price history | Daily snapshots only for printings someone owns, wishlists or lists for sale | user (agreed) |
 | 2026-11-30 | Binder gaps | A removed card's pocket stays empty; following cards do not shift | user |
 | 2026-11-30 | Card actions | Send to, Sold, Traded, Lent, Lost/damaged, Proxy, Wishlist (can be marked for a deck), Listed for sale; multi-select for batches. Wishlist is a key feature | user |
 | 2026-11-30 | Wishlist | Specific printing or a rule (Cheapest, Original, Scryfall default, Most recognisable); decks show 'Missing - Wishlisted'; a scanned wishlisted card goes to its deck automatically, and the user picks when several decks want one copy (or sets it aside to Unfiled); priority per entry; shared in phase 2, matched with trade lists in phase 3; list decks work the same (other decks show 'included in <deck>'); missing cards added only via a button; optional target price | user |
@@ -65,7 +67,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 
 | Topic | Proposal |
 |---|---|
-| App stack | One React + TypeScript web app, wrapped with Capacitor (iOS/Android) and Tauri (desktop). Chosen over React Native because the design is HTML/CSS and the binder page turn and drag-heavy desktop deck builder are easier on the web; Capacitor gives native camera and on-device text recognition |
+| App stack | Revised 2026-11-30 (app is mainly phone-based): Expo (React Native) + TypeScript for iOS, Android and web; desktop uses the web app. Continuous scanning via real-time camera frames and on-device text recognition; native gestures for the binder page turn; SQLite on device. Earlier proposal (React web app + Capacitor + Tauri) kept as the alternative |
 | Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
 | Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Our own push/pull sync for private collections; revisit PowerSync before read-only sharing |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
