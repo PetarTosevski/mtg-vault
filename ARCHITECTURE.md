@@ -93,6 +93,80 @@ apps/
 docs/best-practices.md   the rulebook
 ```
 
+## Proposed libraries (pending sign-off, checked on npm 2026-11-30)
+
+Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK 58 pins the React Native family; those versions are Expo's, not ours.
+
+**Tooling (repo root)**
+
+| Package | Version | Why |
+|---|---|---|
+| typescript | 6.0.3 | Strict TS. Not 7.x: typescript-eslint 8 supports only < 6.1, and typed lint rules are binding (rule 12) |
+| eslint | 10.15.0 | Lint |
+| @eslint/js | 10.0.1 | ESLint base rules |
+| typescript-eslint | 8.72.2 | Typed lint rules (no-floating-promises, switch-exhaustiveness-check, …) |
+| eslint-plugin-react-hooks | 7.1.1 | Hook rules in the app and shared hooks |
+| prettier | 3.10.1 | Formatting |
+| vitest | 5.1.0 | Tests for protocol, core and adapters |
+| @vitest/coverage-v8 | 5.1.0 | Coverage thresholds (Q6) |
+| knip | 6.45.1 | Unused files, exports, dependencies (T4) |
+
+**Shared packages**
+
+| Package | Version | Why |
+|---|---|---|
+| zod | 4.6.7 | Schemas in `packages/protocol` (rule 6) |
+
+**App (`apps/mobile`, Expo SDK 58)**
+
+| Package | Version | Why |
+|---|---|---|
+| expo | 58.0.25 | SDK (58.1.0 is too new) |
+| react / react-dom | 19.3.0 | Pinned by SDK 58 |
+| react-native | 0.88.1 | Pinned by SDK 58 |
+| react-native-web | 0.21.4 | Web build |
+| expo-router | 58.0.31 | Navigation, tabs (Vault / Binders / Scan / Build / Me), web URLs |
+| react-native-screens | 4.30.1 | Required by expo-router |
+| react-native-safe-area-context | 5.11.1 | Required by expo-router |
+| expo-status-bar | 58.0.5 | Status bar |
+| expo-sqlite | 58.0.17 | Local event store, catalog, outbox (also on web) |
+| expo-secure-store | 58.0.3 | Auth tokens in the keychain (S1) |
+| expo-crypto | 58.0.8 | Random UUIDs for event ids (behind the IdGenerator port) |
+| expo-localization | 58.0.5 | Phone region → default price source |
+| @supabase/supabase-js | 2.119.0 | Auth, sync push/pull, Realtime |
+| @types/react | 19.3.0 | Types |
+
+**App testing**
+
+| Package | Version | Why |
+|---|---|---|
+| jest-expo | 58.0.14 | Component tests (Expo's supported runner; Vitest does not run React Native well) |
+| @testing-library/react-native | 14.1.0 | Component tests by role and label |
+| @playwright/test | 1.65.1 | E2E on the web build at phone and desktop widths (Q7) |
+| eslint-plugin-playwright | 2.12.2 | E2E lint rules |
+
+**Server and build tools**
+
+| Package | Version | Why |
+|---|---|---|
+| supabase (CLI) | 3.1.0 | Migrations, Postgres functions, type generation, pgTAP tests. Local stack needs Docker |
+| eas-cli | 27.10.0 | Cloud iOS/Android builds (EAS Build, a service) |
+
+**Later slices (approve now or when we reach them)**
+
+| Package | Version | Slice |
+|---|---|---|
+| react-native-reanimated | 4.7.1 | Binder page turn, drag |
+| react-native-worklets | 0.13.0 | Reanimated 4 and camera frame processors |
+| react-native-gesture-handler | 3.3.0 | Drag cards, page turn |
+| react-native-vision-camera | 5.2.4 | Continuous scanning |
+| react-native-vision-camera-worklets | 5.2.4 | Frame processors |
+| react-native-nitro-modules | 0.37.2 | Required by VisionCamera 5 |
+| react-native-nitro-image | 0.15.2 | Required by VisionCamera 5 |
+| react-native-vision-camera-ocr-plus | 2.1.2 | ML Kit on-device text recognition (maintained fork; 31 releases since 2025-10) |
+
+Not proposed: an ORM (plain SQL behind our storage port first), a state library (local SQLite is the source of truth; React hooks over it), a UI kit (the Night Vault design is custom).
+
 ## Open questions
 
 Tracked as beads issues labelled `question` (`bd list --label question`).
