@@ -44,6 +44,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Intake | Each intake picks a destination (remembered); Unfiled is the default inbox; trades land in From Trade unless chosen; suggested destinations are a small popup the user accepts; a per-kind "always accept" setting (off by default) can apply them automatically | user |
 | 2026-11-30 | Default filing rules | Rares and mythics to binders, uncommons to one bulk box, commons to another; users can set their own rules | user |
 | 2026-11-30 | Scheme matching | Binders matched by colour or set scheme (e.g. 'Blue', a set name); several matches are all offered; basics and tokens to their own box; cards over 5 (\$) get a 'worth something, don't bulk' suggestion; list-deck-missing and duplicate suggestions kept | user |
+| 2026-11-30 | Binder gaps | A removed card's pocket stays empty; following cards do not shift | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
@@ -60,7 +61,6 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Our own push/pull sync for private collections; revisit PowerSync before read-only sharing |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card actions | Desktop hover, mobile tap or long-press sheet. Send to deck / binder / bulk (a move); Sold (optional price, buyer); Traded (links the cards that came in); maybe Lent. Multi-select for batches |
-| Removed card's pocket | Left empty (like the real binder) rather than shifting the rest up |
 | Auto-sort | Previews the new layout and lists the physical moves to make |
 
 ## Proposed layout (pnpm monorepo, pending stack approval)
