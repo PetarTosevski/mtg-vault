@@ -51,6 +51,8 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Imports | All common formats from the start: Moxfield, Archidekt, ManaBox CSVs, plain decklists, and other common exports | user |
 | 2026-11-30 | Import behaviour | Imported decks become full decks; other cards follow filing rules or land in Unfiled; re-import merges by default (setting: always new copies); unmatched rows reviewed with best guesses | user |
 | 2026-11-30 | Copy fields | Set/printing (preselected by scan, editable), finish, condition, language, optional purchase price and date, flags (signed, altered, misprint, graded), note | user |
+| 2026-11-30 | Export | Users can export the collection from the start (CSV, Moxfield/Archidekt formats) | user |
+| 2026-11-30 | Scanning | On-device text recognition (name, set code, collector number) fuzzy-matched to the local catalog; continuous with undo; session defaults for finish/condition/language; image matching later as fallback; phone only (the app is mainly phone-based) | user (agreed) |
 | 2026-11-30 | Lent, proxy, for sale | Lent cards keep their pocket; proxies count toward deck size with an 'X proxies' warning; listed-for-sale cards stay in place with a badge and asking price | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
@@ -64,7 +66,6 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 |---|---|
 | App stack | One React + TypeScript web app, wrapped with Capacitor (iOS/Android) and Tauri (desktop). Chosen over React Native because the design is HTML/CSS and the binder page turn and drag-heavy desktop deck builder are easier on the web; Capacitor gives native camera and on-device text recognition |
 | Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
-| Scanning | On-device text recognition of the name line plus the set code and collector number, fuzzy-matched against the local catalog; the printing picker handles the rest |
 | Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Our own push/pull sync for private collections; revisit PowerSync before read-only sharing |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card action UI | Desktop hover, mobile tap or long-press sheet |
