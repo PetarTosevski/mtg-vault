@@ -53,6 +53,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Copy fields | Set/printing (preselected by scan, editable), finish, condition, language, optional purchase price and date, flags (signed, altered, misprint, graded), note | user |
 | 2026-11-30 | Export | Users can export the collection from the start (CSV, Moxfield/Archidekt formats) | user |
 | 2026-11-30 | Scanning | On-device text recognition (name, set code, collector number) fuzzy-matched to the local catalog; continuous with undo; session defaults for finish/condition/language; image matching later as fallback; phone only (the app is mainly phone-based) | user (agreed) |
+| 2026-11-30 | Prices | Cardmarket €, TCGplayer \$, MTGO tix via Scryfall, updated daily; default source by region (Europe Cardmarket, US TCGplayer); configurable bulk-warning threshold; show trend and the cheapest price matching the user's language/condition filters (source for cheapest open) | user |
 | 2026-11-30 | Lent, proxy, for sale | Lent cards keep their pocket; proxies count toward deck size with an 'X proxies' warning; listed-for-sale cards stay in place with a badge and asking price | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
