@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "mtg",
+  "project_id": "51944a09-07a2-4b47-adb4-c7c83b0c88de"
+}
