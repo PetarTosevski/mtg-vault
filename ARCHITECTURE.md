@@ -31,6 +31,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Users | Multiple users: accounts and a real backend server; all data belongs to an owner | user |
 | 2026-11-30 | Server database | Postgres, not Convex: devices read a local event store, and SQL suits price history, value over time and cross-user queries | user |
 | 2026-11-30 | Backend host | Supabase: Postgres, auth, row-level security, realtime, storage in one service; vendor code stays in adapters behind ports | user |
+| 2026-11-30 | Sync (phase 1) | Our own event push/pull: local outbox, idempotent push to a validating Postgres function, pull by cursor with a Realtime nudge, rejected events roll back with a notice; review PowerSync before phase 2 | user |
 | 2026-11-30 | Offline | Everything works offline where possible: local copy of all data the user can see, changes queue and sync later, conflicts rejected with a notice | user |
 | 2026-11-30 | Offline card data | Catalog always on device; images of owned printings always cached; others fetched on demand; optional Wi-Fi download caches only the first regular paper printing per card (no promos, digital-only or alt arts); searching unowned cards shows that art | user |
 | 2026-11-30 | Sharing | Built in order: (1) private collections, (2) read-only sharing of binders, decks and trade lists, (3) trades between users; data model owner-aware from day one | user |
@@ -69,7 +70,6 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 |---|---|
 | App stack | Revised 2026-11-30 (app is mainly phone-based): Expo (React Native) + TypeScript for iOS, Android and web; desktop uses the web app. Continuous scanning via real-time camera frames and on-device text recognition; native gestures for the binder page turn; SQLite on device. Earlier proposal (React web app + Capacitor + Tauri) kept as the alternative |
 | Card data | Scryfall bulk data (free, no key; every printing, images, Cardmarket € prices), stored on the device so search and scan matching work offline |
-| Storage and sync | Postgres on the server as source of truth; a local SQLite event store and outbox on each device for offline; events pushed idempotently by id and pulled by cursor. Scryfall catalog stays on the device. Our own push/pull sync for private collections; revisit PowerSync before read-only sharing |
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card action UI | Desktop hover, mobile tap or long-press sheet |
 | Auto-sort | Previews the new layout and lists the physical moves to make |
