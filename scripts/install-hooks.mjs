@@ -9,7 +9,10 @@ import process from "node:process";
 const HOOKS_PATH = ".beads/hooks";
 
 function git(...args) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
 }
 
 if (!process.env.CI) {
@@ -23,7 +26,9 @@ if (!process.env.CI) {
     }
     if (current !== HOOKS_PATH) {
       git("config", "core.hooksPath", HOOKS_PATH);
-      console.log(`git hooks: core.hooksPath set to ${HOOKS_PATH}${current ? ` (was ${current})` : ""}`);
+      console.log(
+        `git hooks: core.hooksPath set to ${HOOKS_PATH}${current ? ` (was ${current})` : ""}`,
+      );
     }
   } catch {
     // Not a git checkout: nothing to install.

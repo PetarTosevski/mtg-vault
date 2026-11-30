@@ -47,16 +47,15 @@ sections that apply before you change code. Keep this list identical in
 
 ## Build & Test
 
-Nothing is scaffolded yet. Once the workspace exists:
-
 ```bash
 pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
-pnpm check            # lint + typecheck + tests: run before calling anything done
+pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
 ```
 
-Until then the hooks are active through `git config core.hooksPath .beads/hooks`;
-the pre-commit check skips itself while `node_modules` is missing.
+Workspace: `packages/protocol` (zod schemas), `packages/core` (domain). The
+Expo app arrives in `apps/mobile` with tracer 2. Packages export their
+TypeScript sources directly (no build step); `tsc -b` only typechecks.
 
 ## Definition of done
 

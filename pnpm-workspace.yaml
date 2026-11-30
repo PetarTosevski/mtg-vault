@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+  - apps/*
+
+# Rule T3: only versions published at least two weeks ago (minutes).
+minimumReleaseAge: 20160
