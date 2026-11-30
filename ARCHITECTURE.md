@@ -32,7 +32,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Server database | Postgres, not Convex: devices read a local event store, and SQL suits price history, value over time and cross-user queries | user |
 | 2026-11-30 | Backend host | Supabase: Postgres, auth, row-level security, realtime, storage in one service; vendor code stays in adapters behind ports | user |
 | 2026-11-30 | Offline | Everything works offline where possible: local copy of all data the user can see, changes queue and sync later, conflicts rejected with a notice | user |
-| 2026-11-30 | Offline card data | Catalog always on device; images of owned printings always cached; others fetched on demand; optional Wi-Fi download caches only the most basic printing per card (no alt arts) | user |
+| 2026-11-30 | Offline card data | Catalog always on device; images of owned printings always cached; others fetched on demand; optional Wi-Fi download caches only the first printing per card (no alt arts); searching unowned cards shows first-printing art | user |
 | 2026-11-30 | Physical copies | Every card is a physical copy with one location: deck, binder, bulk box | user (agreed from the design) |
 | 2026-11-30 | Binder tracking | Slot level (page, row, column). Users drag cards around to mirror the real binder, or let the app order it digitally when they have a scheme | user |
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
