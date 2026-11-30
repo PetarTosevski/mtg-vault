@@ -63,6 +63,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Card actions | Hover actions on each card ("Send to deck", "Sold", …) remove the copy from its binder slot at the moment it happens; recording a removal must be one tap | user |
 | 2026-11-30 | History | Keep a history of every movement, sale and trade | user |
 | 2026-11-30 | App stack | Expo (React Native) + TypeScript for phones, VisionCamera + on-device ML Kit text recognition, SQLite on device, EAS Build for iOS; libraries signed off before install | user |
+| 2026-11-30 | Web and desktop | Expo builds everything now (phones and web; desktop uses the web build). A separate desktop-first website is planned for later; logic stays in core and shared hooks so only views are rebuilt | user |
 | 2026-11-30 | Engineering rules | Rulebook adapted from the other projects; beads for tasks and the discussion log | user |
 
 ## Proposed (not approved)
@@ -74,19 +75,20 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | Card action UI | Desktop hover, mobile tap or long-press sheet |
 | Auto-sort | Previews the new layout and lists the physical moves to make |
 
-## Proposed layout (pnpm monorepo, pending stack approval)
+## Proposed layout (pnpm monorepo)
 
 ```
 packages/
   protocol/          zod schemas: cards, copies, locations, events, imports
   core/              framework-free domain: event log, location model,
                      binders, decks, deck checks; ports + contract suites
+  app-logic/         shared React hooks (screen logic, no views), used by
+                     the Expo app now and a separate web app later
   catalog-scryfall/  CardCatalog over Scryfall bulk data
-  ...                storage, recognizer, price and sync adapters
+  ...                storage, recognizer, price, scraper and sync adapters
 apps/
-  web/               React app (also the UI inside the mobile and desktop shells)
-  mobile/            Capacitor shell
-  desktop/           Tauri shell
+  mobile/            Expo (React Native) app: iOS, Android and the web build
+  web/               later: separate desktop-first website (planned split)
 docs/best-practices.md   the rulebook
 ```
 

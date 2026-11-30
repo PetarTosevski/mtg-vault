@@ -12,12 +12,12 @@ workflow, each with its reason and enforcement) is binding too; read the
 sections that apply before you change code. Keep this list identical in
 `AGENTS.md` and `CLAUDE.md`.
 
-1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, the DOM, Capacitor, Tauri, Node APIs or a database driver.
+1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, React Native, Expo, the DOM, Node APIs or a database driver.
 2. Core depends on small ports (`CardCatalog`, `EventStore`, `Clock`, `IdGenerator`, later `PriceSource`, `CardRecognizer`, `SyncTransport`), passed in by a composition root. No `Date.now()`, `Math.random()` or global singletons in core.
 3. New card sources, storage backends, platforms and recognizers are added as new modules implementing a port, never by adding a `switch` or `if (platform === ...)` to core.
 4. Every implementation of a port passes that port's contract suite. One suite per port, shared by all implementations.
 5. Expected failures throw `VaultError` with a code from `packages/core/src/errors.ts` (one `as const` object per domain). Programming errors are never wrapped. Tests and UI check the code, never the message text.
-6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, messages between native shell and web view.
+6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, responses from the server and price scrapers.
 7. Persisted data (events, settings, cached card data) carries `schemaVersion`; readers dispatch on it. Change a shape by widen → migrate → narrow.
 8. The collection is an append-only event log. Where every copy is, binder layouts, deck contents and totals are derived from it. Corrections and undo are new events, never silent edits.
 9. Every owned copy is in exactly one place at a time (a deck, a binder slot, a bulk box, unfiled) until it leaves the collection (sold, traded, lost). A move is one event; no copy is ever in two places or silently gone.

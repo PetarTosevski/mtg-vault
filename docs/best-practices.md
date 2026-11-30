@@ -15,12 +15,12 @@ not enforce a rule yet, review does, and the rule says so.
 
 ## Top rules (copied into AGENTS.md and CLAUDE.md)
 
-1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, the DOM, Capacitor, Tauri, Node APIs or a database driver.
+1. Layers point one way: `packages/protocol` (zod only) ← `packages/core` (framework-free domain) ← adapters (`packages/*`) ← hosts (`apps/*`). Core never imports React, React Native, Expo, the DOM, Node APIs or a database driver.
 2. Core depends on small ports (`CardCatalog`, `EventStore`, `Clock`, `IdGenerator`, later `PriceSource`, `CardRecognizer`, `SyncTransport`), passed in by a composition root. No `Date.now()`, `Math.random()` or global singletons in core.
 3. New card sources, storage backends, platforms and recognizers are added as new modules implementing a port, never by adding a `switch` or `if (platform === ...)` to core.
 4. Every implementation of a port passes that port's contract suite. One suite per port, shared by all implementations.
 5. Expected failures throw `VaultError` with a code from `packages/core/src/errors.ts` (one `as const` object per domain). Programming errors are never wrapped. Tests and UI check the code, never the message text.
-6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, messages between native shell and web view.
+6. Validate every input that crosses a boundary with the zod schemas in `packages/protocol`: card data from Scryfall, imported lists and CSVs, sync payloads, data read from storage, responses from the server and price scrapers.
 7. Persisted data (events, settings, cached card data) carries `schemaVersion`; readers dispatch on it. Change a shape by widen → migrate → narrow.
 8. The collection is an append-only event log. Where every copy is, binder layouts, deck contents and totals are derived from it. Corrections and undo are new events, never silent edits.
 9. Every owned copy is in exactly one place at a time (a deck, a binder slot, a bulk box, unfiled) until it leaves the collection (sold, traded, lost). A move is one event; no copy is ever in two places or silently gone.
@@ -35,7 +35,7 @@ not enforce a rule yet, review does, and the rule says so.
 
 ## A. Architecture (SOLID)
 
-**A1. Layers point one way: `protocol` ← `core` ← adapters ← hosts.** `protocol` imports only zod; `core` imports only `protocol` and platform-neutral code; adapters (`catalog-scryfall`, storage, recognizer) implement core's ports; hosts (`apps/web` and its mobile and desktop shells) compose them.
+**A1. Layers point one way: `protocol` ← `core` ← adapters ← hosts.** `protocol` imports only zod; `core` imports only `protocol` and platform-neutral code; adapters (`catalog-scryfall`, storage, recognizer) implement core's ports; hosts (`apps/mobile`, the Expo app that also builds the web version; later a separate `apps/web`) compose them.
 Why: the domain must run in the browser, inside the mobile and desktop shells, in tests and later on a sync server without dragging any of them along. Same rule as notetaker A1 and dualityheart "domain code must not import React/Next". · Enforced by: `no-restricted-imports` blocks in `eslint.config.mjs` (once scaffolded).
 
 **A2. Single responsibility per module.** The collection model applies events and answers "where is this copy". It does not fetch card data, price cards, render binders or sync; those depend on it or subscribe to its events.
@@ -106,7 +106,7 @@ Why: a bug shown as "Something went wrong" is a bug nobody fixes (dualityheart C
 
 ## S. Security, privacy and third-party data
 
-**S1. Secrets and sync tokens stay out of the web layer's logs, events and storage** that other code can read; the native shells keep them in the platform keychain. · Enforced by: review.
+**S1. Secrets and sync tokens stay out of logs, events and storage** that other code can read; on phones they live in the platform keychain (Expo SecureStore). · Enforced by: review.
 
 **S2. Tokens we issue (device pairing, sync) are stored as SHA-256 hashes, are scoped and revocable** (Matière reset links, notetaker S2). · Enforced by: review + tests.
 
