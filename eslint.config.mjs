@@ -1,5 +1,6 @@
 // Lint rules from docs/best-practices.md (C2, C3, A1, A3).
 import js from "@eslint/js";
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 const FRAMEWORK_IMPORTS = [
@@ -16,14 +17,28 @@ const FRAMEWORK_IMPORTS = [
 ];
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/coverage/**", "**/node_modules/**", ".beads/**", ".omc/**"] },
+  {
+    ignores: [
+      "**/dist/**",
+      "**/coverage/**",
+      "**/node_modules/**",
+      ".beads/**",
+      ".omc/**",
+      "**/.expo/**",
+      "apps/mobile/expo-env.d.ts",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ["vitest.config.ts", "packages/*/vitest.config.ts"],
+          allowDefaultProject: [
+            "vitest.config.ts",
+            "packages/*/vitest.config.ts",
+            "apps/mobile/jest.config.js",
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -38,8 +53,20 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.mjs"],
+    // Rule U5: hook rules in the app.
+    files: ["apps/**/*.{ts,tsx}"],
+    ...reactHooks.configs.flat["recommended-latest"],
+  },
+  {
+    files: ["**/*.mjs", "**/*.js"],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    files: ["**/*.config.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { module: "writable", require: "readonly" },
+    },
   },
   {
     // protocol imports only zod.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeCardCatalogContract, describeEventStoreContract } from "./contracts.ts";
-import { FixtureCatalog, InMemoryEventStore, ManualClock, SequentialIds } from "./fakes.ts";
+import { FixtureCatalog, InMemoryEventStore, ManualClock, SequentialIds } from "../fakes/fakes.ts";
 
 describeEventStoreContract("InMemoryEventStore", () => Promise.resolve(new InMemoryEventStore()));
 describeCardCatalogContract("FixtureCatalog", (printings) =>

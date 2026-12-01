@@ -2,7 +2,7 @@ import { VaultEvent } from "@mtg/protocol";
 import type { CardPrinting, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import type { CardCatalog, EventStore } from "../ports.ts";
-import { fixturePrintings } from "./fixtures.ts";
+import { fixturePrintings } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
   const id = (k: number) => `00000000-0000-4000-8000-${k.toString(16).padStart(12, "0")}`;

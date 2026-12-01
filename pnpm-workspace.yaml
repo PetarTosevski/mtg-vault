@@ -4,3 +4,7 @@ packages:
 
 # Rule T3: only versions published at least two weeks ago (minutes).
 minimumReleaseAge: 20160
+
+# Build scripts: @parcel/watcher ships prebuilt binaries, its script is not needed.
+allowBuilds:
+  "@parcel/watcher": false

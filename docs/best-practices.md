@@ -144,6 +144,8 @@ Why: a bug shown as "Something went wrong" is a bug nobody fixes (dualityheart C
 
 **Q6. Coverage thresholds on `packages/*/src` (`pnpm test:coverage`), only ever raised** (dualityheart TE14). · Enforced by: `vitest.config.ts` thresholds.
 
+**Q8. Vitest for packages, Jest (`jest-expo` + React Native Testing Library) for the app**, because Vitest does not run React Native. App tests import from `@jest/globals` and find elements by role and label, as in Q7.
+
 **Q7. Playwright e2e for critical flows at phone and desktop widths, with role/label locators, web-first assertions and no `waitForTimeout`** (dualityheart TE10). · Enforced by: `eslint-plugin-playwright` (once e2e exists).
 
 ## T. Tooling and dependencies

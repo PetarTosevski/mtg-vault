@@ -105,7 +105,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | eslint | 10.15.0 | Lint |
 | @eslint/js | 10.0.1 | ESLint base rules |
 | typescript-eslint | 8.72.2 | Typed lint rules (no-floating-promises, switch-exhaustiveness-check, …) |
-| eslint-plugin-react-hooks | 7.1.1 | Hook rules in the app and shared hooks |
+| eslint-plugin-react-hooks | 7.1.1 | Hook rules in the app and shared hooks (rule U5) |
 | prettier | 3.10.1 | Formatting |
 | vitest | 5.1.0 | Tests for protocol, core and adapters |
 | @vitest/coverage-v8 | 5.1.0 | Coverage thresholds (Q6) |
@@ -122,7 +122,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | Package | Version | Why |
 |---|---|---|
 | expo | 58.0.25 | SDK (58.1.0 is too new) |
-| react / react-dom | 19.3.0 | Pinned by SDK 58 |
+| react | 19.3.0 | Pinned by SDK 58 |
 | react-native | 0.88.1 | Pinned by SDK 58 |
 | react-native-web | 0.21.4 | Web build |
 | expo-router | 58.0.31 | Navigation, tabs (Vault / Binders / Scan / Build / Me), web URLs |
@@ -135,6 +135,18 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | expo-localization | 58.0.5 | Phone region → default price source |
 | @supabase/supabase-js | 2.119.0 | Auth, sync push/pull, Realtime |
 | @types/react | 19.3.0 | Types |
+
+**Required companions (approved 2026-12-01)**
+
+| Package | Version | Required by |
+|---|---|---|
+| expo-linking | 58.0.17 | expo-router |
+| expo-constants | 58.0.16 | expo-router |
+| @expo/metro-runtime | 58.0.17 | expo-router on the web |
+| react-dom | 19.3.0 | Web build (pinned by SDK 58) |
+| jest | 30.5.2 | jest-expo |
+| @jest/globals | 30.5.2 | Typed Jest globals for app tests (part of Jest) |
+| @react-native/jest-preset | 0.88.1 | jest-expo for React Native 0.88 |
 
 **App testing**
 

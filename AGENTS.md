@@ -51,11 +51,16 @@ sections that apply before you change code. Keep this list identical in
 pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
+pnpm --filter @mtg/mobile web     # run the Expo app in the browser
+pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
 ```
 
-Workspace: `packages/protocol` (zod schemas), `packages/core` (domain). The
-Expo app arrives in `apps/mobile` with tracer 2. Packages export their
-TypeScript sources directly (no build step); `tsc -b` only typechecks.
+Workspace: `packages/protocol` (zod schemas), `packages/core` (domain;
+`@mtg/core/fakes` holds in-memory ports, `@mtg/core/testing` the contract
+suites), `apps/mobile` (Expo app; `src/composition.ts` is the composition
+root). Packages export their TypeScript sources directly (no build step);
+`tsc -b` only typechecks. Tests: Vitest for packages, Jest (`jest-expo`) for
+the app, because Vitest does not run React Native.
 
 ## Definition of done
 
