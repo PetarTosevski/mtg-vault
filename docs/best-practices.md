@@ -118,7 +118,7 @@ Why: a bug shown as "Something went wrong" is a bug nobody fixes (dualityheart C
 
 **U1. The Claude Design canvas ("Night Vault", linked from `ARCHITECTURE.md`) is the visual spec.** Don't redesign screens that aren't part of the current issue. · Enforced by: review.
 
-**U2. Accessible as built:** real `<button>`, `<a>`, `<input>` + `<label>`; 44 px touch targets; AA contrast; visible focus; no nested interactive controls (dualityheart CL13); colours that must be told apart (mana colours, owned vs missing) also differ in text or lightness. · Enforced by: `jsx-a11y` + axe in e2e.
+**U2. Accessible as built:** real `<button>`, `<a>`, `<input>` + `<label>`; 44 px touch targets; AA contrast; visible focus; no nested interactive controls (dualityheart CL13); colours that must be told apart (mana colours, owned vs missing) also differ in text or lightness. · Enforced by: `jsx-a11y` + axe in e2e (`apps/mobile/e2e/accessibility.spec.ts`: WCAG 2.2 A/AA, violations and undecided results both fail).
 
 **U3. Respect `prefers-reduced-motion`** (the binder page turn falls back to an instant change). Clear timers on unmount; move focus with refs, not timers (dualityheart CL14). · Enforced by: review.
 

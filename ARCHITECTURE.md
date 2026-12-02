@@ -137,6 +137,9 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | expo-sqlite | 58.0.17 | Local event store, catalog, outbox (also on web) |
 | expo-secure-store | 58.0.3 | Auth tokens in the keychain (S1) |
 | expo-crypto | 58.0.8 | Random UUIDs for event ids (behind the IdGenerator port) |
+| expo-font | 58.0.12 | Loads the Night Vault fonts (approved 2026-12-02) |
+| @expo-google-fonts/fraunces | 0.4.1 | Fraunces for headings and figures (approved 2026-12-02) |
+| @expo-google-fonts/inter | 0.4.2 | Inter for body text (approved 2026-12-02) |
 | expo-localization | 58.0.5 | Phone region → default price source |
 | @supabase/supabase-js | 2.119.0 | Auth, sync push/pull, Realtime |
 | @types/react | 19.3.0 | Types |
@@ -161,6 +164,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | @testing-library/react-native | 14.1.0 | Component tests by role and label |
 | @playwright/test | 1.65.1 | E2E on the web build at phone and desktop widths (Q7) |
 | eslint-plugin-playwright | 2.12.2 | E2E lint rules |
+| @axe-core/playwright | 4.14.0 | Accessibility checks in e2e, rule U2 (approved 2026-12-02) |
 
 **Server and build tools**
 

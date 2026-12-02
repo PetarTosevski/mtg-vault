@@ -3,7 +3,7 @@ import type { CardPrinting } from "@mtg/protocol";
 import { useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors } from "../theme.ts";
+import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 
 const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
@@ -44,6 +44,8 @@ export function VaultScreen() {
 
       <View
         style={styles.card}
+        // A labelled group: a label on an element with no role is ignored by screen readers.
+        role="group"
         accessible
         accessibilityLabel={`Unfiled: ${unfiled} ${unfiled === 1 ? "card" : "cards"}`}
       >
@@ -106,8 +108,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     textTransform: "uppercase",
     color: colors.muted,
+    fontFamily: fonts.body,
   },
-  title: { fontSize: 30, fontWeight: "600", color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 30, letterSpacing: -0.3, color: colors.text },
   card: {
     padding: 16,
     borderRadius: 16,
@@ -115,8 +118,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  stat: { fontSize: 24, fontWeight: "600", color: colors.text },
-  muted: { fontSize: 12, color: colors.muted },
+  stat: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
+  muted: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   input: {
     height: 44,
     paddingHorizontal: 14,
@@ -125,9 +128,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     color: colors.text,
+    fontFamily: fonts.body,
     fontSize: 14,
   },
-  error: { color: colors.danger, fontSize: 13 },
+  error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
   row: {
     minHeight: 54,
     flexDirection: "row",
@@ -137,7 +141,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   rowText: { flex: 1, gap: 2 },
-  name: { fontSize: 14, fontWeight: "500", color: colors.text },
+  name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
   addButton: {
     minHeight: 44,
     minWidth: 64,
@@ -147,5 +151,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  addText: { color: colors.onAccent, fontSize: 14, fontWeight: "600" },
+  addText: { fontFamily: fonts.bodySemibold, color: colors.onAccent, fontSize: 14 },
 });
