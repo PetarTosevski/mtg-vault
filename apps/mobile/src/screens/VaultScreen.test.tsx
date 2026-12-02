@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
+import { Vault } from "@mtg/core";
 import type { VaultDeps } from "@mtg/core";
 import {
   FixtureCatalog,
@@ -7,9 +8,10 @@ import {
   SequentialIds,
   fixturePrintings,
 } from "@mtg/core/fakes";
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { AppServices } from "../services.ts";
 import { VaultProvider } from "../vault-context.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
 
@@ -22,7 +24,10 @@ function deps(): VaultDeps {
   };
 }
 
-async function renderScreen(d = deps(), opening: Promise<VaultDeps> = Promise.resolve(d)) {
+const services = (d: VaultDeps): Promise<AppServices> =>
+  Promise.resolve({ deps: d, onExternalChange: () => () => undefined });
+
+async function renderScreen(d = deps(), opening: Promise<AppServices> = services(d)) {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -31,7 +36,7 @@ async function renderScreen(d = deps(), opening: Promise<VaultDeps> = Promise.re
       }}
     >
       <VaultProvider
-        deps={opening}
+        services={opening}
         loading={<Text>Loading</Text>}
         failed={<Text accessibilityRole="alert">Could not open</Text>}
       >
@@ -63,6 +68,29 @@ describe("VaultScreen", () => {
     expect(await screen.findByRole("alert")).toBeOnTheScreen();
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("updates the count when another tab adds a card", async () => {
+    const d = deps();
+    let changed = () => {};
+    await renderScreen(
+      d,
+      Promise.resolve({
+        deps: d,
+        onExternalChange: (listener: () => void) => {
+          changed = listener;
+          return () => undefined;
+        },
+      }),
+    );
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    const otherTab = await Vault.open({ ...d, ids: new SequentialIds(100) });
+    await otherTab.addCopy({
+      printingId: fixturePrintings[0]!.id,
+      attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+    });
+    await act(() => changed());
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
   });
 
   it("shows an empty state when nothing matches", async () => {

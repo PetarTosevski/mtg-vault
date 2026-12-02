@@ -1,12 +1,13 @@
 import { Vault } from "@mtg/core";
-import type { CardCatalog, VaultDeps } from "@mtg/core";
+import type { CardCatalog } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { AppServices } from "./services.ts";
 
 interface VaultContextValue {
   vault: Vault;
   catalog: CardCatalog;
-  /** Bumped after every command so screens re-read projections. */
+  /** Bumped after every command and outside change so screens re-read projections. */
   version: number;
   /** Runs a command against the vault, then refreshes subscribers. */
   run: <T>(command: (vault: Vault) => Promise<T>) => Promise<T>;
@@ -20,16 +21,17 @@ type OpenState =
   | { status: "failed" };
 
 /**
- * Opens the vault from `deps` (a promise, because storage opens asynchronously)
- * and shows `loading` until it is ready, or `failed` if storage could not open.
+ * Opens the vault from `services` (a promise, because storage opens
+ * asynchronously) and shows `loading` until it is ready, or `failed` if storage
+ * could not open. Refreshes when the collection changes elsewhere (another tab).
  */
 export function VaultProvider({
-  deps,
+  services,
   loading,
   failed,
   children,
 }: {
-  deps: Promise<VaultDeps>;
+  services: Promise<AppServices>;
   loading: ReactNode;
   failed: ReactNode;
   children: ReactNode;
@@ -39,8 +41,20 @@ export function VaultProvider({
 
   useEffect(() => {
     let live = true;
-    deps
-      .then(async (resolved) => ({ vault: await Vault.open(resolved), catalog: resolved.catalog }))
+    let unsubscribe = () => {};
+    services
+      .then(async ({ deps, onExternalChange }) => {
+        const vault = await Vault.open(deps);
+        unsubscribe = onExternalChange(() => {
+          vault.refresh().then(
+            () => {
+              if (live) setVersion((v) => v + 1);
+            },
+            (error: unknown) => console.error(error),
+          );
+        });
+        return { vault, catalog: deps.catalog };
+      })
       .then(
         (opened) => {
           if (live) setState({ status: "open", ...opened });
@@ -53,8 +67,9 @@ export function VaultProvider({
       );
     return () => {
       live = false;
+      unsubscribe();
     };
-  }, [deps]);
+  }, [services]);
 
   const vault = state.status === "open" ? state.vault : null;
 

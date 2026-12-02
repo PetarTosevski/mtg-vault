@@ -1,0 +1,140 @@
+import type { EventStore } from "@mtg/core";
+import { Vault } from "@mtg/core";
+import {
+  FixtureCatalog,
+  InMemoryEventStore,
+  ManualClock,
+  SequentialIds,
+  describeEventStoreContract,
+  fixturePrintings,
+} from "@mtg/core/testing";
+import { describe, expect, it, vi } from "vitest";
+import { TabSharedEventStore } from "./tab-shared-event-store.ts";
+import { FakeTabs } from "./testing/fake-tabs.ts";
+
+const [solRing] = fixturePrintings;
+if (!solRing) throw new Error("fixture printings are empty");
+const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+
+/** Tabs of one browser sharing one "disk". */
+function browser(disk: EventStore = new InMemoryEventStore()) {
+  const tabs = new FakeTabs();
+  let n = 0;
+  const open = (openStore = () => Promise.resolve(disk)) =>
+    TabSharedEventStore.start({
+      tabId: `tab-${++n}`,
+      channel: tabs.channel(),
+      lock: tabs.lock,
+      openStore,
+    });
+  return { disk, open };
+}
+
+const vaultOn = (store: EventStore, idStart: number) =>
+  Vault.open({
+    store,
+    catalog: new FixtureCatalog(fixturePrintings),
+    clock: new ManualClock(),
+    ids: new SequentialIds(idStart),
+  });
+
+describeEventStoreContract("TabSharedEventStore, owning tab", () =>
+  Promise.resolve(browser().open()),
+);
+
+describeEventStoreContract("TabSharedEventStore, other tab", () => {
+  const b = browser();
+  b.open(); // the first tab takes the lock and owns the store
+  return Promise.resolve(b.open());
+});
+
+describe("TabSharedEventStore", () => {
+  it("shows a card added in one tab in the other, both ways", async () => {
+    const b = browser();
+    const first = b.open();
+    const second = b.open();
+    const firstVault = await vaultOn(first, 0);
+    const secondVault = await vaultOn(second, 100);
+    const firstChanged = vi.fn();
+    const secondChanged = vi.fn();
+    first.onExternalChange(firstChanged);
+    second.onExternalChange(secondChanged);
+
+    await secondVault.addCopy({ printingId: solRing.id, attributes: nm });
+    await vi.waitFor(() => expect(firstChanged).toHaveBeenCalledTimes(1));
+    await firstVault.refresh();
+    expect(firstVault.copiesAt({ kind: "unfiled" })).toHaveLength(1);
+
+    await firstVault.addCopy({ printingId: solRing.id, attributes: nm });
+    await vi.waitFor(() => expect(secondChanged).toHaveBeenCalledTimes(1));
+    await secondVault.refresh();
+    expect(secondVault.copiesAt({ kind: "unfiled" })).toHaveLength(2);
+    // A tab is never told about its own change.
+    expect(firstChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets another tab take over when the owning tab closes, losing nothing", async () => {
+    const b = browser();
+    const first = b.open();
+    const second = b.open();
+    await (await vaultOn(first, 0)).addCopy({ printingId: solRing.id, attributes: nm });
+    first.close();
+
+    const secondVault = await vaultOn(second, 100);
+    await secondVault.addCopy({ printingId: solRing.id, attributes: nm });
+    expect(secondVault.copiesAt({ kind: "unfiled" })).toHaveLength(2);
+    expect(await b.disk.readAll()).toHaveLength(2);
+  });
+
+  it("finishes a request the closing owner never answered", async () => {
+    const b = browser();
+    const first = b.open();
+    const second = b.open();
+    await first.readAll(); // first now owns the store
+    const disk = vi.spyOn(b.disk, "append");
+    // first goes away without answering: its channel dies before the request arrives.
+    const pending = (await vaultOn(second, 100)).addCopy({
+      printingId: solRing.id,
+      attributes: nm,
+    });
+    first.close();
+    await pending;
+    expect(disk).toHaveBeenCalled();
+    expect(await second.readAll()).toHaveLength(1);
+  });
+
+  it("reports the owner's storage failure to the other tabs", async () => {
+    const b = browser();
+    b.open(() => Promise.reject(new Error("disk unavailable")));
+    const second = b.open();
+    await expect(second.readAll()).rejects.toThrow("disk unavailable");
+  });
+
+  it("ignores messages that are not valid tab messages", async () => {
+    const tabs = new FakeTabs();
+    const intruder = tabs.channel();
+    const store = TabSharedEventStore.start({
+      tabId: "tab-1",
+      channel: tabs.channel(),
+      lock: tabs.lock,
+      openStore: () => Promise.resolve(new InMemoryEventStore()),
+    });
+    const changed = vi.fn();
+    store.onExternalChange(changed);
+    intruder.post({ kind: "appended" });
+    intruder.post("hello");
+    intruder.post({ kind: "appended", origin: "tab-2" });
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+  });
+
+  it("stops calling a listener after it unsubscribes", async () => {
+    const b = browser();
+    const first = b.open();
+    const second = b.open();
+    const changed = vi.fn();
+    first.onExternalChange(changed)();
+    await second.append([]);
+    await first.readAll();
+    expect(changed).not.toHaveBeenCalled();
+  });
+});

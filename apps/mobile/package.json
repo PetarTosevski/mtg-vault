@@ -16,6 +16,7 @@
     "@mtg/core": "workspace:*",
     "@mtg/protocol": "workspace:*",
     "@mtg/store-sqlite": "workspace:*",
+    "@mtg/store-tabs": "workspace:*",
     "expo": "58.0.25",
     "expo-constants": "58.0.16",
     "expo-crypto": "58.0.8",

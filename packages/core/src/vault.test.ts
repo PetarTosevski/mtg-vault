@@ -103,3 +103,32 @@ describe("applyEvent", () => {
     );
   });
 });
+
+describe("Vault.refresh", () => {
+  it("picks up events another writer appended to the same store", async () => {
+    const { deps, vault } = await setup();
+    const other = await Vault.open({ ...deps, ids: new SequentialIds(100) });
+    await other.addCopy({ printingId: sol.id, attributes: nm });
+    expect(vault.copiesAt({ kind: "unfiled" })).toHaveLength(0);
+    await vault.refresh();
+    expect(vault.copiesAt({ kind: "unfiled" })).toHaveLength(1);
+  });
+
+  it("never loses a local write that races a refresh", async () => {
+    const { vault } = await setup();
+    const adding = vault.addCopy({ printingId: sol.id, attributes: nm });
+    const refreshing = vault.refresh();
+    await Promise.all([adding, refreshing]);
+    expect(vault.copiesAt({ kind: "unfiled" })).toHaveLength(1);
+  });
+
+  it("keeps working after a failed command", async () => {
+    const { vault } = await setup();
+    const unknown = "ffffffff-ffff-4fff-bfff-ffffffffffff" as PrintingId;
+    await expect(vault.addCopy({ printingId: unknown, attributes: nm })).rejects.toSatisfy((e) =>
+      isVaultError(e, "PRINTING_UNKNOWN"),
+    );
+    await vault.addCopy({ printingId: sol.id, attributes: nm });
+    expect(vault.copiesAt({ kind: "unfiled" })).toHaveLength(1);
+  });
+});

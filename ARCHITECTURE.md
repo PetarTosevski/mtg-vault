@@ -88,6 +88,9 @@ packages/
   catalog-scryfall/  CardCatalog over Scryfall bulk data
   store-sqlite/      EventStore over SQLite (expo-sqlite in the app,
                      node:sqlite in tests); plain SQL, versioned schema
+  store-tabs/        EventStore shared by browser tabs: one tab owns the
+                     database (Web Locks), the rest go through it
+                     (BroadcastChannel) and refresh on every append
   ...                storage, recognizer, price, scraper and sync adapters
 apps/
   mobile/            Expo (React Native) app: iOS, Android and the web build

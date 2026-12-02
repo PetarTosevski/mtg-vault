@@ -58,7 +58,12 @@ export class ManualClock implements Clock {
 
 /** Predictable UUIDs: 00000000-0000-4000-8000-000000000001, ...002, ... */
 export class SequentialIds implements IdGenerator {
-  #n = 0;
+  #n: number;
+
+  /** `start` offsets the sequence, so two writers in one test never collide. */
+  constructor(start = 0) {
+    this.#n = start;
+  }
 
   next(): string {
     this.#n += 1;

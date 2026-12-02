@@ -3,7 +3,8 @@ import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { createVaultDeps } from "../src/composition.ts";
+// No extension: Metro picks composition.web.ts for the web build.
+import { createAppServices } from "../src/composition";
 import { colors } from "../src/theme.ts";
 import { VaultProvider } from "../src/vault-context.tsx";
 
@@ -15,12 +16,12 @@ const centered = {
 } as const;
 
 export default function RootLayout() {
-  const [deps] = useState(createVaultDeps);
+  const [services] = useState(createAppServices);
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
       <VaultProvider
-        deps={deps}
+        services={services}
         loading={
           <View style={centered}>
             <ActivityIndicator accessibilityLabel="Loading your vault" color={colors.accent} />

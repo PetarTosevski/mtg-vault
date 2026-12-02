@@ -87,9 +87,9 @@ export default tseslint.config(
   },
   {
     // Storage adapters run on phones and in the browser: no driver, framework
-    // or Node import outside their tests (the connection is passed in).
-    files: ["packages/store-sqlite/src/**/*.ts"],
-    ignores: ["packages/store-sqlite/src/**/*.test.ts", "packages/store-sqlite/src/testing/**"],
+    // or Node import outside their tests (connections and channels are passed in).
+    files: ["packages/store-*/src/**/*.ts"],
+    ignores: ["packages/store-*/src/**/*.test.ts", "packages/store-*/src/testing/**"],
     rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
   },
   {

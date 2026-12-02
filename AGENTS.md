@@ -59,8 +59,10 @@ Workspace: `packages/protocol` (zod schemas), `packages/core` (domain;
 `@mtg/core/fakes` holds in-memory ports, `@mtg/core/testing` the contract
 suites), `packages/store-sqlite` (`SqliteEventStore`; takes a `SqlDatabase`
 shaped like expo-sqlite's async API, so its tests run on Node's built-in
-`node:sqlite`), `apps/mobile` (Expo app; `src/composition.ts` is the composition
-root). Use only expo-sqlite's async API: on the web its sync API needs
+`node:sqlite`), `packages/store-tabs` (`TabSharedEventStore`: on the web one
+tab owns the database and serves the other tabs, which refresh on every
+append), `apps/mobile` (Expo app; `src/composition.ts` is the composition
+root for phones, `src/composition.web.ts` for the web build). Use only expo-sqlite's async API: on the web its sync API needs
 cross-origin isolation headers the Expo dev server does not send. Packages export their TypeScript sources directly (no build step);
 `tsc -b` only typechecks. Tests: Vitest for packages, Jest (`jest-expo`) for
 the app, because Vitest does not run React Native.
