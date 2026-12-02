@@ -1,5 +1,6 @@
 // Lint rules from docs/best-practices.md (C2, C3, A1, A3).
 import js from "@eslint/js";
+import playwright from "eslint-plugin-playwright";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
@@ -56,6 +57,19 @@ export default tseslint.config(
     // Rule U5: hook rules in the app.
     files: ["apps/**/*.{ts,tsx}"],
     ...reactHooks.configs.flat["recommended-latest"],
+  },
+  {
+    // Rule Q7: role/label locators, web-first assertions, no waitForTimeout.
+    files: ["apps/mobile/e2e/**/*.ts"],
+    ...playwright.configs["flat/recommended"],
+    rules: {
+      ...playwright.configs["flat/recommended"].rules,
+      "playwright/no-wait-for-timeout": "error",
+      "playwright/no-wait-for-selector": "error",
+      "playwright/no-raw-locators": "error",
+      "playwright/prefer-web-first-assertions": "error",
+      "playwright/no-force-option": "error",
+    },
   },
   {
     files: ["**/*.mjs", "**/*.js"],

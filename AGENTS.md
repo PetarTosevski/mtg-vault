@@ -51,6 +51,7 @@ sections that apply before you change code. Keep this list identical in
 pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
+pnpm e2e              # Playwright on the exported web build, phone (390px) and desktop (1440px)
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
 pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
 ```

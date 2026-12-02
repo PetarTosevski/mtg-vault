@@ -10,5 +10,5 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["app", "src", "expo-env.d.ts", ".expo/types/**/*.ts"]
+  "include": ["app", "src", "e2e", "playwright.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
 }

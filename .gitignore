@@ -24,3 +24,7 @@ coverage/
 web-build/
 apps/mobile/ios/
 apps/mobile/android/
+
+# Playwright output
+test-results/
+playwright-report/
