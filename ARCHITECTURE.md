@@ -86,6 +86,8 @@ packages/
   app-logic/         shared React hooks (screen logic, no views), used by
                      the Expo app now and a separate web app later
   catalog-scryfall/  CardCatalog over Scryfall bulk data
+  store-sqlite/      EventStore over SQLite (expo-sqlite in the app,
+                     node:sqlite in tests); plain SQL, versioned schema
   ...                storage, recognizer, price, scraper and sync adapters
 apps/
   mobile/            Expo (React Native) app: iOS, Android and the web build

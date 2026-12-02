@@ -8,3 +8,8 @@ minimumReleaseAge: 20160
 # Build scripts: @parcel/watcher ships prebuilt binaries, its script is not needed.
 allowBuilds:
   "@parcel/watcher": false
+
+# Agent skills bundled in dependencies: not installed; the project's own docs are the rulebook.
+permissions:
+  expo-sqlite:
+    skills: false

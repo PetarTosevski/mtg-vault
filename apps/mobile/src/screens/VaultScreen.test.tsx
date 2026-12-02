@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import type { VaultDeps } from "@mtg/core";
 import {
   FixtureCatalog,
@@ -22,7 +22,7 @@ function deps(): VaultDeps {
   };
 }
 
-async function renderScreen(d = deps()) {
+async function renderScreen(d = deps(), opening: Promise<VaultDeps> = Promise.resolve(d)) {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -30,7 +30,11 @@ async function renderScreen(d = deps()) {
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <VaultProvider deps={d} loading={<Text>Loading</Text>}>
+      <VaultProvider
+        deps={opening}
+        loading={<Text>Loading</Text>}
+        failed={<Text accessibilityRole="alert">Could not open</Text>}
+      >
         <VaultScreen />
       </VaultProvider>
     </SafeAreaProvider>,
@@ -51,6 +55,14 @@ describe("VaultScreen", () => {
     await user.press(await screen.findByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }));
     expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
     expect(await d.store.readAll()).toHaveLength(1);
+  });
+
+  it("shows the failure state when storage cannot open", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    await renderScreen(deps(), Promise.reject(new Error("no OPFS")));
+    expect(await screen.findByRole("alert")).toBeOnTheScreen();
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it("shows an empty state when nothing matches", async () => {

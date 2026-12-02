@@ -14,27 +14,49 @@ interface VaultContextValue {
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
+type OpenState =
+  | { status: "opening" }
+  | { status: "open"; vault: Vault; catalog: CardCatalog }
+  | { status: "failed" };
+
+/**
+ * Opens the vault from `deps` (a promise, because storage opens asynchronously)
+ * and shows `loading` until it is ready, or `failed` if storage could not open.
+ */
 export function VaultProvider({
   deps,
   loading,
+  failed,
   children,
 }: {
-  deps: VaultDeps;
+  deps: Promise<VaultDeps>;
   loading: ReactNode;
+  failed: ReactNode;
   children: ReactNode;
 }) {
-  const [vault, setVault] = useState<Vault | null>(null);
+  const [state, setState] = useState<OpenState>({ status: "opening" });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let live = true;
-    void Vault.open(deps).then((opened) => {
-      if (live) setVault(opened);
-    });
+    deps
+      .then(async (resolved) => ({ vault: await Vault.open(resolved), catalog: resolved.catalog }))
+      .then(
+        (opened) => {
+          if (live) setState({ status: "open", ...opened });
+        },
+        (error: unknown) => {
+          // Not swallowed: the error still reaches the console for diagnosis.
+          console.error(error);
+          if (live) setState({ status: "failed" });
+        },
+      );
     return () => {
       live = false;
     };
   }, [deps]);
+
+  const vault = state.status === "open" ? state.vault : null;
 
   const run = useCallback(
     async <T,>(command: (vault: Vault) => Promise<T>): Promise<T> => {
@@ -48,9 +70,12 @@ export function VaultProvider({
     [vault],
   );
 
-  if (!vault) return loading;
+  if (state.status === "failed") return failed;
+  if (state.status === "opening") return loading;
   return (
-    <VaultContext value={{ vault, catalog: deps.catalog, version, run }}>{children}</VaultContext>
+    <VaultContext value={{ vault: state.vault, catalog: state.catalog, version, run }}>
+      {children}
+    </VaultContext>
   );
 }
 

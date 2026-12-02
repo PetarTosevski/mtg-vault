@@ -65,8 +65,10 @@ export default tseslint.config(
     files: ["**/*.config.js"],
     languageOptions: {
       sourceType: "commonjs",
-      globals: { module: "writable", require: "readonly" },
+      globals: { module: "writable", require: "readonly", __dirname: "readonly" },
     },
+    // Tool configs (Metro, Jest) are CommonJS by the tools' own convention.
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {
     // protocol imports only zod.
@@ -82,6 +84,13 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Storage adapters run on phones and in the browser: no driver, framework
+    // or Node import outside their tests (the connection is passed in).
+    files: ["packages/store-sqlite/src/**/*.ts"],
+    ignores: ["packages/store-sqlite/src/**/*.test.ts", "packages/store-sqlite/src/testing/**"],
+    rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
   },
   {
     // core imports only protocol and platform-neutral code, and is deterministic.
