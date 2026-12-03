@@ -52,8 +52,6 @@ pnpm install          # also points git at .beads/hooks (pre-commit lint + typec
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
 pnpm e2e              # Playwright on the exported web build, phone (390px) and desktop (1440px)
-pnpm db:push --yes    # apply supabase/migrations to the hosted dev project (needs `supabase login`)
-pnpm db:test          # pgTAP tests in supabase/tests/database against the hosted project; rolled back
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
 pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
 ```

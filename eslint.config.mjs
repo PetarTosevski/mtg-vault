@@ -14,7 +14,10 @@ const FRAMEWORK_IMPORTS = [
     message: "Core and protocol are framework-free (rule A1).",
   },
   { group: ["node:*"], message: "Core and protocol never import Node APIs (rule A1)." },
-  { group: ["@supabase/*"], message: "Supabase belongs in an adapter package (rule A1)." },
+  {
+    group: ["convex", "convex/*", "@convex-dev/*"],
+    message: "Convex belongs in the backend and its adapter package (rule A1).",
+  },
 ];
 
 export default tseslint.config(

@@ -29,9 +29,9 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Repository | `PetarTosevski/mtg-vault` (created as `mtg-deckbuilder`, renamed the same day), private, default branch `master`; beads data syncs to its own private repo `PetarTosevski/mtg-vault-beads`, as in Matière, so Dolt refs never reach the app repo | user |
 | 2026-11-30 | Platforms | One app for phone, web and desktop; holds the user's entire collection | user |
 | 2026-11-30 | Users | Multiple users: accounts and a real backend server; all data belongs to an owner | user |
-| 2026-11-30 | Server database | Postgres, not Convex: devices read a local event store, and SQL suits price history, value over time and cross-user queries | user |
-| 2026-11-30 | Backend host | Supabase: Postgres, auth, row-level security, realtime, storage in one service; vendor code stays in adapters behind ports | user |
-| 2026-11-30 | Sync (phase 1) | Our own event push/pull: local outbox, idempotent push to a validating Postgres function, pull by cursor with a Realtime nudge, rejected events roll back with a notice; review PowerSync before phase 2 | user |
+| 2026-11-30 → 2026-12-03 | Server database | ~~Postgres, not Convex~~ superseded by Backend (2026-12-03) | user |
+| 2026-11-30 → 2026-12-03 | Backend host | ~~Supabase~~ superseded by Backend (2026-12-03) | user |
+| 2026-11-30 | Sync (phase 1) | Our own event push/pull: local outbox, idempotent push to a validating server function, pull by cursor with a live nudge, rejected events roll back with a notice; review sync engines before phase 2 (server function and nudge now on Convex, 2026-12-03) | user |
 | 2026-11-30 | Offline | Everything works offline where possible: local copy of all data the user can see, changes queue and sync later, conflicts rejected with a notice | user |
 | 2026-11-30 | Offline card data | Catalog always on device; images of owned printings always cached; others fetched on demand; optional Wi-Fi download caches only the first regular paper printing per card (no promos, digital-only or alt arts); searching unowned cards shows that art | user |
 | 2026-11-30 | Sharing | Built in order: (1) private collections, (2) read-only sharing of binders, decks and trade lists, (3) trades between users; data model owner-aware from day one | user |
@@ -66,6 +66,11 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-11-30 | Web and desktop | Expo builds everything now (phones and web; desktop uses the web build). A separate desktop-first website is planned for later; logic stays in core and shared hooks so only views are rebuilt | user |
 | 2026-11-30 | Design features | Target and estimated Commander bracket (Game Changers); deck role checks from Scryfall Tagger lists fetched weekly; goldfish playtest; offline Scryfall-style search plus location keys; collection stats; 'for trade' flag and Trade pile; 'fits these decks'; Batch and Single scan, torch, xN; deck views and per-deck export; binder tabs, filter, foil marker; nav Vault / Binders / Scan / Build / Me | user (agreed) |
 | 2026-11-30 | Engineering rules | Rulebook adapted from the other projects; beads for tasks and the discussion log | user |
+| 2026-12-02 | Several web tabs | All open tabs work and see each other's changes live: one tab owns the device database (Web Locks), the others go through it (BroadcastChannel) | user |
+| 2026-12-03 | Sign-in | Email with a one-time code; Google and Apple later | user |
+| 2026-12-03 | Accounts required | Signing in is required before adding cards; after that the app works offline and syncs later | user |
+| 2026-12-03 | Signing out | Removes that account's collection from the device, warning first if changes are unsynced; the local database is kept per account | user |
+| 2026-12-03 | Backend | Convex: accounts, sign-in and each account's event log; devices keep a full synced copy in SQLite and read only from it. Chosen over Supabase because a free Supabase project pauses after a quiet week, and this app is for a few friends. Server-side SQL is not needed: stats, decks and searches run in SQL on each device | user |
 
 ## Proposed (not approved)
 
@@ -141,7 +146,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | @expo-google-fonts/fraunces | 0.4.1 | Fraunces for headings and figures (approved 2026-12-02) |
 | @expo-google-fonts/inter | 0.4.2 | Inter for body text (approved 2026-12-02) |
 | expo-localization | 58.0.5 | Phone region → default price source |
-| @supabase/supabase-js | 2.119.0 | Auth, sync push/pull, Realtime |
+| ~~@supabase/supabase-js~~ | ~~2.119.0~~ | Removed 2026-12-03: backend is Convex (decision mtg-i1y.68) |
 | @types/react | 19.3.0 | Types |
 
 **Required companions (approved 2026-12-01)**
@@ -170,7 +175,7 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 
 | Package | Version | Why |
 |---|---|---|
-| supabase (CLI) | 3.1.0 | Migrations, Postgres functions, type generation, pgTAP tests, run against a hosted free dev project (no Docker) |
+| ~~supabase (CLI)~~ | ~~3.1.0~~ | Removed 2026-12-03: backend is Convex (decision mtg-i1y.68) |
 | eas-cli | 27.10.0 | Cloud iOS/Android builds (EAS Build, a service) |
 
 **Later slices (approve now or when we reach them)**
