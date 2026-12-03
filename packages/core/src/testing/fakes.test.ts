@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { describeCardCatalogContract, describeEventStoreContract } from "./contracts.ts";
-import { FixtureCatalog, InMemoryEventStore, ManualClock, SequentialIds } from "../fakes/fakes.ts";
+import {
+  describeCardCatalogContract,
+  describeEventStoreContract,
+  describeSyncLogContract,
+  describeSyncTransportContract,
+} from "./contracts.ts";
+import {
+  FakeSyncServer,
+  FixtureCatalog,
+  InMemoryEventStore,
+  ManualClock,
+  SequentialIds,
+} from "../fakes/fakes.ts";
 
 describeEventStoreContract("InMemoryEventStore", () => Promise.resolve(new InMemoryEventStore()));
+describeSyncLogContract("InMemoryEventStore", () => Promise.resolve(new InMemoryEventStore()));
+describeSyncTransportContract("FakeSyncServer", () => {
+  const server = new FakeSyncServer();
+  return Promise.resolve({ mine: server.transport("a"), theirs: server.transport("b") });
+});
 describeCardCatalogContract("FixtureCatalog", (printings) =>
   Promise.resolve(new FixtureCatalog(printings)),
 );

@@ -1,16 +1,62 @@
 import { VaultEvent } from "@mtg/protocol";
-import type { CardPrinting, PrintingId } from "@mtg/protocol";
-import type { CardCatalog, Clock, EventStore, IdGenerator } from "../ports.ts";
+import type { CardPrinting, EventId, PrintingId } from "@mtg/protocol";
+import type {
+  CardCatalog,
+  Clock,
+  EventStore,
+  IdGenerator,
+  PullPage,
+  SyncLog,
+  SyncTransport,
+} from "../ports.ts";
 
-export class InMemoryEventStore implements EventStore {
+export class InMemoryEventStore implements EventStore, SyncLog {
   readonly #events: VaultEvent[] = [];
+  readonly #pushed = new Set<EventId>();
+  #cursor: string | null = null;
 
   append(events: readonly VaultEvent[]): Promise<void> {
-    for (const event of events) {
-      if (!this.#events.some((stored) => stored.id === event.id))
-        this.#events.push(VaultEvent.parse(event));
-    }
+    for (const event of events) this.#add(event);
     return Promise.resolve();
+  }
+
+  unpushed(limit: number): Promise<VaultEvent[]> {
+    return Promise.resolve(
+      this.#events
+        .filter((event) => !this.#pushed.has(event.id))
+        .slice(0, limit)
+        .map((event) => VaultEvent.parse(event)),
+    );
+  }
+
+  countUnpushed(): Promise<number> {
+    return Promise.resolve(this.#events.filter((event) => !this.#pushed.has(event.id)).length);
+  }
+
+  markPushed(ids: readonly EventId[]): Promise<void> {
+    for (const id of ids) this.#pushed.add(id);
+    return Promise.resolve();
+  }
+
+  appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number> {
+    const parsed = events.map((event) => VaultEvent.parse(event));
+    let added = 0;
+    for (const event of parsed) {
+      if (this.#add(event)) added += 1;
+      this.#pushed.add(event.id);
+    }
+    this.#cursor = cursor;
+    return Promise.resolve(added);
+  }
+
+  cursor(): Promise<string | null> {
+    return Promise.resolve(this.#cursor);
+  }
+
+  #add(event: VaultEvent): boolean {
+    if (this.#events.some((stored) => stored.id === event.id)) return false;
+    this.#events.push(VaultEvent.parse(event));
+    return true;
   }
 
   readAll(): Promise<VaultEvent[]> {
@@ -68,5 +114,42 @@ export class SequentialIds implements IdGenerator {
   next(): string {
     this.#n += 1;
     return `00000000-0000-4000-8000-${this.#n.toString(16).padStart(12, "0")}`;
+  }
+}
+
+/**
+ * A sync server in memory: one log per account, events stored once per id
+ * (rule 11), pulled by position. `transport(account)` is what a signed-in
+ * device of that account talks to.
+ */
+export class FakeSyncServer {
+  readonly #logs = new Map<string, VaultEvent[]>();
+  /** When false, every push and pull rejects, like a device without signal. */
+  online = true;
+
+  transport(account: string): SyncTransport {
+    const log = this.#logs.get(account) ?? [];
+    this.#logs.set(account, log);
+    // Rejects (never throws synchronously) when offline, as a network call would.
+    const call = <T>(work: () => T): Promise<T> =>
+      Promise.resolve().then(() => {
+        if (!this.online) throw new Error("offline");
+        return work();
+      });
+    return {
+      push: (events) =>
+        call(() => {
+          const parsed = events.map((event) => VaultEvent.parse(event));
+          for (const event of parsed) {
+            if (!log.some((stored) => stored.id === event.id)) log.push(event);
+          }
+        }),
+      pull: (cursor, limit) =>
+        call((): PullPage => {
+          const from = cursor === null ? 0 : Number(cursor);
+          const events = log.slice(from, from + limit).map((event) => VaultEvent.parse(event));
+          return { events, cursor: events.length > 0 ? String(from + events.length) : cursor };
+        }),
+    };
   }
 }

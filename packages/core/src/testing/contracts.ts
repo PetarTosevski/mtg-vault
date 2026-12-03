@@ -1,7 +1,7 @@
 import { VaultEvent } from "@mtg/protocol";
 import type { CardPrinting, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import type { CardCatalog, EventStore } from "../ports.ts";
+import type { CardCatalog, EventStore, SyncLog, SyncTransport } from "../ports.ts";
 import { fixturePrintings } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
@@ -87,6 +87,101 @@ export function describeCardCatalogContract(
     it("returns nothing for a blank query", async () => {
       const catalog = await create(fixturePrintings);
       expect(await catalog.searchByName("  ")).toEqual([]);
+    });
+  });
+}
+
+/** Rule 4 / A4: every SyncLog implementation (the stores that sync) runs this suite. */
+export function describeSyncLogContract(
+  name: string,
+  create: () => Promise<EventStore & SyncLog>,
+): void {
+  describe(`${name} (SyncLog contract)`, () => {
+    it("starts with nothing unpushed and no cursor", async () => {
+      const log = await create();
+      expect(await log.unpushed(10)).toEqual([]);
+      expect(await log.countUnpushed()).toBe(0);
+      expect(await log.cursor()).toBeNull();
+    });
+
+    it("lists local events as unpushed, oldest first, up to the limit", async () => {
+      const log = await create();
+      await log.append([copyAdded(1), copyAdded(2), copyAdded(3)]);
+      expect(await log.unpushed(2)).toEqual([copyAdded(1), copyAdded(2)]);
+      expect(await log.countUnpushed()).toBe(3);
+    });
+
+    it("forgets events once they are marked pushed", async () => {
+      const log = await create();
+      await log.append([copyAdded(1), copyAdded(2)]);
+      await log.markPushed([copyAdded(1).id]);
+      expect(await log.unpushed(10)).toEqual([copyAdded(2)]);
+      expect(await log.readAll()).toEqual([copyAdded(1), copyAdded(2)]);
+    });
+
+    it("stores pulled events as already pushed, with the cursor", async () => {
+      const log = await create();
+      expect(await log.appendPulled([copyAdded(1), copyAdded(2)], "2")).toBe(2);
+      expect(await log.readAll()).toEqual([copyAdded(1), copyAdded(2)]);
+      expect(await log.unpushed(10)).toEqual([]);
+      expect(await log.cursor()).toBe("2");
+    });
+
+    it("counts only events new to this device, and settles a local event the server already has", async () => {
+      const log = await create();
+      await log.append([copyAdded(1)]);
+      expect(await log.appendPulled([copyAdded(1), copyAdded(2)], "7")).toBe(1);
+      expect(await log.readAll()).toEqual([copyAdded(1), copyAdded(2)]);
+      expect(await log.countUnpushed()).toBe(0);
+    });
+  });
+}
+
+/**
+ * Rule 4 / A4: every SyncTransport implementation runs this suite. `create`
+ * returns transports for two different accounts on one empty server.
+ */
+export function describeSyncTransportContract(
+  name: string,
+  create: () => Promise<{ mine: SyncTransport; theirs: SyncTransport }>,
+): void {
+  describe(`${name} (SyncTransport contract)`, () => {
+    it("pulls nothing from an empty account", async () => {
+      const { mine } = await create();
+      expect(await mine.pull(null, 10)).toEqual({ events: [], cursor: null });
+    });
+
+    it("pulls pushed events in push order, as valid events (rule 6)", async () => {
+      const { mine } = await create();
+      await mine.push([copyAdded(1), copyAdded(2)]);
+      await mine.push([copyAdded(3)]);
+      const { events } = await mine.pull(null, 10);
+      expect(events).toEqual([copyAdded(1), copyAdded(2), copyAdded(3)]);
+      for (const event of events) expect(VaultEvent.parse(event)).toEqual(event);
+    });
+
+    it("stores a pushed event once, however often it is pushed (rule 11)", async () => {
+      const { mine } = await create();
+      await mine.push([copyAdded(1)]);
+      await mine.push([copyAdded(1), copyAdded(2)]);
+      expect((await mine.pull(null, 10)).events).toEqual([copyAdded(1), copyAdded(2)]);
+    });
+
+    it("continues from a cursor and keeps it when nothing is new", async () => {
+      const { mine } = await create();
+      await mine.push([copyAdded(1), copyAdded(2), copyAdded(3)]);
+      const first = await mine.pull(null, 2);
+      expect(first.events).toEqual([copyAdded(1), copyAdded(2)]);
+      const second = await mine.pull(first.cursor, 2);
+      expect(second.events).toEqual([copyAdded(3)]);
+      const third = await mine.pull(second.cursor, 2);
+      expect(third).toEqual({ events: [], cursor: second.cursor });
+    });
+
+    it("never shows one account's events to another", async () => {
+      const { mine, theirs } = await create();
+      await mine.push([copyAdded(1)]);
+      expect((await theirs.pull(null, 10)).events).toEqual([]);
     });
   });
 }

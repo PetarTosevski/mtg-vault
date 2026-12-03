@@ -4,6 +4,7 @@ import {
   ManualClock,
   SequentialIds,
   describeEventStoreContract,
+  describeSyncLogContract,
   fixturePrintings,
 } from "@mtg/core/testing";
 import { VaultEvent } from "@mtg/protocol";
@@ -12,6 +13,7 @@ import { SqliteEventStore } from "./sqlite-event-store.ts";
 import { openNodeDatabase } from "./testing/node-database.ts";
 
 describeEventStoreContract("SqliteEventStore", () => SqliteEventStore.open(openNodeDatabase()));
+describeSyncLogContract("SqliteEventStore", () => SqliteEventStore.open(openNodeDatabase()));
 
 const [solRing] = fixturePrintings;
 if (!solRing) throw new Error("fixture printings are empty");
@@ -79,7 +81,23 @@ describe("SqliteEventStore", () => {
     const db = openNodeDatabase();
     await SqliteEventStore.open(db);
     await SqliteEventStore.open(db);
-    expect(await db.getAllAsync("PRAGMA user_version", [])).toEqual([{ user_version: 1 }]);
+    expect(await db.getAllAsync("PRAGMA user_version", [])).toEqual([{ user_version: 2 }]);
+  });
+
+  it("uploads events stored before sync existed (migration 2)", async () => {
+    const db = openNodeDatabase();
+    // A database as tracer 3 left it: schema 1, one event, no sync columns.
+    await db.execAsync(
+      "CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL, body TEXT NOT NULL) STRICT; PRAGMA user_version = 1;",
+    );
+    await db.runAsync("INSERT INTO events (id, schema_version, body) VALUES (?, ?, ?)", [
+      event(1).id,
+      1,
+      JSON.stringify(event(1)),
+    ]);
+    const store = await SqliteEventStore.open(db);
+    expect(await store.unpushed(10)).toEqual([event(1)]);
+    expect(await store.cursor()).toBeNull();
   });
 
   it("refuses a database written by a newer app", async () => {

@@ -1,4 +1,4 @@
-import type { CardPrinting, PrintingId, VaultEvent } from "@mtg/protocol";
+import type { CardPrinting, EventId, PrintingId, VaultEvent } from "@mtg/protocol";
 
 /**
  * The append-only collection log (rule 8, D3). Appending an event whose id is
@@ -27,4 +27,41 @@ export interface Clock {
 /** Fresh UUIDs for events and copies (rule 2, C4). */
 export interface IdGenerator {
   next(): string;
+}
+
+/** One page of a pull: events oldest first, and where the next pull continues. */
+export interface PullPage {
+  events: VaultEvent[];
+  /** Pass to the next pull. Unchanged when there was nothing new. */
+  cursor: string | null;
+}
+
+/**
+ * The server side of sync, for the signed-in account. Pushing an event the
+ * server already has does nothing (rule 11). Implementations parse what they
+ * receive (rule 6) and pass `describeSyncTransportContract`.
+ */
+export interface SyncTransport {
+  push(events: readonly VaultEvent[]): Promise<void>;
+  /** The account's events after `cursor` (null: from the start), at most `limit`. */
+  pull(cursor: string | null, limit: number): Promise<PullPage>;
+}
+
+/**
+ * The local side of sync, kept by the event store: which local events the
+ * server has not acknowledged, and how far this device has pulled. Passes
+ * `describeSyncLogContract`.
+ */
+export interface SyncLog {
+  /** Local events the server has not acknowledged yet, oldest first, at most `limit`. */
+  unpushed(limit: number): Promise<VaultEvent[]>;
+  countUnpushed(): Promise<number>;
+  markPushed(ids: readonly EventId[]): Promise<void>;
+  /**
+   * Stores events pulled from the server (skipping ids already here, which
+   * also count as pushed) together with the new cursor, in one step.
+   * Returns how many events were new to this device.
+   */
+  appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number>;
+  cursor(): Promise<string | null>;
 }

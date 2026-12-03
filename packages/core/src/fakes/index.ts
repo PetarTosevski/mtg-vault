@@ -1,5 +1,11 @@
 // In-memory and fixture implementations of the ports: used by tests, and by
 // the app until the real adapters land (SQLite store, Scryfall catalog).
 // No test-framework imports here, so apps can bundle it.
-export { FixtureCatalog, InMemoryEventStore, ManualClock, SequentialIds } from "./fakes.ts";
+export {
+  FakeSyncServer,
+  FixtureCatalog,
+  InMemoryEventStore,
+  ManualClock,
+  SequentialIds,
+} from "./fakes.ts";
 export { fixturePrintings } from "./fixtures.ts";
