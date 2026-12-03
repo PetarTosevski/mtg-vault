@@ -1,7 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    ".": { "entry": ["scripts/*.mjs"] },
-    "packages/*": { "project": ["src/**/*.ts"] }
-  }
+    ".": {
+      "entry": ["scripts/*.mjs"]
+    },
+    "packages/*": {
+      "project": ["src/**/*.ts"]
+    }
+  },
+  "ignoreDependencies": ["supabase"]
 }
