@@ -7,6 +7,5 @@
     "packages/*": {
       "project": ["src/**/*.ts"]
     }
-  },
-  "ignoreDependencies": ["supabase"]
+  }
 }

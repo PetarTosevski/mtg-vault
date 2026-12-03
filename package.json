@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run knip",
-    "e2e": "pnpm --filter @mtg/mobile e2e"
+    "e2e": "pnpm --filter @mtg/mobile e2e",
+    "db:push": "supabase db push --remote",
+    "db:test": "node scripts/db-test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
