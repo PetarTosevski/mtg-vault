@@ -52,6 +52,7 @@ pnpm install          # also points git at .beads/hooks (pre-commit lint + typec
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
 pnpm e2e              # Playwright on the exported web build, phone (390px) and desktop (1440px)
+pnpm backend:dev      # local Convex backend (no account, no cloud) with live function reload
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
 pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
 ```
@@ -60,7 +61,9 @@ Workspace: `packages/protocol` (zod schemas), `packages/core` (domain;
 `@mtg/core/fakes` holds in-memory ports, `@mtg/core/testing` the contract
 suites), `packages/store-sqlite` (`SqliteEventStore`; takes a `SqlDatabase`
 shaped like expo-sqlite's async API, so its tests run on Node's built-in
-`node:sqlite`), `packages/store-tabs` (`TabSharedEventStore`: on the web one
+`node:sqlite`), `packages/backend` (Convex functions, schema and sign-in; validated with the
+protocol's zod schemas; client-callable functions only through `convex/lib/functions.ts`;
+tests with convex-test), `packages/store-tabs` (`TabSharedEventStore`: on the web one
 tab owns the database and serves the other tabs, which refresh on every
 append), `apps/mobile` (Expo app; `src/composition.ts` is the composition
 root for phones, `src/composition.web.ts` for the web build). Use only expo-sqlite's async API: on the web its sync API needs

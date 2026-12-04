@@ -1,0 +1,6 @@
+{
+  // Used by the Convex CLI to typecheck functions before each deploy; same settings as the package.
+  "extends": "../tsconfig.json",
+  "include": ["./**/*"],
+  "exclude": ["./_generated"]
+}

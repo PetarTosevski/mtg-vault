@@ -28,3 +28,6 @@ apps/mobile/android/
 # Playwright output
 test-results/
 playwright-report/
+
+# Local Convex backend state (packages/backend)
+.convex/

@@ -147,6 +147,20 @@ Exact versions, each published on or before 2026-11-16 (two-week rule). Expo SDK
 | @expo-google-fonts/inter | 0.4.2 | Inter for body text (approved 2026-12-02) |
 | expo-localization | 58.0.5 | Phone region → default price source |
 | ~~@supabase/supabase-js~~ | ~~2.119.0~~ | Removed 2026-12-03: backend is Convex (decision mtg-i1y.68) |
+
+**Backend (Convex), approved 2026-12-03**
+
+| Package | Version | Why |
+|---|---|---|
+| convex | 1.51.0 | Backend functions, client and CLI |
+| @convex-dev/auth | 0.0.98 | Sign-in by emailed code (the mature line; 2.x is a three-week-old rewrite; 0.0.97 was published broken) |
+| @auth/core | 0.41.3 | Required by @convex-dev/auth |
+| convex-helpers | 0.1.136 | Signed-in function builders (`convex/lib/functions.ts`) |
+| @convex-dev/rate-limiter | 0.4.3 | Sign-in codes per address per hour |
+| convex-test | 0.0.73 | Backend function tests (dev) |
+| @edge-runtime/vm | 5.0.0 | Runtime convex-test needs (dev) |
+
+Resend is called over plain `fetch`, so it needs no package. esbuild (bundles Convex functions) ships its binary as a platform package; its install script is denied in `pnpm-workspace.yaml`.
 | @types/react | 19.3.0 | Types |
 
 **Required companions (approved 2026-12-01)**

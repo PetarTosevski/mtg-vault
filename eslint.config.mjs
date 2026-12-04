@@ -30,6 +30,7 @@ export default tseslint.config(
       ".omc/**",
       "**/.expo/**",
       "apps/mobile/expo-env.d.ts",
+      "**/_generated/**",
     ],
   },
   js.configs.recommended,
@@ -42,6 +43,7 @@ export default tseslint.config(
             "vitest.config.ts",
             "packages/*/vitest.config.ts",
             "apps/mobile/jest.config.js",
+            "packages/backend/vitest.config.ts",
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -108,6 +110,32 @@ export default tseslint.config(
     files: ["packages/store-*/src/**/*.ts"],
     ignores: ["packages/store-*/src/**/*.test.ts", "packages/store-*/src/testing/**"],
     rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
+  },
+  {
+    // Backend: every client-callable function goes through the signed-in
+    // builders in convex/lib/functions.ts (which opt out with a comment).
+    files: ["packages/backend/convex/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "./_generated/server",
+              importNames: ["query", "mutation", "action"],
+              message:
+                "Use userQuery / userMutation from ./lib/functions (signed-in by construction).",
+            },
+            {
+              name: "../_generated/server",
+              importNames: ["query", "mutation", "action"],
+              message:
+                "Use userQuery / userMutation from ./lib/functions (signed-in by construction).",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // core imports only protocol and platform-neutral code, and is deterministic.

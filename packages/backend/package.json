@@ -1,0 +1,27 @@
+{
+  "name": "@mtg/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./convex/_generated/api.js"
+  },
+  "dependencies": {
+    "@auth/core": "0.41.3",
+    "@convex-dev/auth": "0.0.98",
+    "@convex-dev/rate-limiter": "0.4.3",
+    "@mtg/protocol": "workspace:*",
+    "convex": "1.51.0",
+    "convex-helpers": "0.1.136",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "5.0.0",
+    "convex-test": "0.0.73",
+    "vitest": "5.1.0"
+  },
+  "scripts": {
+    "dev": "CONVEX_AGENT_MODE=anonymous convex dev --tail-logs disable",
+    "deploy:local": "CONVEX_AGENT_MODE=anonymous convex dev --once --tail-logs disable"
+  }
+}

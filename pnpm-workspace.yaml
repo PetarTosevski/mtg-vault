@@ -5,11 +5,15 @@ packages:
 # Rule T3: only versions published at least two weeks ago (minutes).
 minimumReleaseAge: 20160
 
-# Build scripts: @parcel/watcher ships prebuilt binaries, its script is not needed.
+# Build scripts: @parcel/watcher and esbuild ship their binaries as platform packages
+# (@esbuild/linux-x64 etc.), so their install scripts are not needed.
 allowBuilds:
   "@parcel/watcher": false
 
-# Agent skills bundled in dependencies: not installed; the project's own docs are the rulebook.
+# Dependency permissions: esbuild's install script is denied (see above); expo-sqlite's
+# bundled agent skill is not installed (the project's own docs are the rulebook).
 permissions:
+  esbuild:
+    build: false
   expo-sqlite:
     skills: false

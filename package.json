@@ -9,14 +9,15 @@
   "scripts": {
     "prepare": "node scripts/install-hooks.mjs",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc -b && pnpm --filter @mtg/mobile typecheck",
+    "typecheck": "tsc -b && tsc --noEmit -p packages/backend && pnpm --filter @mtg/mobile typecheck",
     "test": "vitest run && pnpm --filter @mtg/mobile test",
     "test:coverage": "vitest run --coverage",
     "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run knip",
-    "e2e": "pnpm --filter @mtg/mobile e2e"
+    "e2e": "pnpm --filter @mtg/mobile e2e",
+    "backend:dev": "pnpm --filter @mtg/backend dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

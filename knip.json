@@ -6,6 +6,11 @@
     },
     "packages/*": {
       "project": ["src/**/*.ts"]
+    },
+    "packages/backend": {
+      "entry": ["convex/**/*.ts", "!convex/_generated/**", "tests/**/*.ts"],
+      "project": ["convex/**/*.ts", "tests/**/*.ts"],
+      "ignore": ["convex/_generated/**"]
     }
   }
 }

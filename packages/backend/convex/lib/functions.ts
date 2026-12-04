@@ -1,0 +1,23 @@
+/**
+ * The only builders for client-callable functions: each one requires a
+ * signed-in account and puts its id on `ctx.userId`, so no function can
+ * forget the check. Raw `query` / `mutation` are imported only here (lint
+ * enforces it); `internal*` builders stay raw. Pattern from convex-helpers:
+ * https://stack.convex.dev/wrappers-as-middleware-authentication
+ */
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { customCtx, customMutation, customQuery } from "convex-helpers/server/customFunctions";
+import type { Id } from "../_generated/dataModel";
+// eslint-disable-next-line no-restricted-imports -- the one place raw builders are allowed
+import { mutation, query } from "../_generated/server";
+import type { QueryCtx } from "../_generated/server";
+import { backendError } from "./errors";
+
+async function signedIn(ctx: Pick<QueryCtx, "auth">): Promise<{ userId: Id<"users"> }> {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) throw backendError("NOT_SIGNED_IN");
+  return { userId };
+}
+
+export const userQuery = customQuery(query, customCtx(signedIn));
+export const userMutation = customMutation(mutation, customCtx(signedIn));
