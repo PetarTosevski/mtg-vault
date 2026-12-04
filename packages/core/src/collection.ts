@@ -1,12 +1,16 @@
 import type {
+  BinderId,
+  BoxId,
   CopyAttributes,
   CopyId,
   EventId,
   Location,
   PrintingId,
+  SectionId,
   VaultEvent,
 } from "@mtg/protocol";
 import { VaultError } from "./errors.ts";
+import type { VaultErrorCode } from "./errors.ts";
 
 export interface CopyState {
   readonly id: CopyId;
@@ -15,42 +19,201 @@ export interface CopyState {
   readonly location: Location;
 }
 
+export interface BinderState {
+  readonly id: BinderId;
+  readonly name: string;
+}
+
+export interface BoxState {
+  readonly id: BoxId;
+  readonly name: string;
+  /** In divider order. Empty for a box without sections. */
+  readonly sections: readonly { readonly id: SectionId; readonly name: string }[];
+}
+
 /** Where every copy is, derived from the event log (rule 8, D4). */
 export interface CollectionState {
   readonly copies: ReadonlyMap<CopyId, CopyState>;
+  readonly binders: ReadonlyMap<BinderId, BinderState>;
+  readonly boxes: ReadonlyMap<BoxId, BoxState>;
+  /** Which copy is in each binder pocket (`pocketKey`): one copy per pocket (D5). */
+  readonly pockets: ReadonlyMap<string, CopyId>;
   readonly applied: ReadonlySet<EventId>;
 }
 
-export const emptyCollection: CollectionState = { copies: new Map(), applied: new Set() };
+export const emptyCollection: CollectionState = {
+  copies: new Map(),
+  binders: new Map(),
+  boxes: new Map(),
+  pockets: new Map(),
+  applied: new Set(),
+};
+
+/** A binder pocket's key in `CollectionState.pockets`; null for any other place. */
+export function pocketKey(location: Location): string | null {
+  return location.kind === "binder"
+    ? `${location.binderId}:${location.page}:${location.row}:${location.column}`
+    : null;
+}
+
+export function sameLocation(a: Location, b: Location): boolean {
+  switch (a.kind) {
+    case "unfiled":
+      return b.kind === "unfiled";
+    case "binder":
+      return pocketKey(a) === pocketKey(b);
+    case "box":
+      return b.kind === "box" && a.boxId === b.boxId && a.sectionId === b.sectionId;
+  }
+}
+
+function fail(code: VaultErrorCode): never {
+  throw new VaultError(code);
+}
+
+/** Refuses a place that does not exist: an unknown binder, box or section (or a section in a box without sections). */
+function requirePlace(state: CollectionState, location: Location): void {
+  switch (location.kind) {
+    case "unfiled":
+      return;
+    case "binder":
+      if (!state.binders.has(location.binderId)) fail("PLACE_UNKNOWN");
+      return;
+    case "box": {
+      const box = state.boxes.get(location.boxId) ?? fail("PLACE_UNKNOWN");
+      const valid =
+        location.sectionId === null
+          ? box.sections.length === 0
+          : box.sections.some((section) => section.id === location.sectionId);
+      if (!valid) fail("PLACE_UNKNOWN");
+      return;
+    }
+  }
+}
+
+/** The copy, if it is where the event says it was (else a stale view: COPY_NOT_THERE). */
+function copyAt(state: CollectionState, copyId: CopyId, from: Location): CopyState {
+  const copy = state.copies.get(copyId) ?? fail("COPY_NOT_FOUND");
+  if (!sameLocation(copy.location, from)) fail("COPY_NOT_THERE");
+  return copy;
+}
+
+/** Puts copies at new places, keeping the pocket index in step (D5). */
+function relocate(
+  state: CollectionState,
+  moves: readonly { copy: CopyState; to: Location }[],
+): Pick<CollectionState, "copies" | "pockets"> {
+  const copies = new Map(state.copies);
+  const pockets = new Map(state.pockets);
+  for (const { copy } of moves) {
+    const key = pocketKey(copy.location);
+    if (key !== null) pockets.delete(key);
+  }
+  for (const { copy, to } of moves) {
+    const key = pocketKey(to);
+    if (key !== null) {
+      if (pockets.has(key)) fail("POCKET_TAKEN");
+      pockets.set(key, copy.id);
+    }
+    copies.set(copy.id, { ...copy, location: to });
+  }
+  return { copies, pockets };
+}
 
 /**
  * Applies one event. Applying an event that was already applied returns the
  * same state (rule 11). An event that would break the location invariant
- * throws before anything changes (D5).
+ * throws a VaultError before anything changes (D5).
  */
 export function applyEvent(state: CollectionState, event: VaultEvent): CollectionState {
   if (state.applied.has(event.id)) return state;
-  const copies = new Map(state.copies);
+  const applied = new Set(state.applied).add(event.id);
   switch (event.type) {
-    case "copy.added":
-      if (copies.has(event.copyId)) throw new VaultError("COPY_ALREADY_EXISTS");
-      copies.set(event.copyId, {
+    case "copy.added": {
+      if (state.copies.has(event.copyId)) fail("COPY_ALREADY_EXISTS");
+      requirePlace(state, event.to);
+      const copy: CopyState = {
         id: event.copyId,
         printingId: event.printingId,
         attributes: event.attributes,
-        location: event.to,
-      });
-      break;
+        location: { kind: "unfiled" },
+      };
+      return {
+        ...state,
+        ...relocate({ ...state, copies: new Map(state.copies).set(copy.id, copy) }, [
+          { copy, to: event.to },
+        ]),
+        applied,
+      };
+    }
+    case "binder.created":
+      if (state.binders.has(event.binderId)) fail("PLACE_ALREADY_EXISTS");
+      return {
+        ...state,
+        binders: new Map(state.binders).set(event.binderId, {
+          id: event.binderId,
+          name: event.name,
+        }),
+        applied,
+      };
+    case "box.created":
+      if (state.boxes.has(event.boxId)) fail("PLACE_ALREADY_EXISTS");
+      return {
+        ...state,
+        boxes: new Map(state.boxes).set(event.boxId, {
+          id: event.boxId,
+          name: event.name,
+          sections: event.sections,
+        }),
+        applied,
+      };
+    case "copy.moved": {
+      const copy = copyAt(state, event.copyId, event.from);
+      if (sameLocation(event.from, event.to)) fail("SAME_PLACE");
+      requirePlace(state, event.to);
+      return { ...state, ...relocate(state, [{ copy, to: event.to }]), applied };
+    }
+    case "copies.swapped": {
+      if (event.a === event.b) fail("SWAP_WITH_ITSELF");
+      const a = copyAt(state, event.a, event.aFrom);
+      const b = copyAt(state, event.b, event.bFrom);
+      return {
+        ...state,
+        ...relocate(state, [
+          { copy: a, to: event.bFrom },
+          { copy: b, to: event.aFrom },
+        ]),
+        applied,
+      };
+    }
   }
-  return { copies, applied: new Set(state.applied).add(event.id) };
 }
 
-export function replay(events: Iterable<VaultEvent>): CollectionState {
+/** An event replay had to skip, and why (only possible for events that arrived through sync). */
+export interface SkippedEvent {
+  readonly event: VaultEvent;
+  readonly code: VaultErrorCode;
+}
+
+/**
+ * Rebuilds the state from the log. Events stored on this device were checked
+ * before they were written, but sync can bring a move another device decided
+ * on a view that is stale here; such an event is skipped and reported rather
+ * than breaking the whole collection (until the server refuses them: tracer 5b).
+ */
+export function replay(events: Iterable<VaultEvent>): {
+  state: CollectionState;
+  skipped: SkippedEvent[];
+} {
   let state = emptyCollection;
-  for (const event of events) state = applyEvent(state, event);
-  return state;
-}
-
-export function sameLocation(a: Location, b: Location): boolean {
-  return a.kind === b.kind;
+  const skipped: SkippedEvent[] = [];
+  for (const event of events) {
+    try {
+      state = applyEvent(state, event);
+    } catch (error) {
+      if (!(error instanceof VaultError)) throw error;
+      skipped.push({ event, code: error.code });
+    }
+  }
+  return { state, skipped };
 }

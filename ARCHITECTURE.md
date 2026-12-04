@@ -71,6 +71,9 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-03 | Accounts required | Signing in is required before adding cards; after that the app works offline and syncs later | user |
 | 2026-12-03 | Signing out | Removes that account's collection from the device, warning first if changes are unsynced; the local database is kept per account | user |
 | 2026-12-03 | Backend | Convex: accounts, sign-in and each account's event log; devices keep a full synced copy in SQLite and read only from it. Chosen over Supabase because a free Supabase project pauses after a quiet week, and this app is for a few friends. Server-side SQL is not needed: stats, decks and searches run in SQL on each device | user |
+| 2026-12-04 | Binder pages | 3×3 pockets per page, unlimited pages, numbered like a book (each side is a page) | user |
+| 2026-12-04 | Taken pocket | Filing into a taken pocket offers a swap: the two cards trade places in one action | user |
+| 2026-12-04 | Bulk boxes | Dividers and sections from the start; one box per colour, or one box sorted W, U, B, R, G, colourless, multicolour, as each user prefers | user |
 
 ## Proposed (not approved)
 

@@ -1,0 +1,129 @@
+// Small building blocks shared by the places screens (Night Vault look).
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { colors, fonts } from "../../theme.ts";
+
+export function Panel({ children }: { children: ReactNode }) {
+  return <View style={styles.panel}>{children}</View>;
+}
+
+export function Heading({ children }: { children: string }) {
+  return (
+    <Text role="heading" style={styles.heading}>
+      {children}
+    </Text>
+  );
+}
+
+export function Muted({ children }: { children: ReactNode }) {
+  return <Text style={styles.muted}>{children}</Text>;
+}
+
+export function Button(props: {
+  label: string;
+  onPress: () => void;
+  /** The accessible name when it differs from the label (e.g. "Move Sol Ring"). */
+  name?: string;
+  kind?: "primary" | "plain" | "danger";
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  const kind = props.kind ?? "plain";
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel={props.name ?? props.label}
+      accessibilityState={{ selected: !!props.selected, disabled: !!props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      style={[
+        styles.button,
+        kind === "primary" && styles.primary,
+        kind === "danger" && styles.danger,
+        props.selected && styles.selected,
+        props.disabled && styles.dimmed,
+      ]}
+    >
+      <Text
+        style={[
+          styles.buttonText,
+          kind === "primary" && styles.primaryText,
+          kind === "danger" && styles.dangerText,
+        ]}
+      >
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function Field(props: {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <TextInput
+      accessibilityLabel={props.label}
+      placeholder={props.placeholder ?? props.label}
+      placeholderTextColor={colors.muted}
+      value={props.value}
+      onChangeText={props.onChange}
+      style={styles.input}
+    />
+  );
+}
+
+export function Row({ children }: { children: ReactNode }) {
+  return <View style={styles.row}>{children}</View>;
+}
+
+export function ErrorText({ children }: { children: string | null }) {
+  return children ? (
+    <Text role="alert" style={styles.error}>
+      {children}
+    </Text>
+  ) : null;
+}
+
+const styles = StyleSheet.create({
+  panel: {
+    padding: 14,
+    gap: 10,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  heading: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
+  muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  button: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  primary: { backgroundColor: colors.accent, borderColor: colors.accent },
+  danger: { backgroundColor: colors.danger, borderColor: colors.danger },
+  selected: { borderColor: colors.accent, borderWidth: 2 },
+  dimmed: { opacity: 0.5 },
+  buttonText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  primaryText: { fontFamily: fonts.bodySemibold, color: colors.onAccent },
+  dangerText: { fontFamily: fonts.bodySemibold, color: colors.ground },
+  input: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.ground,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 14,
+  },
+  error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
+});

@@ -89,7 +89,7 @@ describe("applyEvent", () => {
   it("applying the same event twice keeps one copy (rule 11)", () => {
     const once = applyEvent(emptyCollection, event);
     expect(applyEvent(once, event)).toBe(once);
-    expect(replay([event, event, event]).copies.size).toBe(1);
+    expect(replay([event, event, event]).state.copies.size).toBe(1);
   });
 
   it("a second event adding an existing copy is rejected (D5)", () => {

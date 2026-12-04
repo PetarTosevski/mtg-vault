@@ -97,6 +97,60 @@ describe("events.push / pull", () => {
   });
 });
 
+describe("events.push: places and moves (tracer 5)", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const envelope = (n: number) => ({ schemaVersion: 1, id: id(n), at: "2026-12-04T12:00:00.000Z" });
+  const pocket = { kind: "binder", binderId: id(100), page: 3, row: 2, column: 1 };
+
+  it("accepts binders, boxes with sections, moves and swaps", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const events = [
+      event(1),
+      event(2),
+      { ...envelope(10), type: "binder.created", binderId: id(100), name: "Rares" },
+      {
+        ...envelope(11),
+        type: "box.created",
+        boxId: id(200),
+        name: "Bulk",
+        sections: [{ id: id(201), name: "Blue" }],
+      },
+      {
+        ...envelope(12),
+        type: "copy.moved",
+        copyId: event(1).copyId,
+        from: { kind: "unfiled" },
+        to: pocket,
+      },
+      {
+        ...envelope(13),
+        type: "copies.swapped",
+        a: event(2).copyId,
+        aFrom: { kind: "unfiled" },
+        b: event(1).copyId,
+        bFrom: pocket,
+      },
+    ];
+    expect(await as.mutation(api.events.push, { events })).toBe(6);
+  });
+
+  it("refuses a pocket outside the 3×3 page", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const bad = {
+      ...envelope(12),
+      type: "copy.moved",
+      copyId: event(1).copyId,
+      from: { kind: "unfiled" },
+      to: { ...pocket, row: 4 },
+    };
+    await expect(as.mutation(api.events.push, { events: [bad] })).rejects.toSatisfy(
+      (e) => code(e) === "EVENT_INVALID",
+    );
+  });
+});
+
 describe("users.me", () => {
   it("answers the signed-in account's id", async () => {
     const t = makeTest();

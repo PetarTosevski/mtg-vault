@@ -15,3 +15,15 @@ export type CopyId = z.infer<typeof CopyId>;
 /** One event in the collection's log; the idempotency key (rule 11). */
 export const EventId = z.uuid().brand<"EventId">();
 export type EventId = z.infer<typeof EventId>;
+
+/** A binder the user created. */
+export const BinderId = z.uuid().brand<"BinderId">();
+export type BinderId = z.infer<typeof BinderId>;
+
+/** A bulk box the user created. */
+export const BoxId = z.uuid().brand<"BoxId">();
+export type BoxId = z.infer<typeof BoxId>;
+
+/** A section (divider) inside a box. */
+export const SectionId = z.uuid().brand<"SectionId">();
+export type SectionId = z.infer<typeof SectionId>;

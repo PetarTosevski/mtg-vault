@@ -1,4 +1,4 @@
-export type { CopyState } from "./collection.ts";
+export type { BinderState, BoxState, CopyState, SkippedEvent } from "./collection.ts";
 export {
   AuthErrors,
   CollectionErrors,
@@ -18,4 +18,4 @@ export type {
   SyncTransport,
 } from "./ports.ts";
 export { SyncEngine, type SyncDeps } from "./sync.ts";
-export { Vault, type AddCopyIntent, type VaultDeps } from "./vault.ts";
+export { COLOUR_SECTIONS, Vault, type AddCopyIntent, type VaultDeps } from "./vault.ts";

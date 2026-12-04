@@ -1,7 +1,13 @@
-import { CopyId, EventId, VaultEvent } from "@mtg/protocol";
-import type { CopyAttributes, Location, PrintingId } from "@mtg/protocol";
-import { applyEvent, replay, sameLocation } from "./collection.ts";
-import type { CollectionState, CopyState } from "./collection.ts";
+import { BinderId, BoxId, CopyId, EventId, SectionId, VaultEvent } from "@mtg/protocol";
+import type { BinderPocket, CopyAttributes, Location, PrintingId } from "@mtg/protocol";
+import { applyEvent, pocketKey, replay, sameLocation } from "./collection.ts";
+import type {
+  BinderState,
+  BoxState,
+  CollectionState,
+  CopyState,
+  SkippedEvent,
+} from "./collection.ts";
 import { VaultError } from "./errors.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
@@ -19,16 +25,29 @@ export interface AddCopyIntent {
   to?: Location;
 }
 
+/** The colour sections a box can be created with (decision mtg-i1y.71), in divider order. */
+export const COLOUR_SECTIONS = [
+  "White",
+  "Blue",
+  "Black",
+  "Red",
+  "Green",
+  "Colourless",
+  "Multicolour",
+] as const;
+
 /** The collection: turns intents into events and answers "where is it" (A2). */
 export class Vault {
   readonly #deps: VaultDeps;
   #state: CollectionState;
+  #skipped: SkippedEvent[];
   /** Commands and refreshes run one at a time, so a refresh never drops a local write. */
   #queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(deps: VaultDeps, state: CollectionState) {
+  private constructor(deps: VaultDeps, rebuilt: ReturnType<typeof replay>) {
     this.#deps = deps;
-    this.#state = state;
+    this.#state = rebuilt.state;
+    this.#skipped = rebuilt.skipped;
   }
 
   /** Loads the log from the store and rebuilds the projection. */
@@ -42,7 +61,9 @@ export class Vault {
    */
   refresh(): Promise<void> {
     return this.#serial(async () => {
-      this.#state = replay(await this.#deps.store.readAll());
+      const rebuilt = replay(await this.#deps.store.readAll());
+      this.#state = rebuilt.state;
+      this.#skipped = rebuilt.skipped;
     });
   }
 
@@ -55,9 +76,7 @@ export class Vault {
     if (!printing) throw new VaultError("PRINTING_UNKNOWN");
     const copyId = CopyId.parse(this.#deps.ids.next());
     const event = VaultEvent.parse({
-      schemaVersion: 1,
-      id: EventId.parse(this.#deps.ids.next()),
-      at: this.#deps.clock.now(),
+      ...this.#envelope(),
       type: "copy.added",
       copyId,
       printingId: printing.id,
@@ -66,6 +85,47 @@ export class Vault {
     });
     await this.#commit(event);
     return copyId;
+  }
+
+  createBinder(name: string): Promise<BinderId> {
+    return this.#serial(async () => {
+      const binderId = BinderId.parse(this.#deps.ids.next());
+      await this.#commit({ ...this.#envelope(), type: "binder.created", binderId, name });
+      return binderId;
+    });
+  }
+
+  /** A box with its sections (dividers) in order; none for a box without sections. */
+  createBox(name: string, sectionNames: readonly string[]): Promise<BoxId> {
+    return this.#serial(async () => {
+      const boxId = BoxId.parse(this.#deps.ids.next());
+      const sections = sectionNames.map((sectionName) => ({
+        id: SectionId.parse(this.#deps.ids.next()),
+        name: sectionName,
+      }));
+      await this.#commit({ ...this.#envelope(), type: "box.created", boxId, name, sections });
+      return boxId;
+    });
+  }
+
+  /**
+   * Moves a copy from where this device sees it. A taken pocket throws
+   * POCKET_TAKEN: the caller can offer `swapCopies` with `occupantOf(to)`.
+   */
+  moveCopy(copyId: CopyId, to: Location): Promise<void> {
+    return this.#serial(async () => {
+      const from = this.whereIs(copyId);
+      await this.#commit({ ...this.#envelope(), type: "copy.moved", copyId, from, to });
+    });
+  }
+
+  /** The two copies trade places in one action (decision mtg-i1y.70). */
+  swapCopies(a: CopyId, b: CopyId): Promise<void> {
+    return this.#serial(async () => {
+      const aFrom = this.whereIs(a);
+      const bFrom = this.whereIs(b);
+      await this.#commit({ ...this.#envelope(), type: "copies.swapped", a, aFrom, b, bFrom });
+    });
   }
 
   whereIs(copyId: CopyId): Location {
@@ -78,6 +138,41 @@ export class Vault {
     return [...this.#state.copies.values()].filter((copy) => sameLocation(copy.location, location));
   }
 
+  /** Every copy in the collection. */
+  copies(): CopyState[] {
+    return [...this.#state.copies.values()];
+  }
+
+  /** The copy in a binder pocket, if any. */
+  occupantOf(pocket: BinderPocket): CopyState | undefined {
+    const id = this.#state.pockets.get(pocketKey(pocket) ?? "");
+    return id === undefined ? undefined : this.#state.copies.get(id);
+  }
+
+  binders(): BinderState[] {
+    return [...this.#state.binders.values()];
+  }
+
+  boxes(): BoxState[] {
+    return [...this.#state.boxes.values()];
+  }
+
+  /** The last page of a binder that holds a card (0 for an empty binder). */
+  lastUsedPage(binderId: BinderId): number {
+    let last = 0;
+    for (const copy of this.#state.copies.values()) {
+      if (copy.location.kind === "binder" && copy.location.binderId === binderId) {
+        last = Math.max(last, copy.location.page);
+      }
+    }
+    return last;
+  }
+
+  /** Events from other devices that could not be applied here (a stale move); shown as a notice. */
+  skippedEvents(): readonly SkippedEvent[] {
+    return this.#skipped;
+  }
+
   #serial<T>(task: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(task);
     // The queue moves on whether or not this task failed; the caller still sees the failure.
@@ -85,8 +180,17 @@ export class Vault {
     return run;
   }
 
+  #envelope() {
+    return {
+      schemaVersion: 1 as const,
+      id: EventId.parse(this.#deps.ids.next()),
+      at: this.#deps.clock.now(),
+    };
+  }
+
   /** Validates against the projection first, so a rejected event is never stored (D5). */
-  async #commit(event: VaultEvent): Promise<void> {
+  async #commit(candidate: VaultEvent): Promise<void> {
+    const event = VaultEvent.parse(candidate);
     const next = applyEvent(this.#state, event);
     await this.#deps.store.append([event]);
     this.#state = next;

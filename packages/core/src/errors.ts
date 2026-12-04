@@ -5,6 +5,12 @@ export const CollectionErrors = {
   COPY_NOT_FOUND: "That copy is not in the collection.",
   COPY_ALREADY_EXISTS: "That copy is already in the collection.",
   PRINTING_UNKNOWN: "That printing is not in the card catalog.",
+  PLACE_UNKNOWN: "That binder, box or section does not exist.",
+  PLACE_ALREADY_EXISTS: "That binder or box already exists.",
+  POCKET_TAKEN: "That pocket already holds a card.",
+  COPY_NOT_THERE: "That card has moved since you last looked. Check where it is and try again.",
+  SAME_PLACE: "The card is already there.",
+  SWAP_WITH_ITSELF: "A card cannot swap places with itself.",
 } as const satisfies Record<string, string>;
 
 export const SyncErrors = {

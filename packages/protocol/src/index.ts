@@ -1,8 +1,15 @@
 export { CardPrinting, Rarity } from "./card.ts";
 export { Condition, CopyAttributes, Finish, Language } from "./copy.ts";
-export { CopyAdded, VaultEvent } from "./events.ts";
-export { CopyId, EventId, OracleId, PrintingId } from "./ids.ts";
-export { Location } from "./location.ts";
+export {
+  BinderCreated,
+  BoxCreated,
+  CopiesSwapped,
+  CopyAdded,
+  CopyMoved,
+  VaultEvent,
+} from "./events.ts";
+export { BinderId, BoxId, CopyId, EventId, OracleId, PrintingId, SectionId } from "./ids.ts";
+export { BINDER_COLUMNS, BINDER_ROWS, BinderPocket, BoxSection, Location } from "./location.ts";
 export { Money } from "./money.ts";
 export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";

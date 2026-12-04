@@ -1,0 +1,69 @@
+import type { Vault } from "@mtg/core";
+import { BINDER_COLUMNS, BINDER_ROWS } from "@mtg/protocol";
+import type { BinderId, BinderPocket, PrintingId } from "@mtg/protocol";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { colors, fonts } from "../../theme.ts";
+
+/** One binder page: 3×3 pockets, each showing its card or empty (mtg-i1y.69). */
+export function PocketGrid(props: {
+  vault: Vault;
+  binderId: BinderId;
+  page: number;
+  nameOf: (id: PrintingId) => string;
+  onPocket: (pocket: BinderPocket) => void;
+}) {
+  const rows = Array.from({ length: BINDER_ROWS }, (_, r) => r + 1);
+  const columns = Array.from({ length: BINDER_COLUMNS }, (_, c) => c + 1);
+  return (
+    <View style={styles.grid}>
+      {rows.map((row) => (
+        <View key={row} style={styles.row}>
+          {columns.map((column) => {
+            const pocket: BinderPocket = {
+              kind: "binder",
+              binderId: props.binderId,
+              page: props.page,
+              row,
+              column,
+            };
+            const card = props.vault.occupantOf(pocket);
+            const name = card ? props.nameOf(card.printingId) : null;
+            return (
+              <Pressable
+                key={column}
+                role="button"
+                accessibilityLabel={`Page ${props.page}, row ${row}, column ${column}: ${name ?? "empty"}`}
+                onPress={() => props.onPocket(pocket)}
+                style={[styles.pocket, card && styles.taken]}
+              >
+                <Text numberOfLines={3} style={card ? styles.name : styles.empty}>
+                  {name ?? `${row}·${column}`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { gap: 6 },
+  row: { flexDirection: "row", gap: 6 },
+  pocket: {
+    flex: 1,
+    aspectRatio: 0.72,
+    minHeight: 44,
+    padding: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  taken: { borderStyle: "solid", backgroundColor: colors.ground, borderColor: colors.accent },
+  name: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.text, textAlign: "center" },
+  empty: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+});

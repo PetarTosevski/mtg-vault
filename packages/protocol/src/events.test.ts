@@ -50,3 +50,87 @@ describe("CardPrinting", () => {
     expect(CardPrinting.safeParse({ ...sol, rarity: "legendary" }).success).toBe(false);
   });
 });
+
+describe("place and move events", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const envelope = (n: number) => ({ schemaVersion: 1, id: id(n), at: "2026-12-04T12:00:00.000Z" });
+  const pocket = (page: number, row: number, column: number) => ({
+    kind: "binder",
+    binderId: id(100),
+    page,
+    row,
+    column,
+  });
+
+  it("parses binder.created, box.created, copy.moved and copies.swapped", () => {
+    const events = [
+      { ...envelope(1), type: "binder.created", binderId: id(100), name: "Rares" },
+      {
+        ...envelope(2),
+        type: "box.created",
+        boxId: id(200),
+        name: "Bulk",
+        sections: [
+          { id: id(201), name: "White" },
+          { id: id(202), name: "Blue" },
+        ],
+      },
+      { ...envelope(3), type: "box.created", boxId: id(300), name: "Red bulk", sections: [] },
+      {
+        ...envelope(4),
+        type: "copy.moved",
+        copyId: id(9),
+        from: { kind: "unfiled" },
+        to: pocket(12, 3, 1),
+      },
+      {
+        ...envelope(5),
+        type: "copy.moved",
+        copyId: id(9),
+        from: pocket(12, 3, 1),
+        to: { kind: "box", boxId: id(200), sectionId: id(202) },
+      },
+      {
+        ...envelope(6),
+        type: "copies.swapped",
+        a: id(9),
+        aFrom: { kind: "unfiled" },
+        b: id(10),
+        bFrom: pocket(1, 1, 1),
+      },
+    ];
+    for (const event of events) expect(VaultEvent.parse(event)).toEqual(event);
+  });
+
+  it("refuses pockets outside 3×3 or before page 1, and boxes with repeated section ids", () => {
+    for (const bad of [pocket(0, 1, 1), pocket(1, 4, 1), pocket(1, 1, 0), pocket(1.5, 1, 1)]) {
+      const moved = {
+        ...envelope(4),
+        type: "copy.moved",
+        copyId: id(9),
+        from: { kind: "unfiled" },
+        to: bad,
+      };
+      expect(VaultEvent.safeParse(moved).success).toBe(false);
+    }
+    const repeated = {
+      ...envelope(2),
+      type: "box.created",
+      boxId: id(200),
+      name: "Bulk",
+      sections: [
+        { id: id(201), name: "White" },
+        { id: id(201), name: "Blue" },
+      ],
+    };
+    expect(VaultEvent.safeParse(repeated).success).toBe(false);
+    expect(
+      VaultEvent.safeParse({
+        ...envelope(1),
+        type: "binder.created",
+        binderId: id(100),
+        name: "  ",
+      }).success,
+    ).toBe(false);
+  });
+});
