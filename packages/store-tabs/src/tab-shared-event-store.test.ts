@@ -5,6 +5,7 @@ import {
   InMemoryEventStore,
   ManualClock,
   SequentialIds,
+  describeDeviceCopyContract,
   describeEventStoreContract,
   fixturePrintings,
 } from "@mtg/core/testing";
@@ -17,7 +18,7 @@ if (!solRing) throw new Error("fixture printings are empty");
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
 /** Tabs of one browser sharing one "disk". */
-function browser(disk: EventStore = new InMemoryEventStore()) {
+function browser(disk = new InMemoryEventStore()) {
   const tabs = new FakeTabs();
   let n = 0;
   const open = (openStore = () => Promise.resolve(disk)) =>
@@ -41,6 +42,19 @@ const vaultOn = (store: EventStore, idStart: number) =>
 describeEventStoreContract("TabSharedEventStore, owning tab", () =>
   Promise.resolve(browser().open()),
 );
+
+describeDeviceCopyContract("TabSharedEventStore, owning tab", () => {
+  const b = browser();
+  const store = b.open();
+  return Promise.resolve({ store, settle: (events) => b.disk.markPushed(events.map((e) => e.id)) });
+});
+
+describeDeviceCopyContract("TabSharedEventStore, other tab", () => {
+  const b = browser();
+  b.open();
+  const store = b.open();
+  return Promise.resolve({ store, settle: (events) => b.disk.markPushed(events.map((e) => e.id)) });
+});
 
 describeEventStoreContract("TabSharedEventStore, other tab", () => {
   const b = browser();

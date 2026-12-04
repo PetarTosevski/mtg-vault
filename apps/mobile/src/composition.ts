@@ -18,6 +18,7 @@ export async function createAppServices(
   });
   return {
     deps: vaultDeps(sync.store),
+    device: sync.store,
     onExternalChange: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

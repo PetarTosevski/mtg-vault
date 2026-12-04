@@ -1,8 +1,9 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
+import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@mtg/backend/api";
 import { useQuery, type ConvexReactClient } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { AccountContext, type Account } from "./account-context.tsx";
 import { useSignInActions } from "./auth/sign-in-actions.ts";
 // No extension: Metro picks composition.web.ts for the web build.
 import { createAppServices } from "./composition";
@@ -45,9 +46,27 @@ function AccountVault(props: {
     },
     [services],
   );
+  const { signOut } = useAuthActions();
+  const account = useMemo<Account>(
+    () => ({
+      pendingChanges: async () => (await services).device.pendingChanges(),
+      async signOut() {
+        try {
+          await (await services).device.erase();
+        } catch (error) {
+          // Signing out still goes ahead: the copy is kept per account, so no one else sees it.
+          console.warn("Could not erase this device's copy of the collection.", error);
+        }
+        await signOut();
+      },
+    }),
+    [services, signOut],
+  );
   return (
-    <VaultProvider services={services} loading={props.loading} failed={props.failed}>
-      {props.children}
-    </VaultProvider>
+    <AccountContext value={account}>
+      <VaultProvider services={services} loading={props.loading} failed={props.failed}>
+        {props.children}
+      </VaultProvider>
+    </AccountContext>
   );
 }

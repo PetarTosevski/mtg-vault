@@ -65,3 +65,14 @@ export interface SyncLog {
   appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number>;
   cursor(): Promise<string | null>;
 }
+
+/**
+ * This device's copy of an account's collection, for signing out (decision
+ * mtg-i1y.67): how much has not reached the server, and erasing the copy.
+ */
+export interface DeviceCopy {
+  /** Changes made on this device that the server does not have yet. */
+  pendingChanges(): Promise<number>;
+  /** Removes the account's collection from this device. The server copy stays. */
+  erase(): Promise<void>;
+}

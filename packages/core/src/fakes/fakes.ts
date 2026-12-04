@@ -3,6 +3,7 @@ import type { CardPrinting, EventId, PrintingId } from "@mtg/protocol";
 import type {
   CardCatalog,
   Clock,
+  DeviceCopy,
   EventStore,
   IdGenerator,
   PullPage,
@@ -10,8 +11,8 @@ import type {
   SyncTransport,
 } from "../ports.ts";
 
-export class InMemoryEventStore implements EventStore, SyncLog {
-  readonly #events: VaultEvent[] = [];
+export class InMemoryEventStore implements EventStore, SyncLog, DeviceCopy {
+  #events: VaultEvent[] = [];
   readonly #pushed = new Set<EventId>();
   #cursor: string | null = null;
 
@@ -51,6 +52,17 @@ export class InMemoryEventStore implements EventStore, SyncLog {
 
   cursor(): Promise<string | null> {
     return Promise.resolve(this.#cursor);
+  }
+
+  pendingChanges(): Promise<number> {
+    return this.countUnpushed();
+  }
+
+  erase(): Promise<void> {
+    this.#events = [];
+    this.#pushed.clear();
+    this.#cursor = null;
+    return Promise.resolve();
   }
 
   #add(event: VaultEvent): boolean {

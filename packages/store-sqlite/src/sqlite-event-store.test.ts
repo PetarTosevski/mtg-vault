@@ -3,6 +3,7 @@ import {
   FixtureCatalog,
   ManualClock,
   SequentialIds,
+  describeDeviceCopyContract,
   describeEventStoreContract,
   describeSyncLogContract,
   fixturePrintings,
@@ -14,6 +15,10 @@ import { openNodeDatabase } from "./testing/node-database.ts";
 
 describeEventStoreContract("SqliteEventStore", () => SqliteEventStore.open(openNodeDatabase()));
 describeSyncLogContract("SqliteEventStore", () => SqliteEventStore.open(openNodeDatabase()));
+describeDeviceCopyContract("SqliteEventStore", async () => {
+  const store = await SqliteEventStore.open(openNodeDatabase());
+  return { store, settle: (events) => store.markPushed(events.map((e) => e.id)) };
+});
 
 const [solRing] = fixturePrintings;
 if (!solRing) throw new Error("fixture printings are empty");
@@ -89,6 +94,19 @@ describe("SqliteEventStore", () => {
     ]);
     expect((await store.readAll()).map((e) => e.id)).toEqual([1, 2, 3, 4].map((n) => event(n).id));
     expect((await store.unpushed(10)).map((e) => e.id)).toEqual([event(2).id, event(4).id]);
+  });
+
+  it("erases the collection and sync state, keeping the store usable", async () => {
+    const store = await SqliteEventStore.open(openNodeDatabase());
+    await store.append([event(1), event(2)]);
+    await store.appendPulled([event(3)], "3");
+    expect(await store.pendingChanges()).toBe(2);
+    await store.erase();
+    expect(await store.readAll()).toEqual([]);
+    expect(await store.pendingChanges()).toBe(0);
+    expect(await store.cursor()).toBeNull();
+    await store.append([event(4)]);
+    expect(await store.readAll()).toEqual([event(4)]);
   });
 
   it("runs each schema migration once", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   describeCardCatalogContract,
+  describeDeviceCopyContract,
   describeEventStoreContract,
   describeSyncLogContract,
   describeSyncTransportContract,
@@ -15,6 +16,10 @@ import {
 
 describeEventStoreContract("InMemoryEventStore", () => Promise.resolve(new InMemoryEventStore()));
 describeSyncLogContract("InMemoryEventStore", () => Promise.resolve(new InMemoryEventStore()));
+describeDeviceCopyContract("InMemoryEventStore", () => {
+  const store = new InMemoryEventStore();
+  return Promise.resolve({ store, settle: (events) => store.markPushed(events.map((e) => e.id)) });
+});
 describeSyncTransportContract("FakeSyncServer", () => {
   const server = new FakeSyncServer();
   return Promise.resolve({ mine: server.transport("a"), theirs: server.transport("b") });

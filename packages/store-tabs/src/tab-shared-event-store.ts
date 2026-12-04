@@ -1,4 +1,4 @@
-import type { EventStore } from "@mtg/core";
+import type { DeviceCopy, EventStore } from "@mtg/core";
 import { TabMessage, VaultEvent } from "@mtg/protocol";
 import type { TabChannel, TabLock, TabLockHandle } from "./ports.ts";
 
@@ -8,17 +8,29 @@ export interface TabSharedOptions {
   channel: TabChannel;
   lock: TabLock;
   /** Opens the real store. Called only in the tab that holds the lock. */
-  openStore: () => Promise<EventStore>;
+  openStore: () => Promise<EventStore & DeviceCopy>;
 }
 
 /** The origin of changes that came from sync rather than from a tab: never a tab id. */
 const SYNC_ORIGIN = "sync";
 
-type Op = { type: "append"; events: VaultEvent[] } | { type: "readAll" };
+type Op =
+  | { type: "append"; events: VaultEvent[] }
+  | { type: "readAll" }
+  | { type: "pendingChanges" }
+  | { type: "erase" };
+
+/** What an operation answers: events for readAll, a count for pendingChanges. */
+interface Outcome {
+  events: VaultEvent[];
+  count: number;
+}
+
+const NOTHING: Outcome = { events: [], count: 0 };
 
 interface Pending {
   op: Op;
-  resolve: (events: VaultEvent[]) => void;
+  resolve: (outcome: Outcome) => void;
   reject: (error: Error) => void;
 }
 
@@ -30,14 +42,14 @@ interface Pending {
  * are idempotent (rule 11). Every append is announced, so the other tabs can
  * refresh their projection. Passes `describeEventStoreContract`.
  */
-export class TabSharedEventStore implements EventStore {
+export class TabSharedEventStore implements EventStore, DeviceCopy {
   readonly #options: TabSharedOptions;
   readonly #lockHandle: TabLockHandle;
   readonly #stopListening: () => void;
   readonly #pending = new Map<string, Pending>();
   readonly #listeners = new Set<() => void>();
   /** Set once this tab holds the lock: the real store, opening or open. */
-  #owned: Promise<EventStore> | null = null;
+  #owned: Promise<EventStore & DeviceCopy> | null = null;
   #nextRequest = 0;
 
   private constructor(options: TabSharedOptions) {
@@ -59,8 +71,18 @@ export class TabSharedEventStore implements EventStore {
     await this.#run({ type: "append", events: parsed });
   }
 
-  readAll(): Promise<VaultEvent[]> {
-    return this.#run({ type: "readAll" });
+  async readAll(): Promise<VaultEvent[]> {
+    return (await this.#run({ type: "readAll" })).events;
+  }
+
+  /** Asked of the owning tab, which holds the database (and runs sync). */
+  async pendingChanges(): Promise<number> {
+    return (await this.#run({ type: "pendingChanges" })).count;
+  }
+
+  /** Erased by the owning tab; every tab is then told to refresh. */
+  async erase(): Promise<void> {
+    await this.#run({ type: "erase" });
   }
 
   /** Calls `listener` whenever another tab changed the log. Returns an unsubscribe function. */
@@ -85,7 +107,7 @@ export class TabSharedEventStore implements EventStore {
     this.#options.channel.close();
   }
 
-  #run(op: Op): Promise<VaultEvent[]> {
+  #run(op: Op): Promise<Outcome> {
     if (this.#owned) return this.#serve(op, this.#options.tabId);
     const id = `${this.#options.tabId}:${++this.#nextRequest}`;
     return new Promise((resolve, reject) => {
@@ -111,14 +133,24 @@ export class TabSharedEventStore implements EventStore {
   }
 
   /** Runs an operation on the real store (owner only) and announces appends. */
-  async #serve(op: Op, origin: string): Promise<VaultEvent[]> {
+  async #serve(op: Op, origin: string): Promise<Outcome> {
     if (!this.#owned) throw new Error("only the tab that holds the lock serves requests");
     const store = await this.#owned;
-    if (op.type === "readAll") return store.readAll();
-    await store.append(op.events);
-    this.#options.channel.post({ kind: "appended", origin });
-    if (origin !== this.#options.tabId) this.#notify();
-    return [];
+    switch (op.type) {
+      case "readAll":
+        return { ...NOTHING, events: await store.readAll() };
+      case "pendingChanges":
+        return { ...NOTHING, count: await store.pendingChanges() };
+      case "append":
+        await store.append(op.events);
+        this.#options.channel.post({ kind: "appended", origin });
+        if (origin !== this.#options.tabId) this.#notify();
+        return NOTHING;
+      case "erase":
+        await store.erase();
+        this.announceExternalChange();
+        return NOTHING;
+    }
   }
 
   async #receive(raw: unknown): Promise<void> {
@@ -128,9 +160,10 @@ export class TabSharedEventStore implements EventStore {
     switch (message.kind) {
       case "request": {
         if (!this.#owned) return;
-        let result: { ok: true; events: VaultEvent[] } | { ok: false; message: string };
+        let result:
+          { ok: true; events: VaultEvent[]; count: number } | { ok: false; message: string };
         try {
-          result = { ok: true, events: await this.#serve(message.op, message.from) };
+          result = { ok: true, ...(await this.#serve(message.op, message.from)) };
         } catch (error) {
           result = { ok: false, message: error instanceof Error ? error.message : String(error) };
         }
@@ -142,7 +175,11 @@ export class TabSharedEventStore implements EventStore {
         const pending = this.#pending.get(message.id);
         if (!pending) return; // Already answered (a resend after a takeover).
         this.#pending.delete(message.id);
-        if (message.result.ok) pending.resolve(message.result.events ?? []);
+        if (message.result.ok)
+          pending.resolve({
+            events: message.result.events ?? [],
+            count: message.result.count ?? 0,
+          });
         else pending.reject(new Error(message.result.message));
         return;
       }

@@ -1,4 +1,4 @@
-import type { EventStore, VaultDeps } from "@mtg/core";
+import type { DeviceCopy, EventStore, VaultDeps } from "@mtg/core";
 import { FixtureCatalog, fixturePrintings } from "@mtg/core/fakes";
 import { randomUUID } from "expo-crypto";
 
@@ -7,6 +7,8 @@ export interface AppServices {
   deps: VaultDeps;
   /** Calls `listener` when the collection changed elsewhere (another tab, another device). */
   onExternalChange: (listener: () => void) => () => void;
+  /** This device's copy of the account: unsent changes, and erasing it when signing out. */
+  device: DeviceCopy;
   /** Stops syncing (the account was left: sign-out or another account). */
   close: () => void;
 }

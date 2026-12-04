@@ -1,5 +1,6 @@
 export {
   describeCardCatalogContract,
+  describeDeviceCopyContract,
   describeEventStoreContract,
   describeSyncLogContract,
   describeSyncTransportContract,

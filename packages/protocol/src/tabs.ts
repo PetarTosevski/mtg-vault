@@ -17,6 +17,8 @@ const TabRequest = z.strictObject({
   op: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("append"), events: z.array(VaultEvent) }),
     z.strictObject({ type: z.literal("readAll") }),
+    z.strictObject({ type: z.literal("pendingChanges") }),
+    z.strictObject({ type: z.literal("erase") }),
   ]),
 });
 
@@ -26,7 +28,11 @@ const TabResponse = z.strictObject({
   id: RequestId,
   to: TabId,
   result: z.discriminatedUnion("ok", [
-    z.strictObject({ ok: z.literal(true), events: z.array(VaultEvent).optional() }),
+    z.strictObject({
+      ok: z.literal(true),
+      events: z.array(VaultEvent).optional(),
+      count: z.number().int().nonnegative().optional(),
+    }),
     z.strictObject({ ok: z.literal(false), message: z.string() }),
   ]),
 });

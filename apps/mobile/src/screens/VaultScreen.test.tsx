@@ -11,6 +11,7 @@ import {
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AccountContext, type Account } from "../account-context.tsx";
 import type { AppServices } from "../services.ts";
 import { VaultProvider } from "../vault-context.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
@@ -25,9 +26,25 @@ function deps(): VaultDeps {
 }
 
 const services = (d: VaultDeps): Promise<AppServices> =>
-  Promise.resolve({ deps: d, onExternalChange: () => () => undefined, close: () => {} });
+  Promise.resolve({
+    deps: d,
+    onExternalChange: () => () => undefined,
+    device: noDevice,
+    close: () => {},
+  });
 
-async function renderScreen(d = deps(), opening: Promise<AppServices> = services(d)) {
+const noDevice = { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() };
+
+const fakeAccount = (pending = 0) => ({
+  pendingChanges: jest.fn(() => Promise.resolve(pending)),
+  signOut: jest.fn(() => Promise.resolve()),
+});
+
+async function renderScreen(
+  d = deps(),
+  opening: Promise<AppServices> = services(d),
+  account: Account = fakeAccount(),
+) {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -35,13 +52,15 @@ async function renderScreen(d = deps(), opening: Promise<AppServices> = services
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <VaultProvider
-        services={opening}
-        loading={<Text>Loading</Text>}
-        failed={<Text accessibilityRole="alert">Could not open</Text>}
-      >
-        <VaultScreen />
-      </VaultProvider>
+      <AccountContext value={account}>
+        <VaultProvider
+          services={opening}
+          loading={<Text>Loading</Text>}
+          failed={<Text accessibilityRole="alert">Could not open</Text>}
+        >
+          <VaultScreen />
+        </VaultProvider>
+      </AccountContext>
     </SafeAreaProvider>,
   );
   return d;
@@ -81,6 +100,7 @@ describe("VaultScreen", () => {
           changed = listener;
           return () => undefined;
         },
+        device: noDevice,
         close: () => {},
       }),
     );
@@ -92,6 +112,31 @@ describe("VaultScreen", () => {
     });
     await act(() => changed());
     expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+  });
+
+  it("signs out at once when nothing is waiting to be sent", async () => {
+    const user = userEvent.setup();
+    const account = fakeAccount(0);
+    await renderScreen(deps(), undefined, account);
+    await user.press(await screen.findByRole("button", { name: "Sign out" }));
+    expect(account.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns before signing out with unsent changes, and can stay signed in", async () => {
+    const user = userEvent.setup();
+    const account = fakeAccount(2);
+    await renderScreen(deps(), undefined, account);
+    await user.press(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/2 changes on this device/);
+    expect(account.signOut).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole("button", { name: "Stay signed in" }));
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeOnTheScreen();
+    expect(account.signOut).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole("button", { name: "Sign out" }));
+    await user.press(await screen.findByRole("button", { name: "Sign out anyway" }));
+    expect(account.signOut).toHaveBeenCalledTimes(1);
   });
 
   it("shows an empty state when nothing matches", async () => {

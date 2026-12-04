@@ -10,6 +10,7 @@ export {
 export type {
   CardCatalog,
   Clock,
+  DeviceCopy,
   EventStore,
   IdGenerator,
   PullPage,

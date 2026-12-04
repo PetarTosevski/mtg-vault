@@ -29,6 +29,7 @@ export function createAppServices(
   });
   return Promise.resolve({
     deps: vaultDeps(shared),
+    device: shared,
     onExternalChange: (listener) => shared.onExternalChange(listener),
     close: () => {
       stopSync();

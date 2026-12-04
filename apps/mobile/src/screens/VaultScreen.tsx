@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts } from "../theme.ts";
+import { useAccount } from "../account-context.tsx";
 import { useVault } from "../vault-context.tsx";
 
 const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
@@ -37,10 +38,15 @@ export function VaultScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Text style={styles.eyebrow}>Your vault</Text>
-      <Text role="heading" style={styles.title}>
-        Collection
-      </Text>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.eyebrow}>Your vault</Text>
+          <Text role="heading" style={styles.title}>
+            Collection
+          </Text>
+        </View>
+        <SignOut />
+      </View>
 
       <View
         style={styles.card}
@@ -100,7 +106,100 @@ export function VaultScreen() {
   );
 }
 
+/**
+ * Sign out (decision mtg-i1y.67). Lives in the header until the Me tab exists.
+ * Unsent changes are tried first; if some still cannot go up, it asks before
+ * erasing them with the rest of this device's copy.
+ */
+function SignOut() {
+  const account = useAccount();
+  const [state, setState] = useState<
+    { kind: "idle" | "busy" } | { kind: "confirm"; pending: number }
+  >({
+    kind: "idle",
+  });
+
+  async function start() {
+    setState({ kind: "busy" });
+    const pending = await account.pendingChanges().catch(() => 0);
+    if (pending > 0) setState({ kind: "confirm", pending });
+    else await account.signOut();
+  }
+
+  if (state.kind === "confirm") {
+    const changes = state.pending === 1 ? "1 change" : `${state.pending} changes`;
+    return (
+      <View style={styles.confirm}>
+        <Text role="alert" style={styles.confirmText}>
+          {changes} on this device haven't reached your account yet. Signing out now erases them.
+          Stay signed in and connect to the internet, and they'll send on their own.
+        </Text>
+        <View style={styles.confirmActions}>
+          <Pressable
+            role="button"
+            onPress={() => setState({ kind: "idle" })}
+            style={styles.secondary}
+          >
+            <Text style={styles.secondaryText}>Stay signed in</Text>
+          </Pressable>
+          <Pressable role="button" onPress={() => void account.signOut()} style={styles.danger}>
+            <Text style={styles.dangerText}>Sign out anyway</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      role="button"
+      accessibilityState={{ disabled: state.kind === "busy", busy: state.kind === "busy" }}
+      disabled={state.kind === "busy"}
+      onPress={() => void start()}
+      style={styles.signOut}
+    >
+      <Text style={styles.signOutText}>{state.kind === "busy" ? "Signing out…" : "Sign out"}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    gap: 12,
+    flexWrap: "wrap",
+  },
+  signOut: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  signOutText: { fontFamily: fonts.bodyMedium, color: colors.accent, fontSize: 14 },
+  confirm: {
+    width: "100%",
+    padding: 14,
+    gap: 10,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  confirmText: { fontFamily: fonts.body, color: colors.text, fontSize: 14 },
+  confirmActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "flex-end" },
+  secondary: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  secondaryText: { fontFamily: fonts.bodyMedium, color: colors.text, fontSize: 14 },
+  danger: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+    borderRadius: 10,
+    backgroundColor: colors.danger,
+  },
+  dangerText: { fontFamily: fonts.bodySemibold, color: colors.ground, fontSize: 14 },
   screen: { flex: 1, backgroundColor: colors.ground, paddingHorizontal: 20, gap: 14 },
   eyebrow: {
     marginTop: 16,

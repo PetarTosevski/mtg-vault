@@ -1,4 +1,4 @@
-import type { EventStore, SyncLog } from "@mtg/core";
+import type { DeviceCopy, EventStore, SyncLog } from "@mtg/core";
 import { VaultEvent } from "@mtg/protocol";
 import type { EventId } from "@mtg/protocol";
 import { z } from "zod";
@@ -34,7 +34,7 @@ const CursorRows = z.array(z.object({ value: z.string().nullable() }));
  * The collection log in SQLite, and its sync state. Passes
  * `describeEventStoreContract` and `describeSyncLogContract`.
  */
-export class SqliteEventStore implements EventStore, SyncLog {
+export class SqliteEventStore implements EventStore, SyncLog, DeviceCopy {
   readonly #db: SqlDatabase;
   /**
    * One connection, several callers (the vault, sync): operations run one at a
@@ -127,6 +127,24 @@ export class SqliteEventStore implements EventStore, SyncLog {
         await this.#db.getAllAsync("SELECT value FROM sync_state WHERE key = 'cursor'", []),
       );
       return rows[0]?.value ?? null;
+    });
+  }
+
+  /** Unacknowledged local events (the sync wrapper tries to send them first). */
+  pendingChanges(): Promise<number> {
+    return this.countUnpushed();
+  }
+
+  /**
+   * Erases this account's collection and sync state from the device, then
+   * compacts the file so the rows are gone from disk too (decision mtg-i1y.67).
+   */
+  erase(): Promise<void> {
+    return this.#serial(async () => {
+      await this.#db.withTransactionAsync(async () => {
+        await this.#db.execAsync("DELETE FROM events; DELETE FROM sync_state;");
+      });
+      await this.#db.execAsync("VACUUM");
     });
   }
 

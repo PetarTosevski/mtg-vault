@@ -6,6 +6,9 @@ describe("TabMessage", () => {
     const messages = [
       { kind: "request", id: "r1", from: "a", op: { type: "readAll" } },
       { kind: "request", id: "r2", from: "a", op: { type: "append", events: [] } },
+      { kind: "request", id: "r4", from: "a", op: { type: "pendingChanges" } },
+      { kind: "request", id: "r5", from: "a", op: { type: "erase" } },
+      { kind: "response", id: "r4", to: "a", result: { ok: true, count: 3 } },
       { kind: "response", id: "r1", to: "a", result: { ok: true, events: [] } },
       { kind: "response", id: "r2", to: "a", result: { ok: true } },
       { kind: "response", id: "r3", to: "a", result: { ok: false, message: "boom" } },

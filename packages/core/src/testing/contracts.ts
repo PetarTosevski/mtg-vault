@@ -1,7 +1,7 @@
 import { VaultEvent } from "@mtg/protocol";
 import type { CardPrinting, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import type { CardCatalog, EventStore, SyncLog, SyncTransport } from "../ports.ts";
+import type { CardCatalog, DeviceCopy, EventStore, SyncLog, SyncTransport } from "../ports.ts";
 import { fixturePrintings } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
@@ -182,6 +182,39 @@ export function describeSyncTransportContract(
       const { mine, theirs } = await create();
       await mine.push([copyAdded(1)]);
       expect((await theirs.pull(null, 10)).events).toEqual([]);
+    });
+  });
+}
+
+/**
+ * Rule 4 / A4: every DeviceCopy implementation runs this suite. `create`
+ * returns the store and a way to mark events as on the server (`settle`).
+ */
+export function describeDeviceCopyContract(
+  name: string,
+  create: () => Promise<{
+    store: EventStore & DeviceCopy;
+    settle: (events: VaultEvent[]) => Promise<void>;
+  }>,
+): void {
+  describe(`${name} (DeviceCopy contract)`, () => {
+    it("counts changes the server does not have yet", async () => {
+      const { store, settle } = await create();
+      expect(await store.pendingChanges()).toBe(0);
+      await store.append([copyAdded(1), copyAdded(2)]);
+      expect(await store.pendingChanges()).toBe(2);
+      await settle([copyAdded(1)]);
+      expect(await store.pendingChanges()).toBe(1);
+    });
+
+    it("erases the collection, and stays usable afterwards", async () => {
+      const { store } = await create();
+      await store.append([copyAdded(1), copyAdded(2)]);
+      await store.erase();
+      expect(await store.readAll()).toEqual([]);
+      expect(await store.pendingChanges()).toBe(0);
+      await store.append([copyAdded(3)]);
+      expect(await store.readAll()).toEqual([copyAdded(3)]);
     });
   });
 }
