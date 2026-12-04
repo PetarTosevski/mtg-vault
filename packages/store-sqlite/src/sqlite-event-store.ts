@@ -36,6 +36,12 @@ const CursorRows = z.array(z.object({ value: z.string().nullable() }));
  */
 export class SqliteEventStore implements EventStore, SyncLog {
   readonly #db: SqlDatabase;
+  /**
+   * One connection, several callers (the vault, sync): operations run one at a
+   * time so their transactions never overlap ("cannot start a transaction
+   * within a transaction"). A failed operation does not block the next.
+   */
+  #queue: Promise<unknown> = Promise.resolve();
 
   private constructor(db: SqlDatabase) {
     this.#db = db;
@@ -47,40 +53,54 @@ export class SqliteEventStore implements EventStore, SyncLog {
     return new SqliteEventStore(db);
   }
 
-  async append(events: readonly VaultEvent[]): Promise<void> {
-    // Parse everything first, so a bad event rejects the whole batch untouched.
-    const parsed = events.map((event) => VaultEvent.parse(event));
-    await this.#db.withTransactionAsync(async () => {
-      for (const event of parsed) {
-        await this.#db.runAsync(
-          "INSERT OR IGNORE INTO events (id, schema_version, body) VALUES (?, ?, ?)",
-          [event.id, event.schemaVersion, JSON.stringify(event)],
-        );
-      }
+  append(events: readonly VaultEvent[]): Promise<void> {
+    return this.#serial(async () => {
+      // Parse everything first, so a bad event rejects the whole batch untouched.
+      const parsed = events.map((event) => VaultEvent.parse(event));
+      await this.#db.withTransactionAsync(async () => {
+        for (const event of parsed) {
+          await this.#db.runAsync(
+            "INSERT OR IGNORE INTO events (id, schema_version, body) VALUES (?, ?, ?)",
+            [event.id, event.schemaVersion, JSON.stringify(event)],
+          );
+        }
+      });
     });
   }
 
   readAll(): Promise<VaultEvent[]> {
-    return this.#events("SELECT body FROM events ORDER BY seq", []);
+    return this.#serial(() => this.#events("SELECT body FROM events ORDER BY seq", []));
   }
 
   unpushed(limit: number): Promise<VaultEvent[]> {
-    return this.#events("SELECT body FROM events WHERE pushed = 0 ORDER BY seq LIMIT ?", [limit]);
+    return this.#serial(() =>
+      this.#events("SELECT body FROM events WHERE pushed = 0 ORDER BY seq LIMIT ?", [limit]),
+    );
   }
 
   countUnpushed(): Promise<number> {
-    return this.#count("SELECT count(*) AS n FROM events WHERE pushed = 0");
+    return this.#serial(() => this.#count("SELECT count(*) AS n FROM events WHERE pushed = 0"));
   }
 
-  async markPushed(ids: readonly EventId[]): Promise<void> {
-    await this.#db.withTransactionAsync(async () => {
-      for (const id of ids)
-        await this.#db.runAsync("UPDATE events SET pushed = 1 WHERE id = ?", [id]);
-    });
+  markPushed(ids: readonly EventId[]): Promise<void> {
+    return this.#serial(() =>
+      this.#db.withTransactionAsync(async () => {
+        for (const id of ids)
+          await this.#db.runAsync("UPDATE events SET pushed = 1 WHERE id = ?", [id]);
+      }),
+    );
   }
 
-  async appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number> {
-    const parsed = events.map((event) => VaultEvent.parse(event));
+  appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number> {
+    return this.#serial(() =>
+      this.#appendPulled(
+        events.map((event) => VaultEvent.parse(event)),
+        cursor,
+      ),
+    );
+  }
+
+  async #appendPulled(parsed: readonly VaultEvent[], cursor: string | null): Promise<number> {
     let added = 0;
     await this.#db.withTransactionAsync(async () => {
       const before = await this.#count("SELECT count(*) AS n FROM events");
@@ -101,11 +121,19 @@ export class SqliteEventStore implements EventStore, SyncLog {
     return added;
   }
 
-  async cursor(): Promise<string | null> {
-    const rows = CursorRows.parse(
-      await this.#db.getAllAsync("SELECT value FROM sync_state WHERE key = 'cursor'", []),
-    );
-    return rows[0]?.value ?? null;
+  cursor(): Promise<string | null> {
+    return this.#serial(async () => {
+      const rows = CursorRows.parse(
+        await this.#db.getAllAsync("SELECT value FROM sync_state WHERE key = 'cursor'", []),
+      );
+      return rows[0]?.value ?? null;
+    });
+  }
+
+  #serial<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(task);
+    this.#queue = run.catch(() => undefined);
+    return run;
   }
 
   async #events(sql: string, params: SqlValue[]): Promise<VaultEvent[]> {

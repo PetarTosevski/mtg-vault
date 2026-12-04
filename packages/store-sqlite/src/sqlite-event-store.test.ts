@@ -77,6 +77,20 @@ describe("SqliteEventStore", () => {
     await expect(store.readAll()).rejects.toThrow();
   });
 
+  it("runs overlapping calls one at a time: a local append during a sync never fails", async () => {
+    const store = await SqliteEventStore.open(openNodeDatabase());
+    await store.append([event(1)]);
+    // Sync and the vault share one connection: their transactions must not overlap.
+    await Promise.all([
+      store.append([event(2)]),
+      store.markPushed([event(1).id]),
+      store.appendPulled([event(3)], "3"),
+      store.append([event(4)]),
+    ]);
+    expect((await store.readAll()).map((e) => e.id)).toEqual([1, 2, 3, 4].map((n) => event(n).id));
+    expect((await store.unpushed(10)).map((e) => e.id)).toEqual([event(2).id, event(4).id]);
+  });
+
   it("runs each schema migration once", async () => {
     const db = openNodeDatabase();
     await SqliteEventStore.open(db);
