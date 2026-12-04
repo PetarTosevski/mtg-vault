@@ -22,7 +22,7 @@
     "vitest": "5.1.0"
   },
   "scripts": {
-    "dev": "CONVEX_AGENT_MODE=anonymous convex dev --tail-logs disable",
+    "dev": "CONVEX_AGENT_MODE=anonymous convex dev",
     "deploy:local": "CONVEX_AGENT_MODE=anonymous convex dev --once --tail-logs disable"
   }
 }

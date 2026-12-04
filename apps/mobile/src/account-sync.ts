@@ -21,11 +21,16 @@ export function startAccountSync(
     sync: () => engine.sync(),
     onPulled,
     onError: (error) => console.warn("Sync failed; retrying.", error),
+    backoff: { minMs: 2_000, maxMs: 15_000 },
   });
   const unwatch = convex.watchQuery(api.events.head, {}).onUpdate(() => runner.request());
+  // A safety net under the live query: even if a change notification is ever
+  // missed, the device catches up within this interval (one cheap query).
+  const heartbeat = setInterval(() => runner.request(), SAFETY_PULL_MS);
   runner.request();
   const stop = () => {
     unwatch();
+    clearInterval(heartbeat);
     runner.stop();
   };
   return {
@@ -49,6 +54,9 @@ export function startAccountSync(
     stop,
   };
 }
+
+/** How often a device syncs even without a live notification. */
+const SAFETY_PULL_MS = 30_000;
 
 /** How long signing out waits for unsent changes to go up before counting them. */
 const PENDING_CHECK_MS = 5_000;

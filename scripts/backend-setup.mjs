@@ -36,8 +36,17 @@ const readEnv = (file) =>
       )
     : {};
 
-// Deploy once so the deployment exists and its URLs are known.
-convex("dev", "--once", "--tail-logs", "disable");
+// Deploy once so the deployment exists and its URLs are known, unless it is
+// already running (`pnpm backend:dev` deploys every change itself, and a
+// second local backend would refuse to start on the same port).
+const known = readEnv(join(BACKEND, ".env.local"));
+const running =
+  !!known.CONVEX_URL &&
+  (await globalThis.fetch(`${known.CONVEX_URL}/version`).then(
+    (res) => res.ok,
+    () => false,
+  ));
+if (!running) convex("dev", "--once", "--tail-logs", "disable");
 const { CONVEX_URL, CONVEX_SITE_URL } = readEnv(join(BACKEND, ".env.local"));
 if (!CONVEX_URL || !CONVEX_SITE_URL) throw new Error("convex dev did not write the local URLs");
 
