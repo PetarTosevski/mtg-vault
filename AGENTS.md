@@ -63,7 +63,7 @@ suites), `packages/store-sqlite` (`SqliteEventStore`; takes a `SqlDatabase`
 shaped like expo-sqlite's async API, so its tests run on Node's built-in
 `node:sqlite`), `packages/backend` (Convex functions, schema and sign-in; validated with the
 protocol's zod schemas; client-callable functions only through `convex/lib/functions.ts`;
-tests with convex-test), `packages/store-tabs` (`TabSharedEventStore`: on the web one
+tests with convex-test), `packages/sync-convex` (`ConvexSyncTransport`: the client side of sync; its contract suite runs against the real backend functions through convex-test), `packages/store-tabs` (`TabSharedEventStore`: on the web one
 tab owns the database and serves the other tabs, which refresh on every
 append), `apps/mobile` (Expo app; `src/composition.ts` is the composition
 root for phones, `src/composition.web.ts` for the web build). Use only expo-sqlite's async API: on the web its sync API needs

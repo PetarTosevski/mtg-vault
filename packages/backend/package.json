@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./convex/_generated/api.js"
+    "./api": "./convex/_generated/api.js",
+    "./testing": "./tests/setup.ts"
   },
   "dependencies": {
     "@auth/core": "0.41.3",

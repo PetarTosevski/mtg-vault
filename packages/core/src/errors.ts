@@ -7,7 +7,19 @@ export const CollectionErrors = {
   PRINTING_UNKNOWN: "That printing is not in the card catalog.",
 } as const satisfies Record<string, string>;
 
-const ALL = { ...CollectionErrors } as const;
+export const SyncErrors = {
+  SIGNED_OUT: "Sign in again to keep your collection in sync.",
+  EVENT_REJECTED: "The server refused a change from this device.",
+} as const satisfies Record<string, string>;
+
+export const AuthErrors = {
+  EMAIL_INVALID: "That doesn't look like an email address.",
+  CODE_RATE_LIMITED: "Too many codes for this address. Try again in an hour.",
+  CODE_WRONG: "That code is wrong or has expired.",
+  EMAIL_NOT_CONFIGURED: "Sign-in emails can't be sent right now.",
+} as const satisfies Record<string, string>;
+
+const ALL = { ...CollectionErrors, ...SyncErrors, ...AuthErrors } as const;
 
 export type VaultErrorCode = keyof typeof ALL;
 

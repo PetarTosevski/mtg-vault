@@ -1,5 +1,12 @@
 export type { CopyState } from "./collection.ts";
-export { CollectionErrors, VaultError, isVaultError, type VaultErrorCode } from "./errors.ts";
+export {
+  AuthErrors,
+  CollectionErrors,
+  SyncErrors,
+  VaultError,
+  isVaultError,
+  type VaultErrorCode,
+} from "./errors.ts";
 export type {
   CardCatalog,
   Clock,
