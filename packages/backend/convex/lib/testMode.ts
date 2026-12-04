@@ -36,7 +36,3 @@ export function testSecretMatches(env: Env, secret: unknown): boolean {
     testMode(env) && typeof secret === "string" && !!expected && constantTimeEqual(secret, expected)
   );
 }
-
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}

@@ -16,8 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run knip",
-    "e2e": "pnpm --filter @mtg/mobile e2e",
-    "backend:dev": "pnpm --filter @mtg/backend dev"
+    "e2e": "pnpm backend:setup && pnpm --filter @mtg/mobile e2e",
+    "backend:dev": "pnpm --filter @mtg/backend dev",
+    "backend:setup": "node scripts/backend-setup.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

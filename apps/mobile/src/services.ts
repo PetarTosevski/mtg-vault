@@ -2,11 +2,13 @@ import type { EventStore, VaultDeps } from "@mtg/core";
 import { FixtureCatalog, fixturePrintings } from "@mtg/core/fakes";
 import { randomUUID } from "expo-crypto";
 
-/** What the composition root hands the app. */
+/** What the composition root hands the app for one signed-in account. */
 export interface AppServices {
   deps: VaultDeps;
-  /** Calls `listener` when the collection changed somewhere else (another tab). */
+  /** Calls `listener` when the collection changed elsewhere (another tab, another device). */
   onExternalChange: (listener: () => void) => () => void;
+  /** Stops syncing (the account was left: sign-out or another account). */
+  close: () => void;
 }
 
 /** Everything but the store is the same on every platform. */

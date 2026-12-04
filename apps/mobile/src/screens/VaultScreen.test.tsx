@@ -25,7 +25,7 @@ function deps(): VaultDeps {
 }
 
 const services = (d: VaultDeps): Promise<AppServices> =>
-  Promise.resolve({ deps: d, onExternalChange: () => () => undefined });
+  Promise.resolve({ deps: d, onExternalChange: () => () => undefined, close: () => {} });
 
 async function renderScreen(d = deps(), opening: Promise<AppServices> = services(d)) {
   await render(
@@ -81,6 +81,7 @@ describe("VaultScreen", () => {
           changed = listener;
           return () => undefined;
         },
+        close: () => {},
       }),
     );
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();

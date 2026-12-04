@@ -11,6 +11,9 @@ export interface TabSharedOptions {
   openStore: () => Promise<EventStore>;
 }
 
+/** The origin of changes that came from sync rather than from a tab: never a tab id. */
+const SYNC_ORIGIN = "sync";
+
 type Op = { type: "append"; events: VaultEvent[] } | { type: "readAll" };
 
 interface Pending {
@@ -64,6 +67,15 @@ export class TabSharedEventStore implements EventStore {
   onExternalChange(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /**
+   * The store changed from outside the tabs (sync pulled new events into it):
+   * every tab refreshes, this one included. Called by the owning tab.
+   */
+  announceExternalChange(): void {
+    this.#options.channel.post({ kind: "appended", origin: SYNC_ORIGIN });
+    this.#notify();
   }
 
   /** Leaves the tabs; the next tab in the queue takes over the store. */

@@ -110,6 +110,19 @@ describe("TabSharedEventStore", () => {
     await expect(second.readAll()).rejects.toThrow("disk unavailable");
   });
 
+  it("tells every tab, the announcing one included, about changes sync brought in", async () => {
+    const b = browser();
+    const first = b.open();
+    const second = b.open();
+    const firstChanged = vi.fn();
+    const secondChanged = vi.fn();
+    first.onExternalChange(firstChanged);
+    second.onExternalChange(secondChanged);
+    first.announceExternalChange();
+    expect(firstChanged).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(secondChanged).toHaveBeenCalledTimes(1));
+  });
+
   it("ignores messages that are not valid tab messages", async () => {
     const tabs = new FakeTabs();
     const intruder = tabs.channel();

@@ -51,8 +51,9 @@ sections that apply before you change code. Keep this list identical in
 pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
-pnpm e2e              # Playwright on the exported web build, phone (390px) and desktop (1440px)
-pnpm backend:dev      # local Convex backend (no account, no cloud) with live function reload
+pnpm e2e              # sets up the backend, then Playwright on the exported web build, 390px and 1440px
+pnpm backend:setup    # once: local Convex backend in test mode (keys, secret); idempotent
+pnpm backend:dev      # run it (no account, no cloud); prints test sign-in codes
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
 pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
 ```
@@ -68,7 +69,8 @@ tab owns the database and serves the other tabs, which refresh on every
 append), `apps/mobile` (Expo app; `src/composition.ts` is the composition
 root for phones, `src/composition.web.ts` for the web build). Use only expo-sqlite's async API: on the web its sync API needs
 cross-origin isolation headers the Expo dev server does not send. Packages export their TypeScript sources directly (no build step);
-`tsc -b` only typechecks. Tests: Vitest for packages, Jest (`jest-expo`) for
+`tsc -b` only typechecks. The app reads `EXPO_PUBLIC_CONVEX_URL` from `apps/mobile/.env.local`
+(git-ignored); for development it is the local backend's URL from `packages/backend/.env.local`. Tests: Vitest for packages, Jest (`jest-expo`) for
 the app, because Vitest does not run React Native.
 
 ## Definition of done

@@ -1,13 +1,14 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
+import { ConvexReactClient } from "convex/react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-// No extension: Metro picks composition.web.ts for the web build.
-import { createAppServices } from "../src/composition";
+import { AccountGate } from "../src/account-gate.tsx";
+import { tokenStorage } from "../src/auth/token-storage";
+import { config } from "../src/config.ts";
 import { colors, fonts } from "../src/theme.ts";
 import { useNightVaultFonts } from "../src/use-night-vault-fonts.ts";
-import { VaultProvider } from "../src/vault-context.tsx";
 
 const centered = {
   flex: 1,
@@ -16,8 +17,9 @@ const centered = {
   padding: 24,
 } as const;
 
+const convex = new ConvexReactClient(config.convexUrl);
+
 export default function RootLayout() {
-  const [services] = useState(createAppServices);
   const fontsReady = useNightVaultFonts();
   const loading = (
     <View style={centered}>
@@ -28,24 +30,31 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <VaultProvider
-        services={services}
-        loading={loading}
-        failed={
-          <View style={centered}>
-            <Text
-              accessibilityRole="alert"
-              style={{ color: colors.text, fontFamily: fonts.body, textAlign: "center" }}
-            >
-              Your vault could not be opened on this device.
-            </Text>
-          </View>
-        }
+      <ConvexAuthProvider
+        client={convex}
+        // Sign-in is by typed code: never look for one in the URL.
+        shouldHandleCode={false}
+        {...(tokenStorage ? { storage: tokenStorage } : {})}
       >
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}
-        />
-      </VaultProvider>
+        <AccountGate
+          convex={convex}
+          loading={loading}
+          failed={
+            <View style={centered}>
+              <Text
+                accessibilityRole="alert"
+                style={{ color: colors.text, fontFamily: fonts.body, textAlign: "center" }}
+              >
+                Your vault could not be opened on this device.
+              </Text>
+            </View>
+          }
+        >
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}
+          />
+        </AccountGate>
+      </ConvexAuthProvider>
     </SafeAreaProvider>
   );
 }

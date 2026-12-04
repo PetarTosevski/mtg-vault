@@ -1,13 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { newEmail, signIn } from "./support/account.ts";
 
 // Rule U2: no axe violations (WCAG 2.2 A and AA) in the states a person sees.
 // "Incomplete" results (axe could not decide) fail too: each needs a fix or a
 // reasoned exclusion here, never silence.
 
-test("the vault screen has no accessibility violations, empty and with results", async ({
-  page,
-}) => {
+test("sign-in and the vault screen have no accessibility violations", async ({ page }) => {
   const scan = async () => {
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -19,8 +18,12 @@ test("the vault screen has no accessibility violations, empty and with results",
   };
 
   await page.goto("/");
+  await expect(page.getByLabel("Email")).toBeVisible({ timeout: 15_000 });
+  expect(await scan()).toEqual([]); // the sign-in screen
+
+  await signIn(page, newEmail());
   const unfiled = page.getByLabel(/^Unfiled: \d+ cards?$/);
-  await expect(unfiled).toHaveAccessibleName("Unfiled: 0 cards", { timeout: 15_000 });
+  await expect(unfiled).toHaveAccessibleName("Unfiled: 0 cards");
   expect(await scan()).toEqual([]);
 
   await page.getByLabel("Search cards").fill("Sol Ring");

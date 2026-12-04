@@ -15,7 +15,7 @@ export const SyncErrors = {
 export const AuthErrors = {
   EMAIL_INVALID: "That doesn't look like an email address.",
   CODE_RATE_LIMITED: "Too many codes for this address. Try again in an hour.",
-  CODE_WRONG: "That code is wrong or has expired.",
+  CODE_WRONG: "That code didn't work. Check it, or send a new one.",
   EMAIL_NOT_CONFIGURED: "Sign-in emails can't be sent right now.",
 } as const satisfies Record<string, string>;
 

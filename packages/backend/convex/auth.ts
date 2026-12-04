@@ -2,7 +2,8 @@ import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials"
 import { convexAuth, createAccount, retrieveAccount } from "@convex-dev/auth/server";
 import { env } from "./_generated/server";
 import { codeProvider } from "./lib/codeEmail";
-import { normalizeEmail, testSecretMatches } from "./lib/testMode";
+import { normalizeEmail } from "@mtg/protocol";
+import { testSecretMatches } from "./lib/testMode";
 
 export const TEST_PROVIDER_ID = "test";
 
@@ -14,8 +15,8 @@ const testSignIn = ConvexCredentials({
   id: TEST_PROVIDER_ID,
   authorize: async (credentials, ctx) => {
     if (!testSecretMatches(env, credentials.secret)) return null;
-    if (typeof credentials.email !== "string" || credentials.email.trim() === "") return null;
-    const id = normalizeEmail(credentials.email);
+    const id = typeof credentials.email === "string" ? normalizeEmail(credentials.email) : null;
+    if (id === null) return null;
     const existing = await retrieveAccount(ctx, {
       provider: TEST_PROVIDER_ID,
       account: { id },

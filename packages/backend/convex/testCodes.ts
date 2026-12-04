@@ -5,14 +5,17 @@
 import { v } from "convex/values";
 import { env, httpAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { normalizeEmail, testMode, testSecretMatches } from "./lib/testMode";
+import { normalizeEmail } from "@mtg/protocol";
+import { testMode, testSecretMatches } from "./lib/testMode";
 
 export const record = internalMutation({
   args: { email: v.string(), code: v.string() },
   returns: v.null(),
   handler: async (ctx, { email, code }) => {
     if (!testMode(env)) throw new Error("test codes are stored only on a local test backend");
-    await ctx.db.insert("testCodes", { email: normalizeEmail(email), code });
+    await ctx.db.insert("testCodes", { email: normalizeEmail(email) ?? email, code });
+    // Local backends only: lets a developer sign in from the `pnpm backend:dev` output.
+    console.log(`Test sign-in code for ${email}: ${code}`);
     return null;
   },
 });
@@ -23,7 +26,7 @@ export const latest = internalQuery({
   handler: async (ctx, { email }) => {
     const row = await ctx.db
       .query("testCodes")
-      .withIndex("by_email", (q) => q.eq("email", normalizeEmail(email)))
+      .withIndex("by_email", (q) => q.eq("email", normalizeEmail(email) ?? email))
       .order("desc")
       .first();
     return row?.code ?? null;

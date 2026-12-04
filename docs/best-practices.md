@@ -59,7 +59,7 @@ Why: duplicated rules drift. · Enforced by: review.
 ## C. Code
 
 **C1. Strict TypeScript: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`, `noFallthroughCasesInSwitch`.**
-Why: indexing and optional fields are where `undefined` bugs come from. One exception: `packages/backend` leaves out `exactOptionalPropertyTypes`, because Convex's generated data model does not compile under it. · Enforced by: `tsconfig.base.json` (and `packages/backend/tsconfig.json`) + `pnpm typecheck`.
+Why: indexing and optional fields are where `undefined` bugs come from. One exception: code that imports Convex's generated API (`packages/backend`, `packages/sync-convex`, `apps/mobile`) leaves out `exactOptionalPropertyTypes`, because those types do not compile under it and TypeScript checks the imported backend sources with the importer's settings. `packages/protocol`, `packages/core` and the store packages keep it. · Enforced by: `tsconfig.base.json` (and `packages/backend/tsconfig.json`) + `pnpm typecheck`.
 
 **C2. Typed lint: `no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`, `no-unnecessary-type-assertion`, `consistent-type-imports`.**
 Why: these caught real bugs in all three other projects. · Enforced by: `eslint.config.mjs`.

@@ -1,9 +1,10 @@
 {
+  // Rule C1 except `exactOptionalPropertyTypes`: the app imports Convex's generated API, which
+  // does not compile under it (see docs/best-practices.md C1).
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
     "noImplicitReturns": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,

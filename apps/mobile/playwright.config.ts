@@ -20,11 +20,20 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: {
-    // `pnpm e2e` exports the build first; this only serves it.
-    command: `expo serve --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      // The local Convex backend in test mode (`pnpm backend:setup` prepares it).
+      command: "pnpm --filter @mtg/backend dev",
+      url: "http://127.0.0.1:3210/version",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      // `pnpm e2e` exports the build first; this only serves it.
+      command: `expo serve --port ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
 });

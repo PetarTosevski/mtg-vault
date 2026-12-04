@@ -10,8 +10,9 @@ import { Email } from "@convex-dev/auth/providers/Email";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { components, internal } from "../_generated/api";
 import { env, type ActionCtx } from "../_generated/server";
+import { normalizeEmail } from "@mtg/protocol";
 import { backendError } from "./errors";
-import { normalizeEmail, testMode } from "./testMode";
+import { testMode } from "./testMode";
 
 export const CODE_PROVIDER_ID = "email-code";
 export const CODE_DIGITS = 6;
@@ -50,9 +51,9 @@ export function codeEmail(code: string): { subject: string; text: string; html: 
   return { subject, text, html };
 }
 
-/** A plausible address, already trimmed and lowercased (one spelling, one account). */
-export function acceptableEmail(email: string): boolean {
-  return email === normalizeEmail(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+/** An email address already in its normalised form (protocol's `EmailAddress`): one spelling, one account. */
+function acceptableEmail(email: string): boolean {
+  return normalizeEmail(email) === email;
 }
 
 async function sendCode(ctx: ActionCtx, email: string, code: string): Promise<void> {
