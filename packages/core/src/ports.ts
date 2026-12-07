@@ -1,4 +1,5 @@
 import type { CardPrinting, EventId, PrintingId, VaultEvent } from "@mtg/protocol";
+import type { CollectionErrorCode } from "./errors.ts";
 
 /**
  * The append-only collection log (rule 8, D3). Appending an event whose id is
@@ -36,13 +37,23 @@ export interface PullPage {
   cursor: string | null;
 }
 
+/** A pushed event the server did not store, because it breaks a collection rule there. */
+export interface Refusal {
+  readonly id: EventId;
+  readonly code: CollectionErrorCode;
+}
+
 /**
  * The server side of sync, for the signed-in account. Pushing an event the
- * server already has does nothing (rule 11). Implementations parse what they
- * receive (rule 6) and pass `describeSyncTransportContract`.
+ * server already has does nothing (rule 11). The server checks every new
+ * event against where it knows each copy is, in order, and refuses one that
+ * breaks a rule there (a move decided on a stale view): the others are
+ * stored. Implementations parse what they receive (rule 6) and pass
+ * `describeSyncTransportContract`.
  */
 export interface SyncTransport {
-  push(events: readonly VaultEvent[]): Promise<void>;
+  /** Resolves to the events refused; every other pushed event is stored. */
+  push(events: readonly VaultEvent[]): Promise<Refusal[]>;
   /** The account's events after `cursor` (null: from the start), at most `limit`. */
   pull(cursor: string | null, limit: number): Promise<PullPage>;
 }
@@ -57,6 +68,12 @@ export interface SyncLog {
   unpushed(limit: number): Promise<VaultEvent[]>;
   countUnpushed(): Promise<number>;
   markPushed(ids: readonly EventId[]): Promise<void>;
+  /**
+   * Removes local events the server refused, so this device's history stays
+   * the same as everyone else's (decision mtg-i1y.55: a refused change rolls
+   * back with a notice). Only unpushed events are ever removed.
+   */
+  discard(ids: readonly EventId[]): Promise<void>;
   /**
    * Stores events pulled from the server (skipping ids already here, which
    * also count as pushed) together with the new cursor, in one step.

@@ -91,6 +91,15 @@ export class SqliteEventStore implements EventStore, SyncLog, DeviceCopy {
     );
   }
 
+  discard(ids: readonly EventId[]): Promise<void> {
+    return this.#serial(() =>
+      this.#db.withTransactionAsync(async () => {
+        for (const id of ids)
+          await this.#db.runAsync("DELETE FROM events WHERE id = ? AND pushed = 0", [id]);
+      }),
+    );
+  }
+
   appendPulled(events: readonly VaultEvent[], cursor: string | null): Promise<number> {
     return this.#serial(() =>
       this.#appendPulled(

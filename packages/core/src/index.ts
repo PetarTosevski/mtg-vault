@@ -1,10 +1,21 @@
-export type { BinderState, BoxState, CopyState, SkippedEvent } from "./collection.ts";
+export type {
+  BinderState,
+  BoxState,
+  CollectionState,
+  CopyState,
+  SkippedEvent,
+} from "./collection.ts";
+export { pocketKey, replay } from "./collection.ts";
+export { changedSince, collectionOf, footprint } from "./checking.ts";
+export type { CollectionRows, Footprint } from "./checking.ts";
 export {
   AuthErrors,
   CollectionErrors,
   SyncErrors,
   VaultError,
+  isCollectionErrorCode,
   isVaultError,
+  type CollectionErrorCode,
   type VaultErrorCode,
 } from "./errors.ts";
 export type {
@@ -14,8 +25,9 @@ export type {
   EventStore,
   IdGenerator,
   PullPage,
+  Refusal,
   SyncLog,
   SyncTransport,
 } from "./ports.ts";
-export { SyncEngine, type SyncDeps } from "./sync.ts";
+export { SyncEngine, type RefusedChange, type SyncDeps, type SyncResult } from "./sync.ts";
 export { COLOUR_SECTIONS, Vault, type AddCopyIntent, type VaultDeps } from "./vault.ts";

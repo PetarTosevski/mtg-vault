@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as lib_codeEmail from "../lib/codeEmail.js";
+import type * as lib_collection from "../lib/collection.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_testMode from "../lib/testMode.js";
@@ -29,6 +30,7 @@ declare const fullApi: ApiFromModules<{
   events: typeof events;
   http: typeof http;
   "lib/codeEmail": typeof lib_codeEmail;
+  "lib/collection": typeof lib_collection;
   "lib/errors": typeof lib_errors;
   "lib/functions": typeof lib_functions;
   "lib/testMode": typeof lib_testMode;

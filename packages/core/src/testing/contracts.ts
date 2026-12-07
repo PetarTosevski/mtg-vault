@@ -18,6 +18,39 @@ function copyAdded(n: number): VaultEvent {
   });
 }
 
+const BINDER = "00000000-0000-4000-8000-00000000b001";
+const pocket = (column: number) => ({
+  kind: "binder",
+  binderId: BINDER,
+  page: 1,
+  row: 1,
+  column,
+});
+
+function binderCreated(): VaultEvent {
+  return VaultEvent.parse({
+    schemaVersion: 1,
+    id: "00000000-0000-4000-8000-00000000e001",
+    at: "2026-11-30T12:00:00.000Z",
+    type: "binder.created",
+    binderId: BINDER,
+    name: "Rares",
+  });
+}
+
+/** Moves copy `n` (from `copyAdded(n)`), as event number `k`. */
+function copyMoved(k: number, n: number, from: unknown, to: unknown): VaultEvent {
+  return VaultEvent.parse({
+    schemaVersion: 1,
+    id: `00000000-0000-4000-8000-${(0xe100 + k).toString(16).padStart(12, "0")}`,
+    at: "2026-11-30T12:00:00.000Z",
+    type: "copy.moved",
+    copyId: `00000000-0000-4000-8000-${(2000 + n).toString(16).padStart(12, "0")}`,
+    from,
+    to,
+  });
+}
+
 /** Rule 4 / A4: every EventStore implementation runs this suite. */
 export function describeEventStoreContract(name: string, create: () => Promise<EventStore>): void {
   describe(`${name} (EventStore contract)`, () => {
@@ -127,6 +160,17 @@ export function describeSyncLogContract(
       expect(await log.cursor()).toBe("2");
     });
 
+    it("discards refused local events, never ones the server has", async () => {
+      const log = await create();
+      await log.appendPulled([copyAdded(1)], "1");
+      await log.append([copyAdded(2), copyAdded(3)]);
+      await log.discard([copyAdded(1).id, copyAdded(2).id]);
+      expect(await log.readAll()).toEqual([copyAdded(1), copyAdded(3)]);
+      expect(await log.unpushed(10)).toEqual([copyAdded(3)]);
+      await log.discard([]);
+      expect(await log.countUnpushed()).toBe(1);
+    });
+
     it("counts only events new to this device, and settles a local event the server already has", async () => {
       const log = await create();
       await log.append([copyAdded(1)]);
@@ -176,6 +220,38 @@ export function describeSyncTransportContract(
       expect(second.events).toEqual([copyAdded(3)]);
       const third = await mine.pull(second.cursor, 2);
       expect(third).toEqual({ events: [], cursor: second.cursor });
+    });
+
+    it("refuses a move decided on a stale view and stores the rest (tracer 5b)", async () => {
+      const { mine } = await create();
+      expect(await mine.push([binderCreated(), copyAdded(1)])).toEqual([]);
+      const unfiled = { kind: "unfiled" };
+      // This device moved the card into pocket 1; another one already moved it to pocket 2.
+      expect(await mine.push([copyMoved(1, 1, unfiled, pocket(2))])).toEqual([]);
+      const refused = await mine.push([
+        copyMoved(2, 1, unfiled, pocket(1)),
+        copyAdded(2),
+        copyMoved(3, 2, unfiled, pocket(2)),
+      ]);
+      expect(refused).toEqual([
+        { id: copyMoved(2, 1, unfiled, pocket(1)).id, code: "COPY_NOT_THERE" },
+        { id: copyMoved(3, 2, unfiled, pocket(2)).id, code: "POCKET_TAKEN" },
+      ]);
+      expect((await mine.pull(null, 10)).events).toEqual([
+        binderCreated(),
+        copyAdded(1),
+        copyMoved(1, 1, unfiled, pocket(2)),
+        copyAdded(2),
+      ]);
+    });
+
+    it("checks each account against its own collection", async () => {
+      const { mine, theirs } = await create();
+      await mine.push([copyAdded(1)]);
+      expect(await theirs.push([copyAdded(1)])).toEqual([]);
+      expect(await mine.push([copyMoved(1, 1, { kind: "unfiled" }, pocket(1))])).toEqual([
+        { id: copyMoved(1, 1, { kind: "unfiled" }, pocket(1)).id, code: "PLACE_UNKNOWN" },
+      ]);
     });
 
     it("never shows one account's events to another", async () => {

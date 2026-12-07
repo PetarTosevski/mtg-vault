@@ -1,0 +1,115 @@
+import type { BinderId, BoxId, CopyId, Location, VaultEvent } from "@mtg/protocol";
+import { emptyCollection, pocketKey } from "./collection.ts";
+import type { BinderState, BoxState, CollectionState, CopyState } from "./collection.ts";
+
+/*
+ * Checking events against part of the collection (tracer 5b). The server keeps
+ * where every copy is, one row per copy and per place, and checks a push with
+ * the same rules as the devices (A7) without replaying the whole log: it loads
+ * only what the pushed events touch (`footprint`), builds a collection from
+ * those rows (`collectionOf`), runs `replay` from it, and writes back what
+ * changed (`changedSince`).
+ */
+
+/** What applying some events reads: the copies, places and binder pockets they name. */
+export interface Footprint {
+  readonly copies: ReadonlySet<CopyId>;
+  readonly binders: ReadonlySet<BinderId>;
+  readonly boxes: ReadonlySet<BoxId>;
+  /** Pocket keys (`pocketKey`) whose occupant, if any, must be loaded. */
+  readonly pockets: ReadonlySet<string>;
+}
+
+/**
+ * Everything `applyEvent` can look at for these events. A copy loaded for the
+ * footprint brings its own pocket with it, so a collection built from the
+ * loaded rows has a consistent pocket index.
+ */
+export function footprint(events: Iterable<VaultEvent>): Footprint {
+  const copies = new Set<CopyId>();
+  const binders = new Set<BinderId>();
+  const boxes = new Set<BoxId>();
+  const pockets = new Set<string>();
+  const place = (location: Location) => {
+    switch (location.kind) {
+      case "unfiled":
+        return;
+      case "binder":
+        binders.add(location.binderId);
+        pockets.add(pocketKey(location) ?? "");
+        return;
+      case "box":
+        boxes.add(location.boxId);
+        return;
+    }
+  };
+  for (const event of events) {
+    switch (event.type) {
+      case "copy.added":
+        copies.add(event.copyId);
+        place(event.to);
+        break;
+      case "binder.created":
+        binders.add(event.binderId);
+        break;
+      case "box.created":
+        boxes.add(event.boxId);
+        break;
+      case "copy.moved":
+        copies.add(event.copyId);
+        place(event.from);
+        place(event.to);
+        break;
+      case "copies.swapped":
+        copies.add(event.a);
+        copies.add(event.b);
+        place(event.aFrom);
+        place(event.bFrom);
+        break;
+    }
+  }
+  return { copies, binders, boxes, pockets };
+}
+
+/** The rows a collection is kept as: every copy, binder and box (or some of them). */
+export interface CollectionRows {
+  readonly copies: Iterable<CopyState>;
+  readonly binders: Iterable<BinderState>;
+  readonly boxes: Iterable<BoxState>;
+}
+
+/**
+ * A collection from stored rows, with its pocket index. `applied` starts
+ * empty: whoever stores the rows also keeps which events it already has.
+ */
+export function collectionOf(rows: CollectionRows): CollectionState {
+  const copies = new Map<CopyId, CopyState>();
+  const pockets = new Map<string, CopyId>();
+  for (const copy of rows.copies) {
+    copies.set(copy.id, copy);
+    const key = pocketKey(copy.location);
+    if (key !== null) pockets.set(key, copy.id);
+  }
+  return {
+    ...emptyCollection,
+    copies,
+    pockets,
+    binders: new Map([...rows.binders].map((binder) => [binder.id, binder])),
+    boxes: new Map([...rows.boxes].map((box) => [box.id, box])),
+  };
+}
+
+/**
+ * The copies and places that are new or different in `after`. Applying an
+ * event replaces exactly the entries it changes, so comparing by identity is
+ * enough. Nothing is ever removed: copies leave the collection by events.
+ */
+export function changedSince(before: CollectionState, after: CollectionState): CollectionRows {
+  const changed = <K, V>(was: ReadonlyMap<K, V>, now: ReadonlyMap<K, V>) =>
+    [...now].filter(([key, value]) => was.get(key) !== value).map(([, value]) => value);
+  return {
+    copies: changed(before.copies, after.copies),
+    binders: changed(before.binders, after.binders),
+    boxes: changed(before.boxes, after.boxes),
+  };
+}

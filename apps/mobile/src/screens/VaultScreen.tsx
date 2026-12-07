@@ -8,6 +8,7 @@ import { colors, fonts } from "../theme.ts";
 import { useAccount } from "../account-context.tsx";
 import { useCardNames } from "../use-card-names.ts";
 import { MovePanel } from "./places/MovePanel.tsx";
+import { RefusedNotice } from "./RefusedNotice.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { BinderView, BoxView } from "./places/PlaceView.tsx";
 import { Button, Heading, Muted, Panel, Row } from "./places/ui.tsx";
@@ -75,6 +76,8 @@ export function VaultScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <RefusedNotice />
+
         {moving ? <MovePanel copy={moving} nameOf={nameOf} onDone={() => setMoving(null)} /> : null}
 
         <View

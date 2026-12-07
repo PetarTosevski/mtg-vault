@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { StoredCopy, StoredPlace } from "./index.ts";
+
+const copy = {
+  schemaVersion: 1,
+  id: "00000000-0000-4000-8000-000000000002",
+  printingId: "46ca0b66-a000-4483-b916-f5b89e710244",
+  attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+  location: {
+    kind: "binder",
+    binderId: "00000000-0000-4000-8000-000000000003",
+    page: 2,
+    row: 3,
+    column: 1,
+  },
+};
+
+const box = {
+  schemaVersion: 1,
+  kind: "box",
+  id: "00000000-0000-4000-8000-000000000004",
+  name: "Bulk",
+  sections: [{ id: "00000000-0000-4000-8000-000000000005", name: "White" }],
+};
+
+describe("stored collection rows", () => {
+  it("parses a copy, a binder and a box", () => {
+    expect(StoredCopy.parse(copy)).toEqual(copy);
+    expect(StoredPlace.parse(box)).toEqual(box);
+    const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
+    expect(StoredPlace.parse(binder)).toEqual(binder);
+  });
+
+  it("rejects other versions, extra fields and bad places", () => {
+    expect(StoredCopy.safeParse({ ...copy, schemaVersion: 2 }).success).toBe(false);
+    expect(StoredCopy.safeParse({ ...copy, name: "Sol Ring" }).success).toBe(false);
+    expect(StoredCopy.safeParse({ ...copy, location: { kind: "binder" } }).success).toBe(false);
+    expect(
+      StoredPlace.safeParse({ ...box, sections: [box.sections[0], box.sections[0]] }).success,
+    ).toBe(false);
+    expect(StoredPlace.safeParse({ ...box, kind: "deck" }).success).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import { Vault } from "@mtg/core";
-import type { CardCatalog } from "@mtg/core";
+import type { CardCatalog, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { AppServices } from "./services.ts";
@@ -11,6 +11,9 @@ interface VaultContextValue {
   version: number;
   /** Runs a command against the vault, then refreshes subscribers. */
   run: <T>(command: (vault: Vault) => Promise<T>) => Promise<T>;
+  /** Changes from this device the server refused and undid, until the user dismisses them (tracer 5b). */
+  refused: readonly RefusedChange[];
+  dismissRefused: () => void;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -38,14 +41,18 @@ export function VaultProvider({
 }) {
   const [state, setState] = useState<OpenState>({ status: "opening" });
   const [version, setVersion] = useState(0);
+  const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
 
   useEffect(() => {
     let live = true;
     let unsubscribe = () => {};
     services
-      .then(async ({ deps, onExternalChange }) => {
+      .then(async ({ deps, onExternalChange, onRefused }) => {
         const vault = await Vault.open(deps);
-        unsubscribe = onExternalChange(() => {
+        const stopRefused = onRefused((more) => {
+          if (live) setRefused((shown) => [...shown, ...more]);
+        });
+        const stopChanges = onExternalChange(() => {
           vault.refresh().then(
             () => {
               if (live) setVersion((v) => v + 1);
@@ -53,6 +60,10 @@ export function VaultProvider({
             (error: unknown) => console.error(error),
           );
         });
+        unsubscribe = () => {
+          stopChanges();
+          stopRefused();
+        };
         return { vault, catalog: deps.catalog };
       })
       .then(
@@ -84,11 +95,14 @@ export function VaultProvider({
     },
     [vault],
   );
+  const dismissRefused = useCallback(() => setRefused([]), []);
 
   if (state.status === "failed") return failed;
   if (state.status === "opening") return loading;
   return (
-    <VaultContext value={{ vault: state.vault, catalog: state.catalog, version, run }}>
+    <VaultContext
+      value={{ vault: state.vault, catalog: state.catalog, version, run, refused, dismissRefused }}
+    >
       {children}
     </VaultContext>
   );

@@ -13,6 +13,13 @@ export const CollectionErrors = {
   SWAP_WITH_ITSELF: "A card cannot swap places with itself.",
 } as const satisfies Record<string, string>;
 
+/** The codes an event can break a collection rule with: what the server refuses a pushed event for. */
+export type CollectionErrorCode = keyof typeof CollectionErrors;
+
+export function isCollectionErrorCode(code: string): code is CollectionErrorCode {
+  return Object.hasOwn(CollectionErrors, code);
+}
+
 export const SyncErrors = {
   SIGNED_OUT: "Sign in again to keep your collection in sync.",
   EVENT_REJECTED: "The server refused a change from this device.",

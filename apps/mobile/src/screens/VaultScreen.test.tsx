@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { Vault } from "@mtg/core";
-import type { VaultDeps } from "@mtg/core";
+import type { RefusedChange, VaultDeps } from "@mtg/core";
+import { EventId } from "@mtg/protocol";
 import {
   FixtureCatalog,
   InMemoryEventStore,
@@ -29,6 +30,7 @@ const services = (d: VaultDeps): Promise<AppServices> =>
   Promise.resolve({
     deps: d,
     onExternalChange: () => () => undefined,
+    onRefused: () => () => undefined,
     device: noDevice,
     close: () => {},
   });
@@ -100,6 +102,7 @@ describe("VaultScreen", () => {
           changed = listener;
           return () => undefined;
         },
+        onRefused: () => () => undefined,
         device: noDevice,
         close: () => {},
       }),
@@ -144,5 +147,70 @@ describe("VaultScreen", () => {
     await renderScreen();
     await user.type(await screen.findByLabelText("Search cards"), "zzz");
     expect(await screen.findByText("No cards match “zzz”.")).toBeOnTheScreen();
+  });
+
+  it("tells the user which change was undone after the server refused it, until dismissed", async () => {
+    const user = userEvent.setup();
+    const d = deps();
+    let refuse: (refused: readonly RefusedChange[]) => void = () => {};
+    const vault = await Vault.open(d);
+    const binder = await vault.createBinder("Rares");
+    const box = await vault.createBox("Bulk", []);
+    const card = await vault.addCopy({
+      printingId: fixturePrintings[0]!.id,
+      attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+    });
+    await renderScreen(
+      d,
+      Promise.resolve({
+        deps: d,
+        onExternalChange: () => () => undefined,
+        onRefused: (listener: (refused: readonly RefusedChange[]) => void) => {
+          refuse = listener;
+          return () => undefined;
+        },
+        device: noDevice,
+        close: () => {},
+      }),
+    );
+    await screen.findByLabelText("Unfiled: 1 card");
+    const at = "2026-12-07T12:00:00.000Z";
+    await act(() =>
+      refuse([
+        {
+          event: {
+            schemaVersion: 1,
+            id: EventId.parse(new SequentialIds(500).next()),
+            at,
+            type: "copy.moved",
+            copyId: card,
+            from: { kind: "unfiled" },
+            to: { kind: "box", boxId: box, sectionId: null },
+          },
+          code: "COPY_NOT_THERE",
+        },
+        {
+          event: {
+            schemaVersion: 1,
+            id: EventId.parse(new SequentialIds(600).next()),
+            at,
+            type: "copy.moved",
+            copyId: card,
+            from: { kind: "unfiled" },
+            to: { kind: "binder", binderId: binder, page: 1, row: 1, column: 1 },
+          },
+          code: "POCKET_TAKEN",
+        },
+      ]),
+    );
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent(/2 changes on this device were undone/);
+    expect(notice).toHaveTextContent(/Moving Sol Ring: another device had already moved it\./);
+    expect(notice).toHaveTextContent(
+      /Moving Sol Ring: another device had already filled that pocket\./,
+    );
+
+    await user.press(screen.getByRole("button", { name: "Dismiss the undone changes notice" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

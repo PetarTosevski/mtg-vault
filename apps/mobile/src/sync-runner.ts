@@ -1,3 +1,5 @@
+import type { SyncResult } from "@mtg/core";
+
 /** How long to wait before retrying a failed sync: doubles from `minMs` up to `maxMs`. */
 export interface Backoff {
   minMs: number;
@@ -13,16 +15,22 @@ export interface SyncRunner {
 /**
  * Runs `sync` when asked and keeps retrying after failures (offline, server
  * away) with growing pauses, so changes made offline go up as soon as the
- * server is reachable again. `onPulled` runs when events new to this device
- * arrived. The engine itself joins overlapping requests.
+ * server is reachable again. `onChanged` runs when the local log changed:
+ * events new to this device arrived, or the server refused some of its own.
+ * The engine itself joins overlapping requests.
  */
 export function startSyncRunner(options: {
-  sync: () => Promise<number>;
-  onPulled: () => void;
+  sync: () => Promise<SyncResult>;
+  onChanged: (result: SyncResult) => void;
   onError?: (error: unknown) => void;
   backoff?: Backoff;
 }): SyncRunner {
-  const { sync, onPulled, onError = () => {}, backoff = { minMs: 2_000, maxMs: 60_000 } } = options;
+  const {
+    sync,
+    onChanged,
+    onError = () => {},
+    backoff = { minMs: 2_000, maxMs: 60_000 },
+  } = options;
   let stopped = false;
   let delay = backoff.minMs;
   let retry: ReturnType<typeof setTimeout> | null = null;
@@ -34,9 +42,9 @@ export function startSyncRunner(options: {
       retry = null;
     }
     sync().then(
-      (pulled) => {
+      (result) => {
         delay = backoff.minMs;
-        if (pulled > 0 && !stopped) onPulled();
+        if ((result.pulled > 0 || result.refused.length > 0) && !stopped) onChanged(result);
       },
       (error: unknown) => {
         onError(error);

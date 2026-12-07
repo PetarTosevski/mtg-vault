@@ -9,8 +9,8 @@ import type {
   SectionId,
   VaultEvent,
 } from "@mtg/protocol";
-import { VaultError } from "./errors.ts";
-import type { VaultErrorCode } from "./errors.ts";
+import { VaultError, isCollectionErrorCode } from "./errors.ts";
+import type { CollectionErrorCode } from "./errors.ts";
 
 export interface CopyState {
   readonly id: CopyId;
@@ -67,7 +67,7 @@ export function sameLocation(a: Location, b: Location): boolean {
   }
 }
 
-function fail(code: VaultErrorCode): never {
+function fail(code: CollectionErrorCode): never {
   throw new VaultError(code);
 }
 
@@ -189,29 +189,35 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
   }
 }
 
-/** An event replay had to skip, and why (only possible for events that arrived through sync). */
+/** An event replay had to skip, and the collection rule it breaks. */
 export interface SkippedEvent {
   readonly event: VaultEvent;
-  readonly code: VaultErrorCode;
+  readonly code: CollectionErrorCode;
 }
 
 /**
- * Rebuilds the state from the log. Events stored on this device were checked
- * before they were written, but sync can bring a move another device decided
- * on a view that is stale here; such an event is skipped and reported rather
- * than breaking the whole collection (until the server refuses them: tracer 5b).
+ * Applies events in order to `from` (the empty collection by default),
+ * skipping and reporting each one that breaks a rule instead of failing.
+ * Devices rebuild from their log with it: the server refuses stale moves
+ * (tracer 5b), but until this device has sent its own changes and heard back,
+ * an event pulled from another device can meet a local one it conflicts with.
+ * The server checks a push with it, starting from the part of the collection
+ * the push touches (`checking.ts`).
  */
-export function replay(events: Iterable<VaultEvent>): {
+export function replay(
+  events: Iterable<VaultEvent>,
+  from: CollectionState = emptyCollection,
+): {
   state: CollectionState;
   skipped: SkippedEvent[];
 } {
-  let state = emptyCollection;
+  let state = from;
   const skipped: SkippedEvent[] = [];
   for (const event of events) {
     try {
       state = applyEvent(state, event);
     } catch (error) {
-      if (!(error instanceof VaultError)) throw error;
+      if (!(error instanceof VaultError) || !isCollectionErrorCode(error.code)) throw error;
       skipped.push({ event, code: error.code });
     }
   }

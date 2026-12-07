@@ -46,6 +46,7 @@ async function renderWithCards(count: number) {
           services={Promise.resolve({
             deps,
             onExternalChange: () => () => undefined,
+            onRefused: () => () => undefined,
             device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
             close: () => {},
           })}

@@ -1,6 +1,20 @@
+import type { VaultEvent } from "@mtg/protocol";
+import type { CollectionErrorCode } from "./errors.ts";
 import type { EventStore, SyncLog, SyncTransport } from "./ports.ts";
 
 const BATCH = 500;
+
+/** A change from this device the server refused, and why: it was removed here and is shown as a notice. */
+export interface RefusedChange {
+  readonly event: VaultEvent;
+  readonly code: CollectionErrorCode;
+}
+
+/** What a sync did: how many events arrived that this device did not have, and which of its changes were refused. */
+export interface SyncResult {
+  readonly pulled: number;
+  readonly refused: readonly RefusedChange[];
+}
 
 export interface SyncDeps {
   /** The local log: the same store the vault writes to. */
@@ -17,7 +31,7 @@ export interface SyncDeps {
  */
 export class SyncEngine {
   readonly #deps: SyncDeps;
-  #running: Promise<number> | null = null;
+  #running: Promise<SyncResult> | null = null;
   #again = false;
 
   constructor(deps: SyncDeps) {
@@ -26,37 +40,47 @@ export class SyncEngine {
 
   /**
    * Runs a sync, or joins the one in progress and runs once more after it, so
-   * a change made during a sync is never left behind. Resolves to how many
-   * events arrived that this device did not have.
+   * a change made during a sync is never left behind.
    */
-  sync(): Promise<number> {
+  sync(): Promise<SyncResult> {
     if (this.#running) {
       this.#again = true;
       return this.#running;
     }
     const run = (async () => {
       let pulled = 0;
+      const refused: RefusedChange[] = [];
       try {
         do {
           this.#again = false;
-          pulled += await this.#once();
+          const result = await this.#once();
+          pulled += result.pulled;
+          refused.push(...result.refused);
         } while (this.#again);
       } finally {
         this.#running = null;
       }
-      return pulled;
+      return { pulled, refused };
     })();
     this.#running = run;
     return run;
   }
 
-  async #once(): Promise<number> {
+  async #once(): Promise<SyncResult> {
     const { log, transport } = this.#deps;
+    const refused: RefusedChange[] = [];
     for (;;) {
       const batch = await log.unpushed(BATCH);
       if (batch.length === 0) break;
-      await transport.push(batch);
-      await log.markPushed(batch.map((event) => event.id));
+      const refusals = new Map((await transport.push(batch)).map((r) => [r.id, r.code]));
+      // Refused first: if the device stops between the two steps, the next
+      // push finds the refused events gone and the stored ones still unpushed.
+      await log.discard([...refusals.keys()]);
+      await log.markPushed(batch.filter((event) => !refusals.has(event.id)).map((e) => e.id));
+      for (const event of batch) {
+        const code = refusals.get(event.id);
+        if (code !== undefined) refused.push({ event, code });
+      }
     }
     let pulled = 0;
     let cursor = await log.cursor();
@@ -66,6 +90,6 @@ export class SyncEngine {
       pulled += await log.appendPulled(page.events, page.cursor);
       cursor = page.cursor;
     }
-    return pulled;
+    return { pulled, refused };
   }
 }

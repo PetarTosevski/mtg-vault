@@ -20,7 +20,15 @@ export const CopyAdded = z.strictObject({
 });
 export type CopyAdded = z.infer<typeof CopyAdded>;
 
-const PlaceName = z.string().trim().min(1).max(80);
+export const PlaceName = z.string().trim().min(1).max(80);
+
+/** A box's sections (dividers), in order: unique ids, at most 100. */
+export const BoxSections = z
+  .array(z.strictObject({ id: SectionId, name: PlaceName }))
+  .max(100)
+  .refine((sections) => new Set(sections.map((s) => s.id)).size === sections.length, {
+    message: "section ids must be unique",
+  });
 
 /** The user created a binder (3×3 pockets per page, no page limit). */
 export const BinderCreated = z.strictObject({
@@ -37,12 +45,7 @@ export const BoxCreated = z.strictObject({
   type: z.literal("box.created"),
   boxId: BoxId,
   name: PlaceName,
-  sections: z
-    .array(z.strictObject({ id: SectionId, name: PlaceName }))
-    .max(100)
-    .refine((sections) => new Set(sections.map((s) => s.id)).size === sections.length, {
-      message: "section ids must be unique",
-    }),
+  sections: BoxSections,
 });
 export type BoxCreated = z.infer<typeof BoxCreated>;
 

@@ -4,6 +4,7 @@
  */
 import { VaultEvent } from "@mtg/protocol";
 import { v } from "convex/values";
+import { applyToCollection } from "./lib/collection";
 import { backendError } from "./lib/errors";
 import { userMutation, userQuery } from "./lib/functions";
 
@@ -11,13 +12,19 @@ export const MAX_PUSH = 500;
 export const MAX_PULL = 500;
 
 /**
- * Stores the caller's events in order, skipping ids already stored for this
- * account (rule 11). All or nothing: one invalid event rejects the push.
- * Returns how many events were new.
+ * Stores the caller's new events in order, skipping ids already stored for
+ * this account (rule 11). One invalid event rejects the whole push. Each new
+ * event is checked against where the account's copies are, with core's rules
+ * (tracer 5b): one that breaks a rule there, such as a move another device's
+ * move made stale, is refused and not stored; the others are. Returns how
+ * many events were stored and which were refused, with the rule's code.
  */
 export const push = userMutation({
   args: { events: v.array(v.any()) },
-  returns: v.number(),
+  returns: v.object({
+    stored: v.number(),
+    refused: v.array(v.object({ eventId: v.string(), code: v.string() })),
+  }),
   handler: async (ctx, args) => {
     if (args.events.length > MAX_PUSH) throw backendError("TOO_MANY_EVENTS");
     // Validated with the same schema the app uses (rule 6): nothing stored here can fail to parse there.
@@ -26,21 +33,27 @@ export const push = userMutation({
       if (!parsed.success) throw backendError("EVENT_INVALID");
       return parsed.data;
     });
+    const fresh = new Map<string, VaultEvent>();
+    for (const event of events) {
+      if (fresh.has(event.id)) continue;
+      const existing = await ctx.db
+        .query("events")
+        .withIndex("by_owner_event", (q) => q.eq("ownerId", ctx.userId).eq("eventId", event.id))
+        .unique();
+      if (!existing) fresh.set(event.id, event);
+    }
+    const skipped = await applyToCollection(ctx, ctx.userId, [...fresh.values()]);
+    const refused = new Set(skipped.map(({ event }) => event.id));
+
     const last = await ctx.db
       .query("events")
       .withIndex("by_owner_seq", (q) => q.eq("ownerId", ctx.userId))
       .order("desc")
       .first();
     let seq = last?.seq ?? 0;
-    let stored = 0;
-    for (const event of events) {
-      const existing = await ctx.db
-        .query("events")
-        .withIndex("by_owner_event", (q) => q.eq("ownerId", ctx.userId).eq("eventId", event.id))
-        .unique();
-      if (existing) continue;
+    for (const event of fresh.values()) {
+      if (refused.has(event.id)) continue;
       seq += 1;
-      stored += 1;
       await ctx.db.insert("events", {
         ownerId: ctx.userId,
         seq,
@@ -50,7 +63,10 @@ export const push = userMutation({
         body: JSON.stringify(event),
       });
     }
-    return stored;
+    return {
+      stored: fresh.size - refused.size,
+      refused: skipped.map(({ event, code }) => ({ eventId: event.id, code })),
+    };
   },
 });
 

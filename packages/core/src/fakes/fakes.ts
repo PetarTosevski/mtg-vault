@@ -1,5 +1,7 @@
 import { VaultEvent } from "@mtg/protocol";
 import type { CardPrinting, EventId, PrintingId } from "@mtg/protocol";
+import { emptyCollection, replay } from "../collection.ts";
+import type { CollectionState } from "../collection.ts";
 import type {
   CardCatalog,
   Clock,
@@ -7,6 +9,7 @@ import type {
   EventStore,
   IdGenerator,
   PullPage,
+  Refusal,
   SyncLog,
   SyncTransport,
 } from "../ports.ts";
@@ -36,6 +39,14 @@ export class InMemoryEventStore implements EventStore, SyncLog, DeviceCopy {
 
   markPushed(ids: readonly EventId[]): Promise<void> {
     for (const id of ids) this.#pushed.add(id);
+    return Promise.resolve();
+  }
+
+  discard(ids: readonly EventId[]): Promise<void> {
+    const drop = new Set(ids);
+    this.#events = this.#events.filter(
+      (event) => this.#pushed.has(event.id) || !drop.has(event.id),
+    );
     return Promise.resolve();
   }
 
@@ -131,17 +142,19 @@ export class SequentialIds implements IdGenerator {
 
 /**
  * A sync server in memory: one log per account, events stored once per id
- * (rule 11), pulled by position. `transport(account)` is what a signed-in
- * device of that account talks to.
+ * (rule 11), checked with the collection rules and refused when they break
+ * one (tracer 5b), pulled by position. `transport(account)` is what a
+ * signed-in device of that account talks to.
  */
 export class FakeSyncServer {
-  readonly #logs = new Map<string, VaultEvent[]>();
+  readonly #accounts = new Map<string, { log: VaultEvent[]; state: CollectionState }>();
   /** When false, every push and pull rejects, like a device without signal. */
   online = true;
 
   transport(account: string): SyncTransport {
-    const log = this.#logs.get(account) ?? [];
-    this.#logs.set(account, log);
+    const stored = this.#accounts.get(account) ?? { log: [], state: emptyCollection };
+    this.#accounts.set(account, stored);
+    const { log } = stored;
     // Rejects (never throws synchronously) when offline, as a network call would.
     const call = <T>(work: () => T): Promise<T> =>
       Promise.resolve().then(() => {
@@ -152,9 +165,18 @@ export class FakeSyncServer {
       push: (events) =>
         call(() => {
           const parsed = events.map((event) => VaultEvent.parse(event));
-          for (const event of parsed) {
-            if (!log.some((stored) => stored.id === event.id)) log.push(event);
+          const fresh = parsed.filter((event) => !log.some((had) => had.id === event.id));
+          const checked = replay(fresh, stored.state);
+          stored.state = checked.state;
+          const refused: Refusal[] = checked.skipped.map(({ event, code }) => ({
+            id: event.id,
+            code,
+          }));
+          for (const event of fresh) {
+            const known = log.some((had) => had.id === event.id);
+            if (!known && !refused.some((r) => r.id === event.id)) log.push(event);
           }
+          return refused;
         }),
       pull: (cursor, limit) =>
         call((): PullPage => {

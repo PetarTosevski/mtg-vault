@@ -1,0 +1,98 @@
+import type { RefusedChange, Vault } from "@mtg/core";
+import type { CopyId, PrintingId } from "@mtg/protocol";
+import { StyleSheet, Text, View } from "react-native";
+import { colors, fonts } from "../theme.ts";
+import { useCardNames } from "../use-card-names.ts";
+import { useVault } from "../vault-context.tsx";
+import { Button } from "./places/ui.tsx";
+
+/**
+ * Tells the user that changes made on this device were undone because the
+ * server refused them (tracer 5b; decision mtg-i1y.55: rejected events roll
+ * back with a notice). Stays until dismissed.
+ */
+export function RefusedNotice() {
+  const { vault, refused, dismissRefused } = useVault();
+  const copies = refused.flatMap(({ event }) => copiesOf(event));
+  const nameOf = useCardNames(copies.flatMap((id) => printingOf(vault, id) ?? []));
+  if (refused.length === 0) return null;
+
+  const cardName = (id: CopyId) => {
+    const printing = printingOf(vault, id);
+    return printing ? nameOf(printing) : "a card";
+  };
+  return (
+    <View style={styles.notice}>
+      {/* One alert text (title and lines), so a screen reader reads it whole; the button stays its own control. */}
+      <Text role="alert" style={styles.line}>
+        <Text style={styles.title}>
+          {refused.length === 1
+            ? "A change on this device was undone"
+            : `${refused.length} changes on this device were undone`}
+        </Text>
+        {refused.map((change) => `\n${describeRefusal(change, cardName)}`).join("")}
+      </Text>
+      <View style={styles.actions}>
+        <Button label="OK" name="Dismiss the undone changes notice" onPress={dismissRefused} />
+      </View>
+    </View>
+  );
+}
+
+function copiesOf(event: RefusedChange["event"]): CopyId[] {
+  switch (event.type) {
+    case "copy.moved":
+      return [event.copyId];
+    case "copies.swapped":
+      return [event.a, event.b];
+    case "copy.added":
+    case "binder.created":
+    case "box.created":
+      return [];
+  }
+}
+
+function printingOf(vault: Vault, id: CopyId): PrintingId | undefined {
+  return vault.copies().find((copy) => copy.id === id)?.printingId;
+}
+
+/** One line per refused change, chosen by its error code (E3), never by message text. */
+function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string): string {
+  const { event, code } = change;
+  const what =
+    event.type === "copy.moved"
+      ? `Moving ${cardName(event.copyId)}`
+      : event.type === "copies.swapped"
+        ? `Swapping ${cardName(event.a)} and ${cardName(event.b)}`
+        : null;
+  if (what === null) return "A change clashed with one from another device.";
+  switch (code) {
+    case "COPY_NOT_THERE":
+      return `${what}: another device had already moved it.`;
+    case "POCKET_TAKEN":
+      return `${what}: another device had already filled that pocket.`;
+    case "PLACE_UNKNOWN":
+      return `${what}: that binder or box isn't in your collection.`;
+    case "COPY_NOT_FOUND":
+    case "COPY_ALREADY_EXISTS":
+    case "PRINTING_UNKNOWN":
+    case "PLACE_ALREADY_EXISTS":
+    case "SAME_PLACE":
+    case "SWAP_WITH_ITSELF":
+      return `${what}: it clashed with a change from another device.`;
+  }
+}
+
+const styles = StyleSheet.create({
+  notice: {
+    padding: 14,
+    gap: 6,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  title: { fontFamily: fonts.bodySemibold },
+  line: { fontFamily: fonts.body, color: colors.text, fontSize: 14, lineHeight: 21 },
+  actions: { flexDirection: "row", justifyContent: "flex-end" },
+});

@@ -1,0 +1,145 @@
+/**
+ * Where every copy of an account is, kept in the `copies`, `places` and
+ * `collections` tables so `events.push` can check new events with core's
+ * collection rules (tracer 5b, A7) without replaying the whole log.
+ */
+import { changedSince, collectionOf, footprint, pocketKey, replay } from "@mtg/core";
+import type {
+  BinderState,
+  BoxState,
+  CollectionRows,
+  CollectionState,
+  CopyState,
+  Footprint,
+  SkippedEvent,
+} from "@mtg/core";
+import { STORED_COLLECTION_VERSION, StoredCopy, StoredPlace, VaultEvent } from "@mtg/protocol";
+import type { Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+
+type Owner = Id<"users">;
+
+/**
+ * Applies `events` (new to the account, in push order) to its collection and
+ * stores what changed. Returns the events that break a rule there; they must
+ * not be stored. The caller stores the rest in the same mutation.
+ */
+export async function applyToCollection(
+  ctx: MutationCtx,
+  ownerId: Owner,
+  events: readonly VaultEvent[],
+): Promise<SkippedEvent[]> {
+  await rebuildIfOutdated(ctx, ownerId);
+  const before = await load(ctx, ownerId, footprint(events));
+  const { state, skipped } = replay(events, before);
+  await save(ctx, ownerId, changedSince(before, state));
+  return skipped;
+}
+
+/**
+ * The rows are derived from the log, so a missing or older version is
+ * rebuilt from it rather than migrated (rule 7). Runs once per account and
+ * version: for accounts that synced before tracer 5b, or after a bump.
+ */
+async function rebuildIfOutdated(ctx: MutationCtx, ownerId: Owner): Promise<void> {
+  const marker = await ctx.db
+    .query("collections")
+    .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
+    .unique();
+  if (marker?.schemaVersion === STORED_COLLECTION_VERSION) return;
+
+  const stale = [
+    ...(await ctx.db
+      .query("copies")
+      .withIndex("by_owner_copy", (q) => q.eq("ownerId", ownerId))
+      .collect()),
+    ...(await ctx.db
+      .query("places")
+      .withIndex("by_owner_place", (q) => q.eq("ownerId", ownerId))
+      .collect()),
+  ];
+  for (const row of stale) await ctx.db.delete(row._id);
+  const log = await ctx.db
+    .query("events")
+    .withIndex("by_owner_seq", (q) => q.eq("ownerId", ownerId))
+    .collect();
+  // Events stored before the server checked them can include a stale move;
+  // it is skipped here exactly as every device skips it.
+  const { state } = replay(log.map((row) => VaultEvent.parse(JSON.parse(row.body))));
+  await save(ctx, ownerId, {
+    copies: state.copies.values(),
+    binders: state.binders.values(),
+    boxes: state.boxes.values(),
+  });
+
+  if (marker) await ctx.db.patch(marker._id, { schemaVersion: STORED_COLLECTION_VERSION });
+  else await ctx.db.insert("collections", { ownerId, schemaVersion: STORED_COLLECTION_VERSION });
+}
+
+/** The part of the collection the events read: their copies, places and target pockets' occupants. */
+async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<CollectionState> {
+  const copies = new Map<string, CopyState>();
+  for (const copyId of need.copies) {
+    const row = await ctx.db
+      .query("copies")
+      .withIndex("by_owner_copy", (q) => q.eq("ownerId", ownerId).eq("copyId", copyId))
+      .unique();
+    if (row) copies.set(copyId, toCopy(row.body));
+  }
+  for (const pocket of need.pockets) {
+    const row = await ctx.db
+      .query("copies")
+      .withIndex("by_owner_pocket", (q) => q.eq("ownerId", ownerId).eq("pocket", pocket))
+      .unique();
+    if (row) {
+      const copy = toCopy(row.body);
+      copies.set(copy.id, copy);
+    }
+  }
+  const binders: BinderState[] = [];
+  const boxes: BoxState[] = [];
+  for (const placeId of [...need.binders, ...need.boxes]) {
+    const row = await ctx.db
+      .query("places")
+      .withIndex("by_owner_place", (q) => q.eq("ownerId", ownerId).eq("placeId", placeId))
+      .unique();
+    if (!row) continue;
+    // Data read from storage is parsed like any other boundary input (rule 6).
+    const place = StoredPlace.parse(JSON.parse(row.body));
+    if (place.kind === "binder") binders.push({ id: place.id, name: place.name });
+    else boxes.push({ id: place.id, name: place.name, sections: place.sections });
+  }
+  return collectionOf({ copies: copies.values(), binders, boxes });
+}
+
+function toCopy(body: string): CopyState {
+  const { id, printingId, attributes, location } = StoredCopy.parse(JSON.parse(body));
+  return { id, printingId, attributes, location };
+}
+
+/** Writes new and changed copies and places (nothing is ever removed). */
+async function save(ctx: MutationCtx, ownerId: Owner, rows: CollectionRows): Promise<void> {
+  for (const copy of rows.copies) {
+    const body = JSON.stringify(StoredCopy.parse({ schemaVersion: 1, ...copy }));
+    const pocket = pocketKey(copy.location);
+    const row = await ctx.db
+      .query("copies")
+      .withIndex("by_owner_copy", (q) => q.eq("ownerId", ownerId).eq("copyId", copy.id))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { pocket, body });
+    else await ctx.db.insert("copies", { ownerId, copyId: copy.id, pocket, body });
+  }
+  const places = [
+    ...[...rows.binders].map((binder) => ({ kind: "binder" as const, ...binder })),
+    ...[...rows.boxes].map((box) => ({ kind: "box" as const, ...box })),
+  ];
+  for (const place of places) {
+    const body = JSON.stringify(StoredPlace.parse({ schemaVersion: 1, ...place }));
+    const row = await ctx.db
+      .query("places")
+      .withIndex("by_owner_place", (q) => q.eq("ownerId", ownerId).eq("placeId", place.id))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { body });
+    else await ctx.db.insert("places", { ownerId, placeId: place.id, body });
+  }
+}

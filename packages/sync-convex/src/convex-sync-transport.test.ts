@@ -28,4 +28,16 @@ describe("ConvexSyncTransport", () => {
     });
     await expect(transport.push([])).rejects.toSatisfy((e) => isVaultError(e, "EVENT_REJECTED"));
   });
+
+  it("refuses a refusal code it does not know, rather than passing it on (rule 6)", async () => {
+    const transport = new ConvexSyncTransport({
+      mutation: () =>
+        Promise.resolve({
+          stored: 0,
+          refused: [{ eventId: "00000000-0000-4000-8000-000000000001", code: "SIGNED_OUT" }],
+        }),
+      query: () => Promise.resolve({ events: [], last: null }),
+    });
+    await expect(transport.push([])).rejects.toThrow();
+  });
 });

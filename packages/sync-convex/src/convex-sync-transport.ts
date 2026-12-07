@@ -1,7 +1,7 @@
-import { VaultError } from "@mtg/core";
-import type { PullPage, SyncTransport } from "@mtg/core";
+import { VaultError, isCollectionErrorCode } from "@mtg/core";
+import type { CollectionErrorCode, PullPage, Refusal, SyncTransport } from "@mtg/core";
 import { api } from "@mtg/backend/api";
-import { VaultEvent } from "@mtg/protocol";
+import { EventId, VaultEvent } from "@mtg/protocol";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
 
@@ -11,7 +11,10 @@ import { z } from "zod";
  * functions so any caller with matching `query` / `mutation` fits.
  */
 export interface ConvexCaller {
-  mutation(fn: typeof api.events.push, args: { events: unknown[] }): Promise<number>;
+  mutation(
+    fn: typeof api.events.push,
+    args: { events: unknown[] },
+  ): Promise<{ stored: number; refused: { eventId: string; code: string }[] }>;
   query(
     fn: typeof api.events.pull,
     args: { after: number | null; limit: number },
@@ -19,6 +22,18 @@ export interface ConvexCaller {
 }
 
 const ServerError = z.object({ code: z.string() });
+
+/** What the server answers a push with (rule 6: parsed like any server response). */
+const PushAnswer = z.object({
+  refused: z.array(
+    z.object({
+      eventId: EventId,
+      code: z.custom<CollectionErrorCode>(
+        (code) => typeof code === "string" && isCollectionErrorCode(code),
+      ),
+    }),
+  ),
+});
 
 /** The backend's error codes as the app's (rule 5); anything else (network, bugs) passes through. */
 function translate(error: unknown): unknown {
@@ -57,9 +72,10 @@ export class ConvexSyncTransport implements SyncTransport {
     this.#convex = convex;
   }
 
-  async push(events: readonly VaultEvent[]): Promise<void> {
+  async push(events: readonly VaultEvent[]): Promise<Refusal[]> {
     const parsed = events.map((event) => VaultEvent.parse(event));
-    await call(() => this.#convex.mutation(api.events.push, { events: parsed }));
+    const answer = await call(() => this.#convex.mutation(api.events.push, { events: parsed }));
+    return PushAnswer.parse(answer).refused.map(({ eventId, code }) => ({ id: eventId, code }));
   }
 
   async pull(cursor: string | null, limit: number): Promise<PullPage> {

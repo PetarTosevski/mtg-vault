@@ -15,6 +15,8 @@ const event = (n: number, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const stored = (n: number) => ({ stored: n, refused: [] });
+
 const code = (error: unknown) =>
   error instanceof ConvexError ? (error.data as { code: string }).code : error;
 
@@ -32,8 +34,10 @@ describe("events.push / pull", () => {
   it("stores each event once, numbered 1, 2, 3 per account (rule 11)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);
-    expect(await as.mutation(api.events.push, { events: [event(1), event(2)] })).toBe(2);
-    expect(await as.mutation(api.events.push, { events: [event(1), event(3), event(3)] })).toBe(1);
+    expect(await as.mutation(api.events.push, { events: [event(1), event(2)] })).toEqual(stored(2));
+    expect(await as.mutation(api.events.push, { events: [event(1), event(3), event(3)] })).toEqual(
+      stored(1),
+    );
     const page = await as.query(api.events.pull, { after: null, limit: 10 });
     expect(page.last).toBe(3);
     expect(page.events.map((body) => (JSON.parse(body) as { id: string }).id)).toEqual(
@@ -92,7 +96,7 @@ describe("events.push / pull", () => {
       events: [],
       last: null,
     });
-    expect(await theirs.as.mutation(api.events.push, { events: [event(1)] })).toBe(1);
+    expect(await theirs.as.mutation(api.events.push, { events: [event(1)] })).toEqual(stored(1));
     expect(await mine.as.query(api.events.head, {})).toBe(1);
   });
 });
@@ -132,7 +136,88 @@ describe("events.push: places and moves (tracer 5)", () => {
         bFrom: pocket,
       },
     ];
-    expect(await as.mutation(api.events.push, { events })).toBe(6);
+    expect(await as.mutation(api.events.push, { events })).toEqual(stored(6));
+  });
+
+  const moved = (n: number, copy: number, from: unknown, to: unknown) => ({
+    ...envelope(n),
+    type: "copy.moved",
+    copyId: event(copy).copyId,
+    from,
+    to,
+  });
+  const unfiled = { kind: "unfiled" };
+  const binder = { ...envelope(10), type: "binder.created", binderId: id(100), name: "Rares" };
+  const other = { ...pocket, column: 2 };
+
+  it("refuses a move decided on a stale view, stores the rest, and keeps checking (tracer 5b)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, { events: [binder, event(1), event(2)] });
+    // Another device moved card 1 into the pocket first.
+    expect(await as.mutation(api.events.push, { events: [moved(20, 1, unfiled, pocket)] })).toEqual(
+      stored(1),
+    );
+    // This device moved it into another pocket from Unfiled, then put card 2 where card 1 is.
+    const result = await as.mutation(api.events.push, {
+      events: [moved(21, 1, unfiled, other), event(3), moved(22, 2, unfiled, pocket)],
+    });
+    expect(result).toEqual({
+      stored: 1,
+      refused: [
+        { eventId: id(21), code: "COPY_NOT_THERE" },
+        { eventId: id(22), code: "POCKET_TAKEN" },
+      ],
+    });
+    const page = await as.query(api.events.pull, { after: null, limit: 10 });
+    expect(page.events.map((body) => (JSON.parse(body) as { id: string }).id)).toEqual([
+      id(10),
+      event(1).id,
+      event(2).id,
+      id(20),
+      event(3).id,
+    ]);
+    // The refused move can come back once it is valid (as a new event).
+    expect(await as.mutation(api.events.push, { events: [moved(23, 1, pocket, other)] })).toEqual(
+      stored(1),
+    );
+    expect(await as.mutation(api.events.push, { events: [moved(24, 2, unfiled, pocket)] })).toEqual(
+      stored(1),
+    );
+  });
+
+  it("checks a pushed event once, however often it is pushed", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const events = [binder, event(1), moved(20, 1, unfiled, pocket)];
+    expect(await as.mutation(api.events.push, { events })).toEqual(stored(3));
+    // Pushed again (an acknowledgement got lost): already stored, so neither stored nor refused.
+    expect(await as.mutation(api.events.push, { events })).toEqual(stored(0));
+  });
+
+  it("builds the collection from the log for an account that synced before it was kept", async () => {
+    const t = makeTest();
+    const { userId, as } = await signedInAs(t);
+    // Events stored by the tracer 4 server: no copy rows, and one stale move it let through.
+    const old = [binder, event(1), moved(20, 1, unfiled, pocket), moved(21, 1, unfiled, other)];
+    await t.run(async (ctx) => {
+      for (const [index, e] of old.entries()) {
+        await ctx.db.insert("events", {
+          ownerId: userId,
+          seq: index + 1,
+          eventId: e.id,
+          schemaVersion: 1,
+          type: e.type,
+          body: JSON.stringify(e),
+        });
+      }
+    });
+    const result = await as.mutation(api.events.push, {
+      events: [moved(22, 1, other, unfiled), moved(23, 1, pocket, other)],
+    });
+    expect(result.refused).toEqual([{ eventId: id(22), code: "COPY_NOT_THERE" }]);
+    const copies = await t.run((ctx) => ctx.db.query("copies").collect());
+    expect(copies.map((row) => row.pocket)).toEqual([`${id(100)}:3:2:2`]);
   });
 
   it("refuses a pocket outside the 3×3 page", async () => {

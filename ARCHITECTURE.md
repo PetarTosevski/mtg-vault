@@ -83,6 +83,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | Event log | The history is the source of truth: every change is an event; binder layouts, decks and totals are derived. Gives history, undo and simple sync |
 | Card action UI | Desktop hover, mobile tap or long-press sheet |
 | Auto-sort | Previews the new layout and lists the physical moves to make |
+| Server check (tracer 5b) | The server keeps where every copy is (`copies`, `places` tables, derived from the log and rebuilt from it when their version changes) and checks each pushed event with core's own rules, loading only what the event touches; a refused event is not stored, the device drops it and shows which change was undone. On the web only the tab that runs sync shows the notice |
 
 ## Proposed layout (pnpm monorepo)
 
