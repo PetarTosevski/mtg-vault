@@ -1,0 +1,36 @@
+// Builds the web app against the cloud backend and deploys it to the Vercel
+// project mtg-vault, served at https://vault.dualityheart.com (decision
+// mtg-i1y.74). Uses this machine's Vercel login.
+//
+//   pnpm web:cloud
+//
+// The build goes to web-build/ (git-ignored), not apps/mobile/dist, which the
+// e2e tests build against the local test backend.
+import { execFileSync } from "node:child_process";
+import console from "node:console";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import process from "node:process";
+
+const CONVEX_URL = "https://reliable-ferret-862.eu-west-1.convex.cloud";
+const PROJECT = "mtg-vault";
+const OUT = join(process.cwd(), "web-build");
+
+rmSync(OUT, { recursive: true, force: true });
+execFileSync(
+  "pnpm",
+  ["--filter", "@mtg/mobile", "exec", "expo", "export", "-p", "web", "--output-dir", OUT],
+  {
+    stdio: "inherit",
+    env: { ...process.env, EXPO_PUBLIC_CONVEX_URL: CONVEX_URL },
+  },
+);
+// One page app: every path that is not a file serves index.html.
+writeFileSync(
+  join(OUT, "vercel.json"),
+  JSON.stringify({ rewrites: [{ source: "/(.*)", destination: "/index.html" }] }, null, 2),
+);
+execFileSync("vercel", ["deploy", OUT, "--prod", "--yes", "--project", PROJECT], {
+  stdio: "inherit",
+});
+console.log("Deployed: https://vault.dualityheart.com");

@@ -75,6 +75,8 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-04 | Taken pocket | Filing into a taken pocket offers a swap: the two cards trade places in one action | user |
 | 2026-12-04 | Bulk boxes | Dividers and sections from the start; one box per colour, or one box sorted W, U, B, R, G, colourless, multicolour, as each user prefers | user |
 | 2026-12-07 | Server check | The server keeps where every copy is (derived from the log, rebuilt when its version changes) and checks each pushed change with core's own rules; a refused change is not stored, and the device undoes it and shows which one, naming the card, until dismissed | user |
+| 2026-12-07 | Cloud backend | Convex project mtg-vault, production deployment in the EU (Ireland); sign-in mail from the dualityheart.com domain in Resend with its own key, for now | user |
+| 2026-12-07 | Web hosting | Vercel project mtg-vault at vault.dualityheart.com (a free subdomain; DNS at GoDaddy). Shares nothing with dualityheart: MTG Vault has its own accounts. Deploy: `pnpm backend:cloud`, then `pnpm web:cloud` | user |
 
 ## Proposed (not approved)
 

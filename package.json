@@ -19,7 +19,8 @@
     "e2e": "pnpm backend:setup && pnpm --filter @mtg/mobile e2e",
     "backend:dev": "pnpm --filter @mtg/backend dev",
     "backend:setup": "node scripts/backend-setup.mjs",
-    "backend:cloud": "node scripts/backend-cloud.mjs"
+    "backend:cloud": "node scripts/backend-cloud.mjs",
+    "web:cloud": "node scripts/web-cloud.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
