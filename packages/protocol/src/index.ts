@@ -1,4 +1,6 @@
 export { CardPrinting, Rarity } from "./card.ts";
+export { CatalogCardRow, CatalogFile, CatalogPrintingRow } from "./catalog.ts";
+export { ScryfallBulkIndex, ScryfallCard } from "./scryfall.ts";
 export { Condition, CopyAttributes, Finish, Language } from "./copy.ts";
 export {
   BinderCreated,

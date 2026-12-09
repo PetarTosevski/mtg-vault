@@ -1,9 +1,9 @@
-import { VaultEvent } from "@mtg/protocol";
-import type { CardPrinting, EventId, PrintingId } from "@mtg/protocol";
+import { CatalogFile, VaultEvent } from "@mtg/protocol";
+import type { CardPrinting, EventId } from "@mtg/protocol";
+import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import type { CollectionState } from "../collection.ts";
 import type {
-  CardCatalog,
   Clock,
   DeviceCopy,
   EventStore,
@@ -88,24 +88,42 @@ export class InMemoryEventStore implements EventStore, SyncLog, DeviceCopy {
   }
 }
 
-export class FixtureCatalog implements CardCatalog {
-  readonly #printings: readonly CardPrinting[];
-
-  constructor(printings: readonly CardPrinting[]) {
-    this.#printings = printings;
+/**
+ * A card list made from hand-picked printings: a `MemoryCatalog` over a
+ * catalog file built from them. A card's first printing in the list is its
+ * default; its printings are listed newest first.
+ */
+export class FixtureCatalog extends MemoryCatalog {
+  constructor(printings: readonly CardPrinting[], version = "fixture") {
+    super(catalogFileOf(printings, version));
   }
+}
 
-  getPrinting(id: PrintingId): Promise<CardPrinting | undefined> {
-    return Promise.resolve(this.#printings.find((printing) => printing.id === id));
+/** A catalog file from printings (tests and the local test backend). */
+export function catalogFileOf(
+  printings: readonly CardPrinting[],
+  version = "fixture",
+): CatalogFile {
+  const cards = new Map<string, CardPrinting[]>();
+  for (const printing of printings) {
+    cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-
-  searchByName(query: string): Promise<CardPrinting[]> {
-    const needle = query.trim().toLowerCase();
-    if (needle === "") return Promise.resolve([]);
-    return Promise.resolve(
-      this.#printings.filter((printing) => printing.name.toLowerCase().includes(needle)),
-    );
-  }
+  return CatalogFile.parse({
+    schemaVersion: 1,
+    version,
+    cards: [...cards.values()]
+      .map((list) => {
+        const newest = [...list].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt));
+        const first = list[0]!;
+        return [
+          first.oracleId,
+          first.name,
+          newest.indexOf(first),
+          newest.map((p) => [p.id, p.set, p.collectorNumber, p.rarity, p.releasedAt]),
+        ];
+      })
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
+  });
 }
 
 /** A clock that only moves when told to. */

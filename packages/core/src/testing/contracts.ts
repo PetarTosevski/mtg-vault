@@ -1,5 +1,5 @@
-import { VaultEvent } from "@mtg/protocol";
-import type { CardPrinting, PrintingId } from "@mtg/protocol";
+import { CardPrinting, VaultEvent } from "@mtg/protocol";
+import type { OracleId, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import type { CardCatalog, DeviceCopy, EventStore, SyncLog, SyncTransport } from "../ports.ts";
 import { fixturePrintings } from "../fakes/fixtures.ts";
@@ -90,18 +90,22 @@ export function describeEventStoreContract(name: string, create: () => Promise<E
   });
 }
 
-/** Rule 4 / A4: every CardCatalog implementation runs this suite over the fixture printings. */
+/**
+ * Rule 4 / A4: every CardCatalog implementation runs this suite over the
+ * fixture printings (a card's first printing listed is its default).
+ */
 export function describeCardCatalogContract(
   name: string,
   create: (printings: readonly CardPrinting[]) => Promise<CardCatalog>,
 ): void {
   describe(`${name} (CardCatalog contract)`, () => {
-    const [sol] = fixturePrintings;
-    if (!sol) throw new Error("fixture printings are empty");
+    const [sol, boltAlpha, , boltM10] = fixturePrintings;
+    if (!sol || !boltAlpha || !boltM10) throw new Error("fixture printings changed");
 
-    it("finds a printing by id", async () => {
+    it("finds any printing by id", async () => {
       const catalog = await create(fixturePrintings);
       expect(await catalog.getPrinting(sol.id)).toEqual(sol);
+      expect(await catalog.getPrinting(boltM10.id)).toEqual(boltM10);
     });
 
     it("returns undefined for an unknown id", async () => {
@@ -111,15 +115,41 @@ export function describeCardCatalogContract(
       ).toBeUndefined();
     });
 
-    it("searches names ignoring case", async () => {
+    it("searches names ignoring case, each card once as its default printing", async () => {
       const catalog = await create(fixturePrintings);
-      expect((await catalog.searchByName("sOL r")).map((p) => p.name)).toEqual(["Sol Ring"]);
+      expect(await catalog.searchByName("sOL r")).toEqual([sol]);
+      expect(await catalog.searchByName("bolt")).toEqual([boltAlpha]);
       expect((await catalog.searchByName("zzz")).length).toBe(0);
+    });
+
+    it("lists names that start with the query before names that only contain it", async () => {
+      const catalog = await create(fixturePrintings);
+      expect((await catalog.searchByName("l")).map((p) => p.name)).toEqual([
+        "Lightning Bolt",
+        "Counterspell",
+        "Sol Ring",
+      ]);
     });
 
     it("returns nothing for a blank query", async () => {
       const catalog = await create(fixturePrintings);
       expect(await catalog.searchByName("  ")).toEqual([]);
+    });
+
+    it("lists every printing of a card, newest first", async () => {
+      const catalog = await create(fixturePrintings);
+      expect(await catalog.printingsOf(boltAlpha.oracleId)).toEqual([boltM10, boltAlpha]);
+      expect(await catalog.printingsOf("ffffffff-ffff-4fff-bfff-ffffffffffff" as OracleId)).toEqual(
+        [],
+      );
+    });
+
+    it("returns printings that parse with the protocol schema, and fresh objects each time (rule 6)", async () => {
+      const catalog = await create(fixturePrintings);
+      const [found] = await catalog.searchByName("sol");
+      expect(CardPrinting.parse(found)).toEqual(found);
+      if (found) found.name = "changed";
+      expect((await catalog.getPrinting(sol.id))?.name).toBe("Sol Ring");
     });
   });
 }

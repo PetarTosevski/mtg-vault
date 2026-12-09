@@ -1,4 +1,4 @@
-import type { CardPrinting, EventId, PrintingId, VaultEvent } from "@mtg/protocol";
+import type { CardPrinting, EventId, OracleId, PrintingId, VaultEvent } from "@mtg/protocol";
 import type { CollectionErrorCode } from "./errors.ts";
 
 /**
@@ -16,8 +16,13 @@ export interface EventStore {
 /** Card data lookups. Implementations pass `describeCardCatalogContract`. */
 export interface CardCatalog {
   getPrinting(id: PrintingId): Promise<CardPrinting | undefined>;
-  /** Printings whose name contains `query`, ignoring case. */
+  /**
+   * Cards whose name contains `query`, ignoring case: each card once, as its
+   * default printing (decision mtg-i1y.75), names starting with the query first.
+   */
   searchByName(query: string): Promise<CardPrinting[]>;
+  /** Every printing of a card, newest first ("more printings"); empty for an unknown card. */
+  printingsOf(oracleId: OracleId): Promise<CardPrinting[]>;
 }
 
 /** The current time as an ISO 8601 UTC string (rule 2, C4). */

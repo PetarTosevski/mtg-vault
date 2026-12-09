@@ -12,5 +12,6 @@ export const CardPrinting = z.strictObject({
   set: z.string().min(1),
   collectorNumber: z.string().min(1),
   rarity: Rarity,
+  releasedAt: z.iso.date(),
 });
 export type CardPrinting = z.infer<typeof CardPrinting>;

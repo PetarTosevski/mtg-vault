@@ -5,6 +5,7 @@ export {
   FakeSyncServer,
   FixtureCatalog,
   InMemoryEventStore,
+  catalogFileOf,
   ManualClock,
   SequentialIds,
 } from "./fakes.ts";

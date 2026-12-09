@@ -6,6 +6,7 @@ export type {
   SkippedEvent,
 } from "./collection.ts";
 export { pocketKey, replay } from "./collection.ts";
+export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";
 export type { CollectionRows, Footprint } from "./checking.ts";
 export {

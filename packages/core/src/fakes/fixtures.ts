@@ -1,6 +1,10 @@
 import { CardPrinting } from "@mtg/protocol";
 
-/** Hand-picked printings (ids from Scryfall, rule Q3). No card text or art (rule S4). */
+/**
+ * Hand-picked printings (ids from Scryfall, rule Q3). No card text or art
+ * (rule S4). The first printing listed for a card is its default in
+ * `FixtureCatalog`; Lightning Bolt has two printings, for "more printings".
+ */
 export const fixturePrintings: readonly CardPrinting[] = [
   {
     id: "46ca0b66-a000-4483-b916-f5b89e710244",
@@ -9,6 +13,7 @@ export const fixturePrintings: readonly CardPrinting[] = [
     set: "cmm",
     collectorNumber: "410",
     rarity: "uncommon",
+    releasedAt: "2023-08-04",
   },
   {
     id: "d573ef03-4730-45aa-93dd-e45ac1dbaf4a",
@@ -17,6 +22,7 @@ export const fixturePrintings: readonly CardPrinting[] = [
     set: "lea",
     collectorNumber: "161",
     rarity: "common",
+    releasedAt: "1993-08-05",
   },
   {
     id: "1920dae4-fb92-4f19-ae4b-eb3276b8dac7",
@@ -25,5 +31,15 @@ export const fixturePrintings: readonly CardPrinting[] = [
     set: "mh2",
     collectorNumber: "267",
     rarity: "uncommon",
+    releasedAt: "2021-06-18",
+  },
+  {
+    id: "435589bb-27c6-4a6d-9d63-394d5092b9d8",
+    oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",
+    name: "Lightning Bolt",
+    set: "m10",
+    collectorNumber: "146",
+    rarity: "common",
+    releasedAt: "2009-07-17",
   },
 ].map((printing) => CardPrinting.parse(printing));

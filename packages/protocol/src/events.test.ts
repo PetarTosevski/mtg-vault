@@ -45,6 +45,7 @@ describe("CardPrinting", () => {
       set: "cmm",
       collectorNumber: "410",
       rarity: "uncommon",
+      releasedAt: "2023-08-04",
     };
     expect(CardPrinting.parse(sol)).toEqual(sol);
     expect(CardPrinting.safeParse({ ...sol, rarity: "legendary" }).success).toBe(false);
