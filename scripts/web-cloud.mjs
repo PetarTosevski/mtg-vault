@@ -25,16 +25,18 @@ execFileSync(
     env: { ...process.env, EXPO_PUBLIC_CONVEX_URL: CONVEX_URL },
   },
 );
-// Vercel never uploads folders named node_modules, and Expo puts package
-// assets (fonts, the SQLite wasm) under assets/__node_modules/.pnpm/…/
-// node_modules/…. Rename those folders and the asset URLs that point at them.
-const renamed = (name) => name.replaceAll("node_modules", "nm");
+// Vercel never uploads folders named node_modules or starting with a dot,
+// and Expo puts package assets (fonts, the SQLite wasm) under
+// assets/__node_modules/.pnpm/…/node_modules/…. Rename those folders and the
+// asset URLs that point at them.
+const renamedSegment = (name) => name.replaceAll("node_modules", "nm").replace(/^\./, "_");
+const renamed = (url) => url.split("/").map(renamedSegment).join("/");
 function renameDirs(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     renameDirs(join(dir, entry.name));
-    if (entry.name.includes("node_modules"))
-      renameSync(join(dir, entry.name), join(dir, renamed(entry.name)));
+    if (renamedSegment(entry.name) !== entry.name)
+      renameSync(join(dir, entry.name), join(dir, renamedSegment(entry.name)));
   }
 }
 renameDirs(join(OUT, "assets"));
