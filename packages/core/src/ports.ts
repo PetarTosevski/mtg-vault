@@ -98,3 +98,34 @@ export interface DeviceCopy {
   /** Removes the account's collection from this device. The server copy stays. */
   erase(): Promise<void>;
 }
+
+/**
+ * Where this device keeps the downloaded card list between visits (decision
+ * mtg-i1y.26: the catalog is always on the device), as the file's JSON text.
+ * Shared by every account on the device. Passes `describeCatalogCacheContract`.
+ */
+export interface CatalogCache {
+  /** The stored card list, or null when none was stored yet. */
+  read(): Promise<string | null>;
+  /** Replaces the stored card list. */
+  write(json: string): Promise<void>;
+}
+
+/** The newest card list the server offers. */
+export interface CatalogOffer {
+  readonly version: string;
+  readonly url: string;
+  /** Download size in bytes. */
+  readonly bytes: number;
+}
+
+/**
+ * The server side of the card list (decision mtg-i1y.76). Implementations
+ * pass `describeCatalogSourceContract`.
+ */
+export interface CatalogSource {
+  /** The newest card list, or null when the server has none yet. */
+  current(): Promise<CatalogOffer | null>;
+  /** Downloads a card list: its JSON, not yet validated (the caller parses it). */
+  download(offer: CatalogOffer): Promise<unknown>;
+}

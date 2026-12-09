@@ -7,6 +7,7 @@ export type {
 } from "./collection.ts";
 export { pocketKey, replay } from "./collection.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
+export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";
 export type { CollectionRows, Footprint } from "./checking.ts";
 export {
@@ -21,6 +22,9 @@ export {
 } from "./errors.ts";
 export type {
   CardCatalog,
+  CatalogCache,
+  CatalogOffer,
+  CatalogSource,
   Clock,
   DeviceCopy,
   EventStore,

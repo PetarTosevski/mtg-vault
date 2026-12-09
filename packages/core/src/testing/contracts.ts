@@ -1,7 +1,16 @@
-import { CardPrinting, VaultEvent } from "@mtg/protocol";
+import { CardPrinting, CatalogFile, VaultEvent } from "@mtg/protocol";
 import type { OracleId, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import type { CardCatalog, DeviceCopy, EventStore, SyncLog, SyncTransport } from "../ports.ts";
+import type {
+  CardCatalog,
+  CatalogCache,
+  CatalogSource,
+  DeviceCopy,
+  EventStore,
+  SyncLog,
+  SyncTransport,
+} from "../ports.ts";
+import { catalogFileOf } from "../fakes/fakes.ts";
 import { fixturePrintings } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
@@ -321,6 +330,61 @@ export function describeDeviceCopyContract(
       expect(await store.pendingChanges()).toBe(0);
       await store.append([copyAdded(3)]);
       expect(await store.readAll()).toEqual([copyAdded(3)]);
+    });
+  });
+}
+
+/** Rule 4 / A4: every CatalogCache implementation runs this suite. */
+export function describeCatalogCacheContract(
+  name: string,
+  create: () => Promise<CatalogCache>,
+): void {
+  describe(`${name} (CatalogCache contract)`, () => {
+    it("starts empty", async () => {
+      expect(await (await create()).read()).toBeNull();
+    });
+
+    it("returns what was written, and the newest write", async () => {
+      const cache = await create();
+      await cache.write('{"version":"a"}');
+      expect(await cache.read()).toBe('{"version":"a"}');
+      await cache.write('{"version":"b"}');
+      expect(await cache.read()).toBe('{"version":"b"}');
+    });
+
+    it("keeps a card list the size of the real one (about 11 MB)", async () => {
+      const cache = await create();
+      const big = "x".repeat(11_000_000);
+      await cache.write(big);
+      expect((await cache.read())?.length).toBe(big.length);
+    });
+  });
+}
+
+/**
+ * Rule 4 / A4: every CatalogSource implementation runs this suite. `create`
+ * returns a source and a way to publish a card list on its server.
+ */
+export function describeCatalogSourceContract(
+  name: string,
+  create: () => Promise<{ source: CatalogSource; publish: (file: CatalogFile) => Promise<void> }>,
+): void {
+  describe(`${name} (CatalogSource contract)`, () => {
+    it("offers nothing before the first card list", async () => {
+      const { source } = await create();
+      expect(await source.current()).toBeNull();
+    });
+
+    it("offers the newest card list and downloads it as published", async () => {
+      const { source, publish } = await create();
+      await publish(catalogFileOf(fixturePrintings, "one"));
+      await publish(catalogFileOf(fixturePrintings.slice(0, 1), "two"));
+      const offer = await source.current();
+      expect(offer?.version).toBe("two");
+      expect(offer?.bytes).toBeGreaterThan(0);
+      expect(CatalogFile.parse(await source.download(offer!))).toEqual(
+        catalogFileOf(fixturePrintings.slice(0, 1), "two"),
+      );
     });
   });
 }

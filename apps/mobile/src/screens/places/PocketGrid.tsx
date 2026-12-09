@@ -1,10 +1,11 @@
 import type { Vault } from "@mtg/core";
 import { BINDER_COLUMNS, BINDER_ROWS } from "@mtg/protocol";
 import type { BinderId, BinderPocket, PrintingId } from "@mtg/protocol";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { cardImageUrl } from "../../card-image.tsx";
 import { colors, fonts } from "../../theme.ts";
 
-/** One binder page: 3×3 pockets, each showing its card or empty (mtg-i1y.69). */
+/** One binder page: 3×3 pockets, each showing its card's image or empty (mtg-i1y.69). */
 export function PocketGrid(props: {
   vault: Vault;
   binderId: BinderId;
@@ -39,6 +40,15 @@ export function PocketGrid(props: {
                 <Text numberOfLines={3} style={card ? styles.name : styles.empty}>
                   {name ?? `${row}·${column}`}
                 </Text>
+                {card ? (
+                  // Over the name, which still shows if the image cannot load (offline).
+                  <Image
+                    source={{ uri: cardImageUrl(card.printingId) }}
+                    alt=""
+                    accessibilityIgnoresInvertColors
+                    style={styles.image}
+                  />
+                ) : null}
               </Pressable>
             );
           })}
@@ -63,7 +73,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  taken: { borderStyle: "solid", backgroundColor: colors.ground, borderColor: colors.accent },
+  taken: {
+    borderStyle: "solid",
+    backgroundColor: colors.ground,
+    borderColor: colors.accent,
+    overflow: "hidden",
+  },
+  image: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.text, textAlign: "center" },
   empty: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
 });

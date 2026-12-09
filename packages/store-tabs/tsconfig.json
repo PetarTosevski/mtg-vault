@@ -1,11 +1,20 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // The browser storage adapters use the Cache API and Response (DOM types).
     "rootDir": "src",
     "outDir": "dist",
     "emitDeclarationOnly": true,
-    "tsBuildInfoFile": "dist/.tsbuildinfo"
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "lib": ["ES2023", "DOM"]
   },
   "include": ["src"],
-  "references": [{ "path": "../protocol" }, { "path": "../core" }]
+  "references": [
+    {
+      "path": "../protocol"
+    },
+    {
+      "path": "../core"
+    }
+  ]
 }

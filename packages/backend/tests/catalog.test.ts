@@ -1,5 +1,5 @@
 import { CatalogFile } from "@mtg/protocol";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import { MAX_INVALID_LINES, refreshCatalog } from "../convex/lib/catalogRefresh";
 import type { RefreshDeps } from "../convex/lib/catalogRefresh";
@@ -99,6 +99,16 @@ describe("refreshCatalog", () => {
 });
 
 describe("catalog functions", () => {
+  // Convex provides the backend's HTTP address at runtime; convex-test does not.
+  const saved = process.env.CONVEX_SITE_URL;
+  beforeAll(() => {
+    process.env.CONVEX_SITE_URL = "https://backend.example.test";
+  });
+  afterAll(() => {
+    if (saved === undefined) delete process.env.CONVEX_SITE_URL;
+    else process.env.CONVEX_SITE_URL = saved;
+  });
+
   async function store(t: ReturnType<typeof makeTest>, version: string) {
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob([`gz:${version}`])));
     await t.mutation(internal.catalog.record, {
@@ -121,7 +131,7 @@ describe("catalog functions", () => {
     await store(t, "bbb");
     const current = await as.query(api.catalog.current, {});
     expect(current).toMatchObject({ version: "bbb", bytes: 10 });
-    expect(current?.url).toMatch(/\/catalog\?v=bbb$/);
+    expect(current?.url).toBe("https://backend.example.test/catalog?v=bbb");
   });
 
   it("keeps the two newest card lists and deletes older files (D8)", async () => {

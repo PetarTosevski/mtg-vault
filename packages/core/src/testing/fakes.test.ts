@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   describeCardCatalogContract,
+  describeCatalogCacheContract,
+  describeCatalogSourceContract,
   describeDeviceCopyContract,
   describeEventStoreContract,
   describeSyncLogContract,
   describeSyncTransportContract,
 } from "./contracts.ts";
 import {
+  FakeCatalogServer,
   FakeSyncServer,
   FixtureCatalog,
+  InMemoryCatalogCache,
   InMemoryEventStore,
   ManualClock,
   SequentialIds,
@@ -27,6 +31,13 @@ describeSyncTransportContract("FakeSyncServer", () => {
 describeCardCatalogContract("FixtureCatalog", (printings) =>
   Promise.resolve(new FixtureCatalog(printings)),
 );
+describeCatalogCacheContract("InMemoryCatalogCache", () =>
+  Promise.resolve(new InMemoryCatalogCache()),
+);
+describeCatalogSourceContract("FakeCatalogServer", () => {
+  const server = new FakeCatalogServer();
+  return Promise.resolve({ source: server, publish: (file) => server.publish(file) });
+});
 
 describe("ManualClock", () => {
   it("moves only when advanced", () => {

@@ -8,6 +8,9 @@ import type {
   DeviceCopy,
   EventStore,
   IdGenerator,
+  CatalogCache,
+  CatalogOffer,
+  CatalogSource,
   PullPage,
   Refusal,
   SyncLog,
@@ -203,5 +206,54 @@ export class FakeSyncServer {
           return { events, cursor: events.length > 0 ? String(from + events.length) : cursor };
         }),
     };
+  }
+}
+
+/** A card-list cache in memory. */
+export class InMemoryCatalogCache implements CatalogCache {
+  #json: string | null = null;
+
+  read(): Promise<string | null> {
+    return Promise.resolve(this.#json);
+  }
+
+  write(json: string): Promise<void> {
+    this.#json = json;
+    return Promise.resolve();
+  }
+}
+
+/** A card-list server in memory: `publish` makes a list the newest; `online` false fails every call. */
+export class FakeCatalogServer implements CatalogSource {
+  readonly #files = new Map<string, string>();
+  #newest: CatalogOffer | null = null;
+  online = true;
+  downloads = 0;
+
+  publish(file: CatalogFile): Promise<void> {
+    const json = JSON.stringify(file);
+    this.#files.set(file.version, json);
+    this.#newest = { version: file.version, url: `fake://${file.version}`, bytes: json.length };
+    return Promise.resolve();
+  }
+
+  current(): Promise<CatalogOffer | null> {
+    return this.#call(() => this.#newest);
+  }
+
+  download(offer: CatalogOffer): Promise<unknown> {
+    return this.#call(() => {
+      this.downloads += 1;
+      const json = this.#files.get(offer.version);
+      if (json === undefined) throw new Error(`no card list ${offer.version}`);
+      return JSON.parse(json) as unknown;
+    });
+  }
+
+  #call<T>(work: () => T): Promise<T> {
+    return Promise.resolve().then(() => {
+      if (!this.online) throw new Error("offline");
+      return work();
+    });
   }
 }

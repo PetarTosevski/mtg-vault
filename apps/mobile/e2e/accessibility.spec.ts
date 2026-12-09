@@ -30,4 +30,10 @@ test("sign-in and the vault screen have no accessibility violations", async ({ p
   await page.getByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }).click();
   await expect(unfiled).toHaveAccessibleName("Unfiled: 1 card");
   expect(await scan()).toEqual([]);
+
+  // Search results with card images, and a card's printings opened.
+  await page.getByLabel("Search cards").fill("bolt");
+  await page.getByRole("button", { name: "More printings of Lightning Bolt" }).click();
+  await expect(page.getByRole("list", { name: "Printings of Lightning Bolt" })).toBeVisible();
+  expect(await scan()).toEqual([]);
 });

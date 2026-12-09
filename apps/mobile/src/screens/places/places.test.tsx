@@ -15,6 +15,11 @@ import { VaultProvider } from "../../vault-context.tsx";
 import { VaultScreen } from "../VaultScreen.tsx";
 import { Text } from "react-native";
 
+const readyCatalog = {
+  current: () => ({ state: "ready", version: "fixture" }) as const,
+  onChange: () => () => undefined,
+};
+
 const sol = fixturePrintings[0]!;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
@@ -47,6 +52,7 @@ async function renderWithCards(count: number) {
             deps,
             onExternalChange: () => () => undefined,
             onRefused: () => () => undefined,
+            catalogStatus: readyCatalog,
             device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
             close: () => {},
           })}

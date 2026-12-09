@@ -1,5 +1,5 @@
 import { Vault } from "@mtg/core";
-import type { CardCatalog, RefusedChange } from "@mtg/core";
+import type { CardCatalog, CatalogStatus, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { AppServices } from "./services.ts";
@@ -14,6 +14,8 @@ interface VaultContextValue {
   /** Changes from this device the server refused and undid, until the user dismisses them (tracer 5b). */
   refused: readonly RefusedChange[];
   dismissRefused: () => void;
+  /** Where the card list stands: searches find nothing until it is downloaded. */
+  catalogStatus: CatalogStatus;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -42,13 +44,18 @@ export function VaultProvider({
   const [state, setState] = useState<OpenState>({ status: "opening" });
   const [version, setVersion] = useState(0);
   const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>({ state: "empty" });
 
   useEffect(() => {
     let live = true;
     let unsubscribe = () => {};
     services
-      .then(async ({ deps, onExternalChange, onRefused }) => {
+      .then(async ({ deps, onExternalChange, onRefused, catalogStatus: cards }) => {
         const vault = await Vault.open(deps);
+        if (live) setCatalogStatus(cards.current());
+        const stopStatus = cards.onChange((status) => {
+          if (live) setCatalogStatus(status);
+        });
         const stopRefused = onRefused((more) => {
           if (live) setRefused((shown) => [...shown, ...more]);
         });
@@ -63,6 +70,7 @@ export function VaultProvider({
         unsubscribe = () => {
           stopChanges();
           stopRefused();
+          stopStatus();
         };
         return { vault, catalog: deps.catalog };
       })
@@ -101,7 +109,15 @@ export function VaultProvider({
   if (state.status === "opening") return loading;
   return (
     <VaultContext
-      value={{ vault: state.vault, catalog: state.catalog, version, run, refused, dismissRefused }}
+      value={{
+        vault: state.vault,
+        catalog: state.catalog,
+        version,
+        run,
+        refused,
+        dismissRefused,
+        catalogStatus,
+      }}
     >
       {children}
     </VaultContext>

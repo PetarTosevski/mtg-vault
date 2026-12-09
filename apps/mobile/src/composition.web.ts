@@ -3,19 +3,23 @@
 // TabSharedEventStore (decision mtg-i1y.64). The owning tab also runs sync.
 import type { RefusedChange } from "@mtg/core";
 import { SqliteEventStore } from "@mtg/store-sqlite";
-import { TabSharedEventStore } from "@mtg/store-tabs";
+import { CacheStorageCatalogCache, TabSharedEventStore } from "@mtg/store-tabs";
 import type { ConvexReactClient } from "convex/react";
 import { randomUUID } from "expo-crypto";
 import { openDatabaseAsync } from "expo-sqlite";
 import { databaseName, startAccountSync } from "./account-sync.ts";
+import { startCatalog } from "./catalog-sync.ts";
 import { browserChannel, webLock } from "./browser-tabs.ts";
 import { listeners, vaultDeps } from "./services.ts";
 import type { AppServices } from "./services.ts";
 
-export function createAppServices(
+export async function createAppServices(
   accountId: string,
   convex: ConvexReactClient,
 ): Promise<AppServices> {
+  // Every tab reads the card list from the browser's Cache API, shared by the
+  // site's tabs (the SQLite database can only be held by one).
+  const cards = await startCatalog(new CacheStorageCatalogCache(globalThis.caches), convex);
   let stopSync = () => {};
   const refusals = listeners<[readonly RefusedChange[]]>();
   const shared: TabSharedEventStore = TabSharedEventStore.start({
@@ -32,14 +36,19 @@ export function createAppServices(
       return sync.store;
     },
   });
-  return Promise.resolve({
-    deps: vaultDeps(shared),
+  return {
+    deps: vaultDeps(shared, cards.catalog),
     device: shared,
     onExternalChange: (listener) => shared.onExternalChange(listener),
     onRefused: refusals.add,
+    catalogStatus: {
+      current: () => cards.catalog.status,
+      onChange: (listener) => cards.catalog.onStatus(listener),
+    },
     close: () => {
       stopSync();
+      cards.stop();
       shared.close();
     },
-  });
+  };
 }

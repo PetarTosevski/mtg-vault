@@ -1,12 +1,13 @@
-import { isVaultError } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
-import type { BinderId, BoxId, CardPrinting } from "@mtg/protocol";
-import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import type { BinderId, BoxId } from "@mtg/protocol";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts } from "../theme.ts";
 import { useAccount } from "../account-context.tsx";
+import { CardImage } from "../card-image.tsx";
 import { useCardNames } from "../use-card-names.ts";
+import { CardSearch } from "./CardSearch.tsx";
 import { MovePanel } from "./places/MovePanel.tsx";
 import { RefusedNotice } from "./RefusedNotice.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
@@ -14,21 +15,16 @@ import { BinderView, BoxView } from "./places/PlaceView.tsx";
 import { Button, Heading, Muted, Panel, Row } from "./places/ui.tsx";
 import { useVault } from "../vault-context.tsx";
 
-const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
-
 type Open = { kind: "binder"; id: BinderId } | { kind: "box"; id: BoxId } | null;
 
 /**
- * Collection home (canvas "Mobile · Collection home"). Tracer 5: Unfiled and
- * its cards, add by search, binders and boxes, and moving cards between them.
+ * Collection home (canvas "Mobile · Collection home"). Unfiled and its cards,
+ * add by search (tracer 6: the real card list), binders and boxes, and moving
+ * cards between them.
  * A plain functional layout until the app shell and the page-turning binder.
  */
 export function VaultScreen() {
-  const { vault, catalog, run } = useVault();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CardPrinting[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const latestQuery = useRef("");
+  const { vault } = useVault();
 
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Open>(null);
@@ -45,23 +41,6 @@ export function VaultScreen() {
           ? c.location.kind === "binder" && c.location.binderId === place.id
           : c.location.kind === "box" && c.location.boxId === place.id,
       ).length;
-
-  async function search(text: string) {
-    setQuery(text);
-    latestQuery.current = text;
-    const found = await catalog.searchByName(text);
-    if (latestQuery.current === text) setResults(found);
-  }
-
-  async function add(printing: CardPrinting) {
-    setError(null);
-    try {
-      await run((v) => v.addCopy({ printingId: printing.id, attributes: NEW_COPY }));
-    } catch (e) {
-      if (isVaultError(e)) setError(e.message);
-      else throw e;
-    }
-  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -95,6 +74,7 @@ export function VaultScreen() {
           <View style={styles.list}>
             {unfiledCards.map((copy) => (
               <View key={copy.id} style={styles.row}>
+                <CardImage id={copy.printingId} />
                 <Text style={[styles.name, styles.rowText]}>{nameOf(copy.printingId)}</Text>
                 <Button
                   label="Move"
@@ -106,43 +86,7 @@ export function VaultScreen() {
           </View>
         ) : null}
 
-        <TextInput
-          accessibilityLabel="Search cards"
-          placeholder="Search cards"
-          placeholderTextColor={colors.muted}
-          value={query}
-          onChangeText={(text) => void search(text)}
-          style={styles.input}
-          autoCorrect={false}
-        />
-
-        {error ? (
-          <Text role="alert" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-
-        {query.trim() && results.length === 0 ? (
-          <Text style={styles.muted}>No cards match “{query.trim()}”.</Text>
-        ) : null}
-        {results.map((item) => (
-          <View key={item.id} style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.muted}>
-                {item.set.toUpperCase()} · {item.collectorNumber}
-              </Text>
-            </View>
-            <Pressable
-              role="button"
-              accessibilityLabel={`Add ${item.name} (${item.set.toUpperCase()}) to Unfiled`}
-              onPress={() => void add(item)}
-              style={styles.addButton}
-            >
-              <Text style={styles.addText}>Add</Text>
-            </Pressable>
-          </View>
-        ))}
+        <CardSearch />
 
         <Panel>
           <Heading>Your places</Heading>
@@ -317,18 +261,6 @@ const styles = StyleSheet.create({
   },
   stat: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
   muted: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
-  input: {
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
-  error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
   row: {
     minHeight: 54,
     flexDirection: "row",
@@ -339,14 +271,4 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: 2 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
-  addButton: {
-    minHeight: 44,
-    minWidth: 64,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addText: { fontFamily: fonts.bodySemibold, color: colors.onAccent, fontSize: 14 },
 });

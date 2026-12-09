@@ -1,10 +1,13 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { Vault } from "@mtg/core";
+import { SyncedCatalog, Vault } from "@mtg/core";
 import type { RefusedChange, VaultDeps } from "@mtg/core";
 import { EventId } from "@mtg/protocol";
 import {
+  FakeCatalogServer,
   FixtureCatalog,
+  InMemoryCatalogCache,
   InMemoryEventStore,
+  catalogFileOf,
   ManualClock,
   SequentialIds,
   fixturePrintings,
@@ -16,6 +19,11 @@ import { AccountContext, type Account } from "../account-context.tsx";
 import type { AppServices } from "../services.ts";
 import { VaultProvider } from "../vault-context.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
+
+const readyCatalog = {
+  current: () => ({ state: "ready", version: "fixture" }) as const,
+  onChange: () => () => undefined,
+};
 
 function deps(): VaultDeps {
   return {
@@ -31,6 +39,7 @@ const services = (d: VaultDeps): Promise<AppServices> =>
     deps: d,
     onExternalChange: () => () => undefined,
     onRefused: () => () => undefined,
+    catalogStatus: readyCatalog,
     device: noDevice,
     close: () => {},
   });
@@ -103,6 +112,7 @@ describe("VaultScreen", () => {
           return () => undefined;
         },
         onRefused: () => () => undefined,
+        catalogStatus: readyCatalog,
         device: noDevice,
         close: () => {},
       }),
@@ -165,6 +175,7 @@ describe("VaultScreen", () => {
       Promise.resolve({
         deps: d,
         onExternalChange: () => () => undefined,
+        catalogStatus: readyCatalog,
         onRefused: (listener: (refused: readonly RefusedChange[]) => void) => {
           refuse = listener;
           return () => undefined;
@@ -212,5 +223,56 @@ describe("VaultScreen", () => {
 
     await user.press(screen.getByRole("button", { name: "Dismiss the undone changes notice" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows each card once and adds any of its printings from 'More printings'", async () => {
+    const user = userEvent.setup();
+    const d = await renderScreen();
+    await user.type(await screen.findByLabelText("Search cards"), "bolt");
+    // One result for Lightning Bolt, as its default printing (Alpha in the fixtures).
+    expect(
+      await screen.findByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "More printings of Lightning Bolt" }));
+    const list = await screen.findByLabelText("Printings of Lightning Bolt");
+    expect(list).toHaveTextContent(/M10 · #146 · 2009/);
+    expect(list).toHaveTextContent(/LEA · #161 · 1993 · default/);
+    await user.press(
+      screen.getByRole("button", { name: "Add Lightning Bolt (M10 146) to Unfiled" }),
+    );
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    const [added] = await d.store.readAll();
+    expect(added?.type === "copy.added" && added.printingId).toBe(fixturePrintings[3]!.id);
+
+    await user.press(screen.getByRole("button", { name: "Hide printings of Lightning Bolt" }));
+    expect(screen.queryByLabelText("Printings of Lightning Bolt")).toBeNull();
+  });
+
+  it("says the card list is not here yet, and runs the search again once it is", async () => {
+    const user = userEvent.setup();
+    const server = new FakeCatalogServer();
+    const catalog = await SyncedCatalog.open({ cache: new InMemoryCatalogCache(), source: server });
+    const d = { ...deps(), catalog };
+    await renderScreen(
+      d,
+      Promise.resolve({
+        deps: d,
+        onExternalChange: () => () => undefined,
+        onRefused: () => () => undefined,
+        catalogStatus: { current: () => catalog.status, onChange: (l) => catalog.onStatus(l) },
+        device: noDevice,
+        close: () => {},
+      }),
+    );
+    await user.type(await screen.findByLabelText("Search cards"), "sol");
+    expect(await screen.findByRole("status")).toHaveTextContent(/has not downloaded yet/);
+    expect(screen.queryByText(/No cards match/)).toBeNull();
+
+    await server.publish(catalogFileOf(fixturePrintings));
+    await act(() => catalog.update());
+    expect(
+      await screen.findByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
