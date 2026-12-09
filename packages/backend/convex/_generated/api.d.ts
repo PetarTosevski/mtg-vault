@@ -9,8 +9,12 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as catalog from "../catalog.js";
+import type * as catalogBuild from "../catalogBuild.js";
+import type * as crons from "../crons.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
+import type * as lib_catalogRefresh from "../lib/catalogRefresh.js";
 import type * as lib_codeEmail from "../lib/codeEmail.js";
 import type * as lib_collection from "../lib/collection.js";
 import type * as lib_errors from "../lib/errors.js";
@@ -27,8 +31,12 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  catalog: typeof catalog;
+  catalogBuild: typeof catalogBuild;
+  crons: typeof crons;
   events: typeof events;
   http: typeof http;
+  "lib/catalogRefresh": typeof lib_catalogRefresh;
   "lib/codeEmail": typeof lib_codeEmail;
   "lib/collection": typeof lib_collection;
   "lib/errors": typeof lib_errors;

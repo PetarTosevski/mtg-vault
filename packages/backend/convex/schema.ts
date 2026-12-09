@@ -55,6 +55,24 @@ export default defineSchema({
     schemaVersion: v.number(),
   }).index("by_owner", ["ownerId"]),
 
+  /**
+   * The card list devices download (decision mtg-i1y.76), newest last. Built
+   * daily from Scryfall by `catalogBuild.refresh`; the gzipped CatalogFile is
+   * in file storage. `version` is a hash of the content, so a day with no new
+   * cards publishes nothing new. The two newest are kept (D8).
+   */
+  catalogs: defineTable({
+    version: v.string(),
+    schemaVersion: v.number(),
+    storageId: v.id("_storage"),
+    /** Scryfall's `updated_at` for the bulk file this was last checked against. */
+    scryfallUpdatedAt: v.string(),
+    cards: v.number(),
+    printings: v.number(),
+    /** Gzipped size, as devices download it. */
+    bytes: v.number(),
+  }).index("by_version", ["version"]),
+
   /** Local test backend only: sign-in codes the fake sender stored instead of emailing. */
   testCodes: defineTable({ email: v.string(), code: v.string() }).index("by_email", ["email"]),
 });

@@ -342,6 +342,9 @@ importers:
       '@convex-dev/rate-limiter':
         specifier: 0.4.3
         version: 0.4.3(convex@1.51.0(react@19.3.0))(prettier@3.10.1)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
+      '@mtg/catalog-scryfall':
+        specifier: workspace:*
+        version: link:../catalog-scryfall
       '@mtg/core':
         specifier: workspace:*
         version: link:../core

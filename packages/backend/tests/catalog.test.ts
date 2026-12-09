@@ -1,0 +1,160 @@
+import { CatalogFile } from "@mtg/protocol";
+import { describe, expect, it, vi } from "vitest";
+import { api, internal } from "../convex/_generated/api";
+import { MAX_INVALID_LINES, refreshCatalog } from "../convex/lib/catalogRefresh";
+import type { RefreshDeps } from "../convex/lib/catalogRefresh";
+import { makeTest, signedInAs } from "./setup";
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+const scryfallCard = (n: number) =>
+  JSON.stringify({
+    id: uuid(n),
+    oracle_id: uuid(1),
+    name: "Sol Ring",
+    set: `s${n}`,
+    set_type: "core",
+    collector_number: String(n),
+    rarity: "uncommon",
+    released_at: "2020-01-01",
+    digital: false,
+    promo: false,
+    games: ["paper"],
+  });
+
+const index = (updatedAt: string) => ({
+  data: [
+    {
+      type: "default_cards",
+      updated_at: updatedAt,
+      jsonl_download_uri: "https://data.scryfall.io/x.jsonl.gz",
+    },
+  ],
+});
+
+/** A refresh against a fake Scryfall and store, recording what it published. */
+function fakes(lines: string[], published: { version: string; scryfallUpdatedAt: string } | null) {
+  const calls = { published: [] as CatalogFile[], checked: [] as string[] };
+  const deps: RefreshDeps = {
+    fetchIndex: () => Promise.resolve(index("2026-12-09T10:00:00.000+00:00")),
+    async *lines() {
+      for (const line of lines) yield await Promise.resolve(line);
+    },
+    hash: (text) => Promise.resolve(`v${text.length}`),
+    latest: () => Promise.resolve(published),
+    publish: (file) => {
+      calls.published.push(file);
+      return Promise.resolve();
+    },
+    markChecked: (at) => {
+      calls.checked.push(at);
+      return Promise.resolve();
+    },
+  };
+  return { deps, calls };
+}
+
+describe("refreshCatalog", () => {
+  it("builds and publishes a card list from Scryfall's file", async () => {
+    const { deps, calls } = fakes([scryfallCard(10), scryfallCard(11)], null);
+    expect(await refreshCatalog(deps)).toBe("published");
+    expect(calls.published).toHaveLength(1);
+    const file = CatalogFile.parse(calls.published[0]);
+    expect(file.cards[0]?.[3]).toHaveLength(2);
+    expect(file.version).toMatch(/^v\d+$/);
+  });
+
+  it("does nothing when Scryfall's file has not changed since the last check", async () => {
+    const { deps, calls } = fakes([scryfallCard(10)], {
+      version: "v1",
+      scryfallUpdatedAt: "2026-12-09T10:00:00.000+00:00",
+    });
+    const lines = vi.spyOn(deps, "lines");
+    expect(await refreshCatalog(deps)).toBe("scryfall-unchanged");
+    expect(lines).not.toHaveBeenCalled();
+    expect(calls.published).toEqual([]);
+  });
+
+  it("publishes nothing new when the cards are the same, only notes the check", async () => {
+    const first = fakes([scryfallCard(10)], null);
+    await refreshCatalog(first.deps);
+    const version = first.calls.published[0]!.version;
+    const { deps, calls } = fakes([scryfallCard(10)], { version, scryfallUpdatedAt: "older" });
+    expect(await refreshCatalog(deps)).toBe("cards-unchanged");
+    expect(calls.published).toEqual([]);
+    expect(calls.checked).toEqual(["2026-12-09T10:00:00.000+00:00"]);
+  });
+
+  it("refuses to publish when too many lines do not parse (Scryfall changed its format)", async () => {
+    const broken = Array.from({ length: MAX_INVALID_LINES + 1 }, () => "{}");
+    const { deps, calls } = fakes([scryfallCard(10), ...broken], null);
+    await expect(refreshCatalog(deps)).rejects.toThrow(/did not parse/);
+    expect(calls.published).toEqual([]);
+  });
+
+  it("fails when Scryfall no longer lists the file", async () => {
+    const { deps } = fakes([], null);
+    deps.fetchIndex = () => Promise.resolve({ data: [] });
+    await expect(refreshCatalog(deps)).rejects.toThrow(/default_cards/);
+  });
+});
+
+describe("catalog functions", () => {
+  async function store(t: ReturnType<typeof makeTest>, version: string) {
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([`gz:${version}`])));
+    await t.mutation(internal.catalog.record, {
+      version,
+      schemaVersion: 1,
+      storageId,
+      scryfallUpdatedAt: `at-${version}`,
+      cards: 1,
+      printings: 2,
+      bytes: 10,
+    });
+    return storageId;
+  }
+
+  it("tells a signed-in device the current version and where to download it", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    expect(await as.query(api.catalog.current, {})).toBeNull();
+    await store(t, "aaa");
+    await store(t, "bbb");
+    const current = await as.query(api.catalog.current, {});
+    expect(current).toMatchObject({ version: "bbb", bytes: 10 });
+    expect(current?.url).toMatch(/\/catalog\?v=bbb$/);
+  });
+
+  it("keeps the two newest card lists and deletes older files (D8)", async () => {
+    const t = makeTest();
+    const first = await store(t, "aaa");
+    await store(t, "bbb");
+    await store(t, "ccc");
+    const versions = await t.run(async (ctx) =>
+      (await ctx.db.query("catalogs").collect()).map((row) => row.version),
+    );
+    expect(versions).toEqual(["bbb", "ccc"]);
+    expect(await t.run((ctx) => ctx.storage.get(first))).toBeNull();
+  });
+
+  it("notes a check against Scryfall on the newest list", async () => {
+    const t = makeTest();
+    await store(t, "aaa");
+    await t.mutation(internal.catalog.markChecked, { scryfallUpdatedAt: "later" });
+    expect(await t.query(internal.catalog.latest, {})).toEqual({
+      version: "aaa",
+      scryfallUpdatedAt: "later",
+    });
+  });
+
+  it("serves a stored version gzipped, cacheable and to any site; 404 for an unknown one", async () => {
+    const t = makeTest();
+    await store(t, "aaa");
+    const res = await t.fetch("/catalog?v=aaa");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Encoding")).toBe("gzip");
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toContain("immutable");
+    expect((await t.fetch("/catalog?v=zzz")).status).toBe(404);
+    expect((await t.fetch("/catalog")).status).toBe(404);
+  });
+});

@@ -75,4 +75,6 @@ if (!/^JWT_PRIVATE_KEY=/m.test(existing) || !/^JWKS=/m.test(existing)) {
   });
 }
 for (const [name, value] of Object.entries(vars)) convex("env", "set", "--", name, value);
+// The e2e tests search the fixture card list, never Scryfall's (decision mtg-i1y.76).
+convex("run", "catalogBuild:publishFixture");
 console.log(`Local backend ready at ${CONVEX_URL} (test mode on). Start it with: pnpm backend:dev`);
