@@ -28,7 +28,7 @@ convex("deploy", "--message", "pnpm backend:cloud");
 
 const names = convex("env", "list")
   .split("\n")
-  .map((line) => line.slice(0, line.indexOf("=")));
+  .map((line) => line.split("=")[0].trim());
 if (!names.includes("JWT_PRIVATE_KEY") || !names.includes("JWKS")) {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const pem = privateKey.export({ type: "pkcs8", format: "pem" }).trimEnd().replace(/\n/g, " ");
