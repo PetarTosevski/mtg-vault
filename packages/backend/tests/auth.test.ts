@@ -63,7 +63,7 @@ const errorCode = (e: unknown) =>
   e instanceof ConvexError ? (e.data as { code?: string }).code : undefined;
 
 /** Stubs Resend: every "sent" email is recorded with the code it carries. */
-function stubResend(status = 200) {
+function stubResend(status = 200, answer = "{}") {
   const sent: { to: string; code: string }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -71,7 +71,7 @@ function stubResend(status = 200) {
       if (!url.startsWith("https://api.resend.com/")) throw new Error(`unexpected fetch ${url}`);
       const body = JSON.parse(init.body) as { to: string[]; text: string };
       sent.push({ to: body.to[0]!, code: /(\d{6})/.exec(body.text)![1]! });
-      return Promise.resolve(new Response("{}", { status }));
+      return Promise.resolve(new Response(answer, { status }));
     }),
   );
   return sent;
@@ -122,6 +122,14 @@ describe("sign-in by emailed code", () => {
       await expect(startCode(t, email)).rejects.toSatisfy((e) => errorCode(e) === "EMAIL_INVALID");
     }
     expect(sent).toEqual([]);
+  });
+
+  it("logs Resend's reason when it refuses an email (a bug or bad setup, not an expected failure)", async () => {
+    const t = makeTest();
+    stubResend(422, JSON.stringify({ statusCode: 422, message: "Invalid `from` field." }));
+    await expect(startCode(t, "ana@example.com")).rejects.toThrow(
+      /Resend answered 422: Invalid `from` field\./,
+    );
   });
 
   it("refuses to start when email sending is not configured", async () => {

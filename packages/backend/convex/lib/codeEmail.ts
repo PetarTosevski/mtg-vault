@@ -6,6 +6,7 @@
  * `testCodes` for the tests (`convex/testCodes.ts`).
  * Pattern from the Duality Heart project (convex/lib/authEmail.ts).
  */
+import { z } from "zod";
 import { Email } from "@convex-dev/auth/providers/Email";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { components, internal } from "../_generated/api";
@@ -56,6 +57,8 @@ function acceptableEmail(email: string): boolean {
   return normalizeEmail(email) === email;
 }
 
+const ResendError = z.object({ message: z.string() });
+
 async function sendCode(ctx: ActionCtx, email: string, code: string): Promise<void> {
   // Convex Auth keys the account by the address exactly as first given, so the
   // client must send it normalised; refusing anything else keeps one account per person.
@@ -74,7 +77,12 @@ async function sendCode(ctx: ActionCtx, email: string, code: string): Promise<vo
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [email], ...codeEmail(code) }),
   });
-  if (!res.ok) throw new Error(`Could not send the sign-in email: Resend answered ${res.status}.`);
+  if (!res.ok) {
+    // Resend explains a refusal (e.g. an invalid sender) in `message`; it never contains the key.
+    const reason = ResendError.safeParse(await res.json().catch(() => null));
+    const why = reason.success ? `: ${reason.data.message}` : ".";
+    throw new Error(`Could not send the sign-in email: Resend answered ${res.status}${why}`);
+  }
 }
 
 export const codeProvider = Email({
