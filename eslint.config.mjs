@@ -24,6 +24,7 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/**",
+      "web-build/**",
       "**/coverage/**",
       "**/node_modules/**",
       ".beads/**",
