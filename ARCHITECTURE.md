@@ -80,6 +80,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-09 | Adding a card | Search shows each card once, as its default (most recognisable) printing, with "More printings" to add any other paper printing, like Moxfield | user |
 | 2026-12-09 | Card list | A daily backend job slims Scryfall's `default_cards` file into a compact versioned list (38.5k cards, 111k paper printings, 4.6 MB gzipped); devices download it when it changes and search it offline (web: Cache API; phones: SQLite) | user |
 | 2026-12-09 | Removing cards | "Added by mistake" (a correction) and "left the collection" (Sold, Traded, Lost/damaged) are built back to back | user |
+| 2026-12-10 | Prices in search | Search results show the default printing's price and "More printings" shows each printing's price, from the region's source (Cardmarket € in Europe, TCGplayer \$ in the US); built with prices; finish shown still open | user |
 
 ## Proposed (not approved)
 
