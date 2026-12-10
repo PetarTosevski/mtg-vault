@@ -83,3 +83,21 @@ test("when two devices move one card while apart, the later move is undone with 
     laptop.getByRole("button", { name: "Page 1, row 1, column 2: Sol Ring" }),
   ).toBeVisible();
 });
+
+test("a binder page fits a wide window, its pockets no wider than the card images", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1900, height: 1000 });
+  await signIn(page, newEmail());
+  await page.getByRole("button", { name: "New binder or box" }).click();
+  await page.getByLabel("Name").fill("Rares");
+  await page.getByRole("button", { name: "Create" }).click();
+  await addSolRing(page);
+  await page.getByRole("button", { name: "Move Sol Ring from Unfiled" }).click();
+
+  const first = page.getByRole("button", { name: "Page 1, row 1, column 1: empty" });
+  const last = page.getByRole("button", { name: "Page 1, row 3, column 3: empty" });
+  // Scryfall's small image is 146 px wide: wider pockets only blur it.
+  expect((await first.boundingBox())?.width).toBeLessThanOrEqual(146);
+  await expect(last).toBeInViewport({ ratio: 1 });
+});

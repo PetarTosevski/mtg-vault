@@ -58,9 +58,18 @@ export function PocketGrid(props: {
   );
 }
 
+/** Scryfall's small image width (card-image.tsx): wider pockets would only blur it. */
+const POCKET_MAX_WIDTH = 146;
+const GAP = 6;
+
 const styles = StyleSheet.create({
-  grid: { gap: 6 },
-  row: { flexDirection: "row", gap: 6 },
+  // Capped so a whole page fits on a wide screen; phones are narrower than this anyway.
+  grid: {
+    gap: GAP,
+    width: "100%",
+    maxWidth: BINDER_COLUMNS * POCKET_MAX_WIDTH + (BINDER_COLUMNS - 1) * GAP,
+  },
+  row: { flexDirection: "row", gap: GAP },
   pocket: {
     flex: 1,
     aspectRatio: 0.72,
