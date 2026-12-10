@@ -29,6 +29,8 @@ export function VaultScreen() {
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [moving, setMoving] = useState<CopyState | null>(null);
+  // Folded only until the page reloads (mtg-e3t.18).
+  const [unfiledOpen, setUnfiledOpen] = useState(true);
   const nameOf = useCardNames(vault.copies().map((copy) => copy.printingId));
 
   const unfiledCards = vault.copiesAt({ kind: "unfiled" });
@@ -59,18 +61,21 @@ export function VaultScreen() {
 
         {moving ? <MovePanel copy={moving} nameOf={nameOf} onDone={() => setMoving(null)} /> : null}
 
-        <View
-          style={styles.card}
-          // A labelled group: a label on an element with no role is ignored by screen readers.
-          role="group"
-          accessible
+        <Pressable
+          style={[styles.card, styles.unfiled]}
+          role="button"
           accessibilityLabel={`Unfiled: ${unfiled} ${unfiled === 1 ? "card" : "cards"}`}
+          aria-expanded={unfiledOpen}
+          onPress={() => setUnfiledOpen((shown) => !shown)}
         >
-          <Text style={styles.stat}>{unfiled}</Text>
-          <Text style={styles.muted}>Unfiled</Text>
-        </View>
+          <View>
+            <Text style={styles.stat}>{unfiled}</Text>
+            <Text style={styles.muted}>Unfiled</Text>
+          </View>
+          <Text style={styles.muted}>{unfiledOpen ? "Hide" : "Show"}</Text>
+        </Pressable>
 
-        {unfiledCards.length > 0 ? (
+        {unfiledOpen && unfiledCards.length > 0 ? (
           <View style={styles.list}>
             {unfiledCards.map((copy) => (
               <View key={copy.id} style={styles.row}>
@@ -259,6 +264,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  unfiled: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stat: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
   muted: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   row: {

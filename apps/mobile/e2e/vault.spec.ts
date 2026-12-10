@@ -71,3 +71,14 @@ test("a card added on one device shows up on another signed in to the same accou
   await signIn(stranger, newEmail());
   await expect(unfiled(stranger)).toHaveAccessibleName("Unfiled: 0 cards");
 });
+
+test("folds Unfiled away and opens it again", async ({ page }) => {
+  await signIn(page, newEmail());
+  await addSolRing(page);
+  const move = page.getByRole("button", { name: "Move Sol Ring from Unfiled" });
+  await expect(move).toBeVisible();
+  await page.getByRole("button", { name: "Unfiled: 1 card", expanded: true }).click();
+  await expect(move).toBeHidden();
+  await page.getByRole("button", { name: "Unfiled: 1 card", expanded: false }).click();
+  await expect(move).toBeVisible();
+});
