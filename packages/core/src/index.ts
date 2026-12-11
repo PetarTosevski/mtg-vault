@@ -13,6 +13,7 @@ export type { CollectionRows, Footprint } from "./checking.ts";
 export {
   AuthErrors,
   CollectionErrors,
+  DeviceErrors,
   SyncErrors,
   VaultError,
   isCollectionErrorCode,

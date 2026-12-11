@@ -17,7 +17,7 @@ import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountContext, type Account } from "../account-context.tsx";
 import type { AppServices } from "../services.ts";
-import { VaultProvider } from "../vault-context.tsx";
+import { OPEN_TIMEOUT_MS, VaultProvider } from "../vault-context.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
 
 const readyCatalog = {
@@ -114,6 +114,25 @@ describe("VaultScreen", () => {
     expect(await screen.findByRole("alert")).toBeOnTheScreen();
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("shows the failure state, not an endless spinner, when opening never finishes", async () => {
+    jest.useFakeTimers();
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await renderScreen(deps(), new Promise<never>(() => {}));
+      expect(screen.getByText("Loading")).toBeOnTheScreen();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS);
+      });
+      expect(screen.getByRole("alert")).toBeOnTheScreen();
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "OPEN_TIMED_OUT" }),
+      );
+    } finally {
+      consoleError.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it("updates the count when another tab adds a card", async () => {

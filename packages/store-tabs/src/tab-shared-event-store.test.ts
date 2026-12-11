@@ -1,5 +1,5 @@
 import type { EventStore } from "@mtg/core";
-import { Vault } from "@mtg/core";
+import { Vault, isVaultError } from "@mtg/core";
 import {
   FixtureCatalog,
   InMemoryEventStore,
@@ -122,6 +122,44 @@ describe("TabSharedEventStore", () => {
     b.open(() => Promise.reject(new Error("disk unavailable")));
     const second = b.open();
     await expect(second.readAll()).rejects.toThrow("disk unavailable");
+  });
+
+  describe("when the owning tab never answers (frozen in the background)", () => {
+    const never = () => new Promise<never>(() => {});
+
+    it("fails a request with STORAGE_NOT_ANSWERING instead of waiting forever", async () => {
+      vi.useFakeTimers();
+      try {
+        const b = browser();
+        b.open(never); // holds the lock, never answers
+        const second = b.open();
+        const read = second.readAll();
+        const failed = expect(read).rejects.toSatisfy((e) =>
+          isVaultError(e, "STORAGE_NOT_ANSWERING"),
+        );
+        await vi.advanceTimersByTimeAsync(15_000);
+        await failed;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("still gets its answer when a working tab takes over in time", async () => {
+      vi.useFakeTimers();
+      try {
+        const b = browser();
+        const frozen = b.open(never);
+        b.open(); // queued for the lock
+        const third = b.open();
+        const read = third.readAll();
+        await vi.advanceTimersByTimeAsync(10_000);
+        frozen.close(); // the second tab takes over and the third resends
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(read).resolves.toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("tells every tab, the announcing one included, about changes sync brought in", async () => {

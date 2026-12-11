@@ -32,7 +32,13 @@ export const AuthErrors = {
   EMAIL_NOT_CONFIGURED: "Sign-in emails can't be sent right now.",
 } as const satisfies Record<string, string>;
 
-const ALL = { ...CollectionErrors, ...SyncErrors, ...AuthErrors } as const;
+export const DeviceErrors = {
+  STORAGE_NOT_ANSWERING:
+    "This device's copy of the vault did not answer. If the vault is open in another tab, close that tab and reload.",
+  OPEN_TIMED_OUT: "Opening the vault on this device took too long.",
+} as const satisfies Record<string, string>;
+
+const ALL = { ...CollectionErrors, ...SyncErrors, ...AuthErrors, ...DeviceErrors } as const;
 
 export type VaultErrorCode = keyof typeof ALL;
 

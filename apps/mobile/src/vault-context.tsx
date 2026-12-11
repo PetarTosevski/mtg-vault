@@ -1,4 +1,4 @@
-import { Vault } from "@mtg/core";
+import { Vault, VaultError } from "@mtg/core";
 import type { CardCatalog, CatalogStatus, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -26,6 +26,13 @@ type OpenState =
   | { status: "failed" };
 
 /**
+ * How long opening may take before the `failed` screen shows (mtg-e3t.16).
+ * Opening reads this device's storage only (the card list downloads later),
+ * so it takes seconds; a step that never finishes must not spin forever.
+ */
+export const OPEN_TIMEOUT_MS = 30_000;
+
+/**
  * Opens the vault from `services` (a promise, because storage opens
  * asynchronously) and shows `loading` until it is ready, or `failed` if storage
  * could not open. Refreshes when the collection changes elsewhere (another tab).
@@ -49,8 +56,12 @@ export function VaultProvider({
   useEffect(() => {
     let live = true;
     let unsubscribe = () => {};
-    services
-      .then(async ({ deps, onExternalChange, onRefused, catalogStatus: cards }) => {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      deadline = setTimeout(() => reject(new VaultError("OPEN_TIMED_OUT")), OPEN_TIMEOUT_MS);
+    });
+    const opening = services.then(
+      async ({ deps, onExternalChange, onRefused, catalogStatus: cards }) => {
         const vault = await Vault.open(deps);
         if (live) setCatalogStatus(cards.current());
         const stopStatus = cards.onChange((status) => {
@@ -73,7 +84,10 @@ export function VaultProvider({
           stopStatus();
         };
         return { vault, catalog: deps.catalog };
-      })
+      },
+    );
+    Promise.race([opening, timedOut])
+      .finally(() => clearTimeout(deadline))
       .then(
         (opened) => {
           if (live) setState({ status: "open", ...opened });
@@ -86,6 +100,7 @@ export function VaultProvider({
       );
     return () => {
       live = false;
+      clearTimeout(deadline);
       unsubscribe();
     };
   }, [services]);

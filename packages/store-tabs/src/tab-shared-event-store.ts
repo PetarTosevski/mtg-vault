@@ -1,3 +1,4 @@
+import { VaultError } from "@mtg/core";
 import type { DeviceCopy, EventStore } from "@mtg/core";
 import { TabMessage, VaultEvent } from "@mtg/protocol";
 import type { TabChannel, TabLock, TabLockHandle } from "./ports.ts";
@@ -9,7 +10,16 @@ export interface TabSharedOptions {
   lock: TabLock;
   /** Opens the real store. Called only in the tab that holds the lock. */
   openStore: () => Promise<EventStore & DeviceCopy>;
+  /**
+   * How long a request sent to the owning tab waits for its answer before it
+   * fails with STORAGE_NOT_ANSWERING (default 15 s). A tab can hold the lock
+   * and never answer, frozen in the background, so waiting forever would leave
+   * this tab spinning (mtg-e3t.16). A takeover restarts the wait.
+   */
+  answerTimeoutMs?: number;
 }
+
+const DEFAULT_ANSWER_TIMEOUT_MS = 15_000;
 
 /** The origin of changes that came from sync rather than from a tab: never a tab id. */
 const SYNC_ORIGIN = "sync";
@@ -32,6 +42,8 @@ interface Pending {
   op: Op;
   resolve: (outcome: Outcome) => void;
   reject: (error: Error) => void;
+  /** Fails the request if no answer arrives in time. */
+  timer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -102,6 +114,7 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
 
   /** Leaves the tabs; the next tab in the queue takes over the store. */
   close(): void {
+    for (const pending of this.#pending.values()) clearTimeout(pending.timer);
     this.#stopListening();
     this.#lockHandle.release();
     this.#options.channel.close();
@@ -111,7 +124,7 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
     if (this.#owned) return this.#serve(op, this.#options.tabId);
     const id = `${this.#options.tabId}:${++this.#nextRequest}`;
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { op, resolve, reject });
+      this.#pending.set(id, { op, resolve, reject, timer: this.#startTimer(id) });
       this.#post(id, op);
     });
   }
@@ -120,13 +133,32 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
     this.#options.channel.post({ kind: "request", id, from: this.#options.tabId, op });
   }
 
+  #startTimer(id: string): ReturnType<typeof setTimeout> {
+    const ms = this.#options.answerTimeoutMs ?? DEFAULT_ANSWER_TIMEOUT_MS;
+    return setTimeout(() => {
+      const pending = this.#take(id);
+      pending?.reject(new VaultError("STORAGE_NOT_ANSWERING"));
+    }, ms);
+  }
+
+  /** Removes an unanswered request and stops its timer; undefined if already settled. */
+  #take(id: string): Pending | undefined {
+    const pending = this.#pending.get(id);
+    if (!pending) return undefined;
+    clearTimeout(pending.timer);
+    this.#pending.delete(id);
+    return pending;
+  }
+
   async #becomeOwner(): Promise<void> {
     this.#owned = this.#options.openStore();
     // If opening fails, every request below gets that failure instead of hanging.
     await this.#owned.catch(() => undefined);
     // Our own unanswered requests now run here; the other tabs resend theirs.
-    for (const [id, { op, resolve, reject }] of this.#pending) {
-      this.#pending.delete(id);
+    for (const id of [...this.#pending.keys()]) {
+      const pending = this.#take(id);
+      if (!pending) continue;
+      const { op, resolve, reject } = pending;
       this.#serve(op, this.#options.tabId).then(resolve, reject);
     }
     this.#options.channel.post({ kind: "owner-ready", from: this.#options.tabId });
@@ -172,9 +204,8 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
       }
       case "response": {
         if (message.to !== this.#options.tabId) return;
-        const pending = this.#pending.get(message.id);
-        if (!pending) return; // Already answered (a resend after a takeover).
-        this.#pending.delete(message.id);
+        const pending = this.#take(message.id);
+        if (!pending) return; // Already answered (a resend after a takeover) or timed out.
         if (message.result.ok)
           pending.resolve({
             events: message.result.events ?? [],
@@ -184,7 +215,12 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
         return;
       }
       case "owner-ready": {
-        for (const [id, { op }] of this.#pending) this.#post(id, op);
+        // A new owner: resend what is unanswered and give it a fresh wait.
+        for (const [id, pending] of this.#pending) {
+          clearTimeout(pending.timer);
+          pending.timer = this.#startTimer(id);
+          this.#post(id, pending.op);
+        }
         return;
       }
       case "appended": {
