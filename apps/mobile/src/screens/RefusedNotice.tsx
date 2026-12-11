@@ -45,6 +45,9 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
       return [event.copyId];
     case "copies.swapped":
       return [event.a, event.b];
+    case "copy.removed":
+    case "copy.restored":
+      return [event.copyId];
     case "copy.added":
     case "binder.created":
     case "box.created":
@@ -52,19 +55,15 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
   }
 }
 
+/** Also for a card that has left the collection, so the notice can still name it. */
 function printingOf(vault: Vault, id: CopyId): PrintingId | undefined {
-  return vault.copies().find((copy) => copy.id === id)?.printingId;
+  return vault.copy(id)?.printingId;
 }
 
 /** One line per refused change, chosen by its error code (E3), never by message text. */
 function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string): string {
   const { event, code } = change;
-  const what =
-    event.type === "copy.moved"
-      ? `Moving ${cardName(event.copyId)}`
-      : event.type === "copies.swapped"
-        ? `Swapping ${cardName(event.a)} and ${cardName(event.b)}`
-        : null;
+  const what = changeOf(event, cardName);
   if (what === null) return "A change clashed with one from another device.";
   switch (code) {
     case "COPY_NOT_THERE":
@@ -73,6 +72,10 @@ function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string
       return `${what}: another device had already filled that pocket.`;
     case "PLACE_UNKNOWN":
       return `${what}: that binder or box isn't in your collection.`;
+    case "COPY_GONE":
+      return `${what}: another device had already taken it out of the collection.`;
+    case "UNDO_NOT_POSSIBLE":
+      return `${what}: another device had already changed it.`;
     case "COPY_NOT_FOUND":
     case "COPY_ALREADY_EXISTS":
     case "PRINTING_UNKNOWN":
@@ -80,6 +83,24 @@ function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string
     case "SAME_PLACE":
     case "SWAP_WITH_ITSELF":
       return `${what}: it clashed with a change from another device.`;
+  }
+}
+
+/** The change as the notice names it; null for one that names no card. */
+function changeOf(event: RefusedChange["event"], cardName: (id: CopyId) => string): string | null {
+  switch (event.type) {
+    case "copy.moved":
+      return `Moving ${cardName(event.copyId)}`;
+    case "copies.swapped":
+      return `Swapping ${cardName(event.a)} and ${cardName(event.b)}`;
+    case "copy.removed":
+      return `Taking out ${cardName(event.copyId)}`;
+    case "copy.restored":
+      return `Putting back ${cardName(event.copyId)}`;
+    case "copy.added":
+    case "binder.created":
+    case "box.created":
+      return null;
   }
 }
 

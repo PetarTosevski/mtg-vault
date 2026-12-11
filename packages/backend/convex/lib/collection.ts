@@ -3,7 +3,7 @@
  * `collections` tables so `events.push` can check new events with core's
  * collection rules (tracer 5b, A7) without replaying the whole log.
  */
-import { changedSince, collectionOf, footprint, pocketKey, replay } from "@mtg/core";
+import { changedSince, collectionOf, footprint, heldPocket, replay } from "@mtg/core";
 import type {
   BinderState,
   BoxState,
@@ -113,15 +113,16 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
 }
 
 function toCopy(body: string): CopyState {
-  const { id, printingId, attributes, location } = StoredCopy.parse(JSON.parse(body));
-  return { id, printingId, attributes, location };
+  const { id, printingId, attributes, location, gone } = StoredCopy.parse(JSON.parse(body));
+  return { id, printingId, attributes, location, gone };
 }
 
 /** Writes new and changed copies and places (nothing is ever removed). */
 async function save(ctx: MutationCtx, ownerId: Owner, rows: CollectionRows): Promise<void> {
   for (const copy of rows.copies) {
     const body = JSON.stringify(StoredCopy.parse({ schemaVersion: 1, ...copy }));
-    const pocket = pocketKey(copy.location);
+    // A copy that left the collection holds no pocket (mtg-i1y.39).
+    const pocket = heldPocket(copy);
     const row = await ctx.db
       .query("copies")
       .withIndex("by_owner_copy", (q) => q.eq("ownerId", ownerId).eq("copyId", copy.id))

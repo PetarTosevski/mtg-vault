@@ -1,5 +1,5 @@
 import type { BinderId, BoxId, CopyId, Location, VaultEvent } from "@mtg/protocol";
-import { emptyCollection, pocketKey } from "./collection.ts";
+import { emptyCollection, heldPocket, pocketKey } from "./collection.ts";
 import type { BinderState, BoxState, CollectionState, CopyState } from "./collection.ts";
 
 /*
@@ -66,6 +66,14 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         place(event.aFrom);
         place(event.bFrom);
         break;
+      case "copy.removed":
+        copies.add(event.copyId);
+        place(event.from);
+        break;
+      case "copy.restored":
+        copies.add(event.copyId);
+        place(event.to);
+        break;
     }
   }
   return { copies, binders, boxes, pockets };
@@ -87,7 +95,7 @@ export function collectionOf(rows: CollectionRows): CollectionState {
   const pockets = new Map<string, CopyId>();
   for (const copy of rows.copies) {
     copies.set(copy.id, copy);
-    const key = pocketKey(copy.location);
+    const key = heldPocket(copy);
     if (key !== null) pockets.set(key, copy.id);
   }
   return {

@@ -5,7 +5,7 @@ export type {
   CopyState,
   SkippedEvent,
 } from "./collection.ts";
-export { pocketKey, replay } from "./collection.ts";
+export { heldPocket, pocketKey, replay } from "./collection.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";

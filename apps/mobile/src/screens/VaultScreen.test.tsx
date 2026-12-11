@@ -98,14 +98,14 @@ describe("VaultScreen", () => {
     await user.type(await screen.findByLabelText("Search cards"), "Sol Ring");
     await user.press(await screen.findByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }));
     const unfiled = await screen.findByRole("button", { name: "Unfiled: 1 card", expanded: true });
-    expect(screen.getByRole("button", { name: "Move Sol Ring from Unfiled" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Unfiled" })).toBeOnTheScreen();
 
     await user.press(unfiled);
     expect(screen.getByRole("button", { name: "Unfiled: 1 card", expanded: false })).toBe(unfiled);
-    expect(screen.queryByRole("button", { name: "Move Sol Ring from Unfiled" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Sol Ring in Unfiled" })).toBeNull();
 
     await user.press(unfiled);
-    expect(screen.getByRole("button", { name: "Move Sol Ring from Unfiled" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Unfiled" })).toBeOnTheScreen();
   });
 
   it("shows the failure state when storage cannot open", async () => {

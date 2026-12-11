@@ -25,7 +25,13 @@ const box = {
 
 describe("stored collection rows", () => {
   it("parses a copy, a binder and a box", () => {
-    expect(StoredCopy.parse(copy)).toEqual(copy);
+    // A row written before removals existed has no `gone`: read as still owned.
+    expect(StoredCopy.parse(copy)).toEqual({ ...copy, gone: null });
+    const gone = {
+      ...copy,
+      gone: { by: "00000000-0000-4000-8000-000000000009", why: { kind: "mistake" } },
+    };
+    expect(StoredCopy.parse(gone)).toEqual(gone);
     expect(StoredPlace.parse(box)).toEqual(box);
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     expect(StoredPlace.parse(binder)).toEqual(binder);

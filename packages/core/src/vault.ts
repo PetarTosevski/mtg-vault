@@ -1,5 +1,5 @@
 import { BinderId, BoxId, CopyId, EventId, SectionId, VaultEvent } from "@mtg/protocol";
-import type { BinderPocket, CopyAttributes, Location, PrintingId } from "@mtg/protocol";
+import type { BinderPocket, CopyAttributes, Location, PrintingId, Removal } from "@mtg/protocol";
 import { applyEvent, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
   BinderState,
@@ -128,19 +128,59 @@ export class Vault {
     });
   }
 
+  /**
+   * The copy leaves the collection from where this device sees it (tracer 7).
+   * Its pocket stays empty (mtg-i1y.39). `undoRemoval` can bring it back.
+   */
+  removeCopy(copyId: CopyId, removal: Removal): Promise<void> {
+    return this.#serial(async () => {
+      const from = this.whereIs(copyId);
+      await this.#commit({ ...this.#envelope(), type: "copy.removed", copyId, from, removal });
+    });
+  }
+
+  /**
+   * Undoes the removal that took the copy out (mtg-i1y.80): it goes back where
+   * it was, or to Unfiled if its pocket was filled meanwhile. Returns where it went.
+   */
+  undoRemoval(copyId: CopyId): Promise<Location> {
+    return this.#serial(async () => {
+      const copy = this.#state.copies.get(copyId);
+      if (!copy?.gone) throw new VaultError("UNDO_NOT_POSSIBLE");
+      const key = pocketKey(copy.location);
+      const to: Location =
+        key !== null && this.#state.pockets.has(key) ? { kind: "unfiled" } : copy.location;
+      await this.#commit({
+        ...this.#envelope(),
+        type: "copy.restored",
+        copyId,
+        undoes: copy.gone.by,
+        to,
+      });
+      return to;
+    });
+  }
+
+  /** Where a copy in the collection is. A copy that left throws COPY_GONE. */
   whereIs(copyId: CopyId): Location {
     const copy = this.#state.copies.get(copyId);
     if (!copy) throw new VaultError("COPY_NOT_FOUND");
+    if (copy.gone) throw new VaultError("COPY_GONE");
     return copy.location;
   }
 
   copiesAt(location: Location): CopyState[] {
-    return [...this.#state.copies.values()].filter((copy) => sameLocation(copy.location, location));
+    return this.copies().filter((copy) => sameLocation(copy.location, location));
   }
 
-  /** Every copy in the collection. */
+  /** Every copy in the collection (not those that left it). */
   copies(): CopyState[] {
-    return [...this.#state.copies.values()];
+    return [...this.#state.copies.values()].filter((copy) => !copy.gone);
+  }
+
+  /** Any copy this collection has had, including one that left it (to name it in a notice). */
+  copy(copyId: CopyId): CopyState | undefined {
+    return this.#state.copies.get(copyId);
   }
 
   /** The copy in a binder pocket, if any. */
@@ -160,7 +200,7 @@ export class Vault {
   /** The last page of a binder that holds a card (0 for an empty binder). */
   lastUsedPage(binderId: BinderId): number {
     let last = 0;
-    for (const copy of this.#state.copies.values()) {
+    for (const copy of this.copies()) {
       if (copy.location.kind === "binder" && copy.location.binderId === binderId) {
         last = Math.max(last, copy.location.page);
       }

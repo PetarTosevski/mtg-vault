@@ -1,22 +1,31 @@
 import { isVaultError } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
-import type { BinderId, BinderPocket, BoxId, Location, PrintingId } from "@mtg/protocol";
+import type { BinderId, BinderPocket, BoxId, CopyId, Location, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "./describe.ts";
 import { PocketGrid } from "./PocketGrid.tsx";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
 
+/** A card that just left the collection, for the notice that offers Undo (mtg-i1y.80). */
+export interface Removed {
+  copyId: CopyId;
+  /** What happened, as the notice says it: "Sol Ring taken out (added by mistake)." */
+  text: string;
+}
+
 /**
- * Where should this card go? A binder pocket (page by page) or a box section.
- * A taken pocket offers a swap: the two cards trade places (mtg-i1y.70).
+ * One card (decision mtg-i1y.80): move it to a binder pocket (page by page)
+ * or a box section, or take it out of the collection. A taken pocket offers a
+ * swap (mtg-i1y.70); taking out asks first, then the notice offers Undo.
  */
-export function MovePanel(props: {
+export function CardPanel(props: {
   copy: CopyState;
   nameOf: (id: PrintingId) => string;
   onDone: () => void;
+  onRemoved: (removed: Removed) => void;
 }) {
-  const { copy, nameOf, onDone } = props;
+  const { copy, nameOf, onDone, onRemoved } = props;
   const { vault, run } = useVault();
   const binders = vault.binders();
   const boxes = vault.boxes();
@@ -24,6 +33,7 @@ export function MovePanel(props: {
   const [boxId, setBoxId] = useState<BoxId | null>(null);
   const [page, setPage] = useState(1);
   const [swap, setSwap] = useState<{ pocket: BinderPocket; with: CopyState } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
 
@@ -43,6 +53,31 @@ export function MovePanel(props: {
     if (occupant?.id === copy.id) return;
     if (occupant) setSwap({ pocket, with: occupant });
     else void attempt(() => vault.moveCopy(copy.id, pocket));
+  }
+
+  if (confirming) {
+    const takeOut = async () => {
+      await vault.removeCopy(copy.id, { kind: "mistake" });
+      onRemoved({ copyId: copy.id, text: `${name} taken out (added by mistake).` });
+    };
+    return (
+      <Panel>
+        <Heading>{`Take ${name} out?`}</Heading>
+        <Muted>
+          {`For a card added by mistake: it leaves the collection and never counts as sold or lost.${copy.location.kind === "binder" ? " Its pocket stays empty." : ""}`}
+        </Muted>
+        <Row>
+          <Button
+            label="Take out"
+            name={`Take out ${name}`}
+            kind="danger"
+            onPress={() => void attempt(takeOut)}
+          />
+          <Button label="Back" onPress={() => setConfirming(false)} />
+        </Row>
+        <ErrorText>{error}</ErrorText>
+      </Panel>
+    );
   }
 
   if (swap) {
@@ -70,8 +105,9 @@ export function MovePanel(props: {
 
   return (
     <Panel>
-      <Heading>{`Move ${name}`}</Heading>
+      <Heading>{name}</Heading>
       <Muted>{`Now: ${describeLocation(vault, copy.location)}`}</Muted>
+      <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 ? (
         <Muted>Create a binder or a box first.</Muted>
       ) : null}
@@ -146,8 +182,16 @@ export function MovePanel(props: {
           })()}
         </Row>
       ) : null}
+      <Muted>Leave the collection</Muted>
       <Row>
-        <Button label="Cancel" onPress={onDone} />
+        <Button
+          label="Added by mistake"
+          name={`${name} was added by mistake`}
+          onPress={() => setConfirming(true)}
+        />
+      </Row>
+      <Row>
+        <Button label="Close" name={`Close ${name}`} onPress={onDone} />
       </Row>
       <ErrorText>{error}</ErrorText>
     </Panel>

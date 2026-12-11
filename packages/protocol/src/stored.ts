@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
-import { BoxSections, PlaceName } from "./events.ts";
-import { BinderId, BoxId, CopyId, PrintingId } from "./ids.ts";
+import { BoxSections, PlaceName, Removal } from "./events.ts";
+import { BinderId, BoxId, CopyId, EventId, PrintingId } from "./ids.ts";
 import { Location } from "./location.ts";
 
 /*
@@ -13,13 +13,22 @@ import { Location } from "./location.ts";
 /** Bump to make the server rebuild every account's rows from its log. */
 export const STORED_COLLECTION_VERSION = 1;
 
-/** One copy and where it is. */
+/** How a copy left the collection: the event that took it out, and why. */
+export const CopyGone = z.strictObject({ by: EventId, why: Removal });
+export type CopyGone = z.infer<typeof CopyGone>;
+
+/**
+ * One copy and where it is. A copy that left the collection keeps the place
+ * it left from (`location`) and says how it left (`gone`); rows written
+ * before removals existed have no `gone` and are read as still owned.
+ */
 export const StoredCopy = z.strictObject({
   schemaVersion: z.literal(1),
   id: CopyId,
   printingId: PrintingId,
   attributes: CopyAttributes,
   location: Location,
+  gone: CopyGone.nullable().default(null),
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 

@@ -11,6 +11,8 @@ export const CollectionErrors = {
   COPY_NOT_THERE: "That card has moved since you last looked. Check where it is and try again.",
   SAME_PLACE: "The card is already there.",
   SWAP_WITH_ITSELF: "A card cannot swap places with itself.",
+  COPY_GONE: "That card has left the collection.",
+  UNDO_NOT_POSSIBLE: "That can no longer be undone.",
 } as const satisfies Record<string, string>;
 
 /** The codes an event can break a collection rule with: what the server refuses a pushed event for. */

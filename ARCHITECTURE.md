@@ -82,6 +82,7 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-09 | Removing cards | "Added by mistake" (a correction) and "left the collection" (Sold, Traded, Lost/damaged) are built back to back | user |
 | 2026-12-10 | Prices in search | Search results show the default printing's price and "More printings" shows each printing's price, from the region's source (Cardmarket € in Europe, TCGplayer \$ in the US); built with prices; finish shown still open | user |
 | 2026-12-11 | Deploys | A push to `master` deploys both: Vercel builds the repo with `convex deploy --cmd`, which builds the web app against the production backend and then deploys the backend, so the web app never runs against an older backend. Vercel holds a Convex production deploy key; other branches are not deployed. Replaces the manual `pnpm backend:cloud` + `pnpm web:cloud` route | user |
+| 2026-12-11 | Removing cards (details) | Tapping a card opens its panel: Move, plus Added by mistake, Sold, Traded, Lost/damaged. Each removal asks first, then a notice offers Undo (back where it was, or Unfiled if the pocket was filled). Sold: optional price in € and free-text buyer. Traded: the whole flow, the cards received land in From Trade, linked to the trade. Lost/damaged: no details. No history screen yet | user |
 
 ## Proposed (not approved)
 

@@ -22,7 +22,7 @@ test("a card moved into a binder pocket on one device shows in the same pocket o
   await phone.getByLabel("Name").fill("Rares");
   await phone.getByRole("button", { name: "Create" }).click();
   await addSolRing(phone);
-  await phone.getByRole("button", { name: "Move Sol Ring from Unfiled" }).click();
+  await phone.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
   await phone.getByRole("button", { name: "Next page" }).click();
   await phone.getByRole("button", { name: "Page 2, row 3, column 1: empty" }).click();
   await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 0 cards");
@@ -54,12 +54,12 @@ test("when two devices move one card while apart, the later move is undone with 
 
   // The phone loses signal and files the card in the first pocket.
   await phoneContext.setOffline(true);
-  await phone.getByRole("button", { name: "Move Sol Ring from Unfiled" }).click();
+  await phone.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
   await phone.getByRole("button", { name: "Page 1, row 1, column 1: empty" }).click();
   await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 0 cards");
 
   // Meanwhile the laptop files it in the second pocket, and that reaches the server first.
-  await laptop.getByRole("button", { name: "Move Sol Ring from Unfiled" }).click();
+  await laptop.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
   await laptop.getByRole("button", { name: "Page 1, row 1, column 2: empty" }).click();
   await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 0 cards");
 
@@ -93,7 +93,7 @@ test("a binder page fits a wide window, its pockets no wider than the card image
   await page.getByLabel("Name").fill("Rares");
   await page.getByRole("button", { name: "Create" }).click();
   await addSolRing(page);
-  await page.getByRole("button", { name: "Move Sol Ring from Unfiled" }).click();
+  await page.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
 
   const first = page.getByRole("button", { name: "Page 1, row 1, column 1: empty" });
   const last = page.getByRole("button", { name: "Page 1, row 3, column 3: empty" });

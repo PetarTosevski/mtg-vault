@@ -75,7 +75,7 @@ test("a card added on one device shows up on another signed in to the same accou
 test("folds Unfiled away and opens it again", async ({ page }) => {
   await signIn(page, newEmail());
   await addSolRing(page);
-  const move = page.getByRole("button", { name: "Move Sol Ring from Unfiled" });
+  const move = page.getByRole("button", { name: "Open Sol Ring in Unfiled" });
   await expect(move).toBeVisible();
   await page.getByRole("button", { name: "Unfiled: 1 card", expanded: true }).click();
   await expect(move).toBeHidden();

@@ -186,6 +186,63 @@ describe("events.push: places and moves (tracer 5)", () => {
     );
   });
 
+  const removed = (n: number, copy: number, from: unknown) => ({
+    ...envelope(n),
+    type: "copy.removed",
+    copyId: event(copy).copyId,
+    from,
+    removal: { kind: "mistake" },
+  });
+  const restored = (n: number, copy: number, undoes: number, to: unknown) => ({
+    ...envelope(n),
+    type: "copy.restored",
+    copyId: event(copy).copyId,
+    undoes: id(undoes),
+    to,
+  });
+
+  it("takes a card out of its pocket, frees the pocket, and refuses it afterwards (tracer 7a)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, {
+      events: [binder, event(1), event(2), moved(20, 1, unfiled, pocket)],
+    });
+    const result = await as.mutation(api.events.push, {
+      events: [
+        removed(21, 1, pocket),
+        // Another device still moves the card that left, and fills its pocket.
+        moved(22, 1, pocket, other),
+        moved(23, 2, unfiled, pocket),
+      ],
+    });
+    expect(result).toEqual({ stored: 2, refused: [{ eventId: id(22), code: "COPY_GONE" }] });
+    const rows = await t.run((ctx) => ctx.db.query("copies").collect());
+    expect(rows.map((row) => row.pocket).sort()).toEqual([`${id(100)}:3:2:1`, null]);
+  });
+
+  it("undoes a removal into Unfiled, once, and refuses an undo into a filled pocket", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, {
+      events: [binder, event(1), event(2), moved(20, 1, unfiled, pocket), removed(21, 1, pocket)],
+    });
+    await as.mutation(api.events.push, { events: [moved(22, 2, unfiled, pocket)] });
+    const result = await as.mutation(api.events.push, {
+      events: [
+        restored(23, 1, 21, pocket),
+        restored(24, 1, 21, unfiled),
+        restored(25, 1, 21, unfiled),
+      ],
+    });
+    expect(result).toEqual({
+      stored: 1,
+      refused: [
+        { eventId: id(23), code: "POCKET_TAKEN" },
+        { eventId: id(25), code: "UNDO_NOT_POSSIBLE" },
+      ],
+    });
+  });
+
   it("checks a pushed event once, however often it is pushed", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

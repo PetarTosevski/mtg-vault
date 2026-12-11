@@ -103,6 +103,27 @@ describe("place and move events", () => {
     for (const event of events) expect(VaultEvent.parse(event)).toEqual(event);
   });
 
+  it("parses copy.removed and copy.restored, and refuses unknown ways out", () => {
+    const removed = {
+      ...envelope(7),
+      type: "copy.removed",
+      copyId: id(9),
+      from: pocket(1, 1, 1),
+      removal: { kind: "mistake" },
+    };
+    const restored = {
+      ...envelope(8),
+      type: "copy.restored",
+      copyId: id(9),
+      undoes: id(7),
+      to: { kind: "unfiled" },
+    };
+    expect(VaultEvent.parse(removed)).toEqual(removed);
+    expect(VaultEvent.parse(restored)).toEqual(restored);
+    expect(VaultEvent.safeParse({ ...removed, removal: { kind: "stolen" } }).success).toBe(false);
+    expect(VaultEvent.safeParse({ ...removed, removal: undefined }).success).toBe(false);
+  });
+
   it("refuses pockets outside 3×3 or before page 1, and boxes with repeated section ids", () => {
     for (const bad of [pocket(0, 1, 1), pocket(1, 4, 1), pocket(1, 1, 0), pocket(1.5, 1, 1)]) {
       const moved = {

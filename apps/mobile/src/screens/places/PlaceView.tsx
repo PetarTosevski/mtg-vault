@@ -10,7 +10,7 @@ export function BinderView(props: {
   vault: Vault;
   binderId: BinderId;
   nameOf: (id: PrintingId) => string;
-  onMove: (copy: CopyState) => void;
+  onOpen: (copy: CopyState) => void;
   onClose: () => void;
 }) {
   const binder = props.vault.binders().find((b) => b.id === props.binderId);
@@ -40,10 +40,10 @@ export function BinderView(props: {
         nameOf={props.nameOf}
         onPocket={(pocket) => {
           const copy = props.vault.occupantOf(pocket);
-          if (copy) props.onMove(copy);
+          if (copy) props.onOpen(copy);
         }}
       />
-      <Muted>Tap a card to move it.</Muted>
+      <Muted>Tap a card to move it or take it out.</Muted>
       <Row>
         <Button label="Close" onPress={props.onClose} />
       </Row>
@@ -56,7 +56,7 @@ export function BoxView(props: {
   vault: Vault;
   boxId: BoxId;
   nameOf: (id: PrintingId) => string;
-  onMove: (copy: CopyState) => void;
+  onOpen: (copy: CopyState) => void;
   onClose: () => void;
 }) {
   const box = props.vault.boxes().find((b) => b.id === props.boxId);
@@ -75,8 +75,8 @@ export function BoxView(props: {
                 <Button
                   key={copy.id}
                   label={props.nameOf(copy.printingId)}
-                  name={`Move ${props.nameOf(copy.printingId)} from ${box.name}, ${part.name}`}
-                  onPress={() => props.onMove(copy)}
+                  name={`Open ${props.nameOf(copy.printingId)} in ${box.name}, ${part.name}`}
+                  onPress={() => props.onOpen(copy)}
                 />
               ))}
             </Row>

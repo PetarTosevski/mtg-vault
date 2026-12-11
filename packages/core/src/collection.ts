@@ -2,6 +2,7 @@ import type {
   BinderId,
   BoxId,
   CopyAttributes,
+  CopyGone,
   CopyId,
   EventId,
   Location,
@@ -16,7 +17,15 @@ export interface CopyState {
   readonly id: CopyId;
   readonly printingId: PrintingId;
   readonly attributes: CopyAttributes;
+  /** Where it is; for a copy that left the collection, the place it left from. */
   readonly location: Location;
+  /** Set once the copy left the collection (tracer 7); null while it is owned. */
+  readonly gone: CopyGone | null;
+}
+
+/** The pocket a copy holds: none once it left the collection (its pocket stays empty, mtg-i1y.39). */
+export function heldPocket(copy: CopyState): string | null {
+  return copy.gone ? null : pocketKey(copy.location);
 }
 
 export interface BinderState {
@@ -94,6 +103,7 @@ function requirePlace(state: CollectionState, location: Location): void {
 /** The copy, if it is where the event says it was (else a stale view: COPY_NOT_THERE). */
 function copyAt(state: CollectionState, copyId: CopyId, from: Location): CopyState {
   const copy = state.copies.get(copyId) ?? fail("COPY_NOT_FOUND");
+  if (copy.gone) fail("COPY_GONE");
   if (!sameLocation(copy.location, from)) fail("COPY_NOT_THERE");
   return copy;
 }
@@ -137,6 +147,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         printingId: event.printingId,
         attributes: event.attributes,
         location: { kind: "unfiled" },
+        gone: null,
       };
       return {
         ...state,
@@ -183,6 +194,37 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           { copy: a, to: event.bFrom },
           { copy: b, to: event.aFrom },
         ]),
+        applied,
+      };
+    }
+    case "copy.removed": {
+      const copy = copyAt(state, event.copyId, event.from);
+      const pockets = new Map(state.pockets);
+      const key = pocketKey(copy.location);
+      if (key !== null) pockets.delete(key);
+      const gone = { by: event.id, why: event.removal };
+      return {
+        ...state,
+        copies: new Map(state.copies).set(copy.id, { ...copy, gone }),
+        pockets,
+        applied,
+      };
+    }
+    case "copy.restored": {
+      const copy = state.copies.get(event.copyId) ?? fail("COPY_NOT_FOUND");
+      // Only the removal that took it out can be undone, and only once.
+      if (copy.gone?.by !== event.undoes) fail("UNDO_NOT_POSSIBLE");
+      requirePlace(state, event.to);
+      const pockets = new Map(state.pockets);
+      const key = pocketKey(event.to);
+      if (key !== null) {
+        if (pockets.has(key)) fail("POCKET_TAKEN");
+        pockets.set(key, copy.id);
+      }
+      return {
+        ...state,
+        copies: new Map(state.copies).set(copy.id, { ...copy, location: event.to, gone: null }),
+        pockets,
         applied,
       };
     }

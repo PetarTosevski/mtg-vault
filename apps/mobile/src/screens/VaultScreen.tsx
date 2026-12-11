@@ -8,8 +8,10 @@ import { useAccount } from "../account-context.tsx";
 import { CardImage } from "../card-image.tsx";
 import { useCardNames } from "../use-card-names.ts";
 import { CardSearch } from "./CardSearch.tsx";
-import { MovePanel } from "./places/MovePanel.tsx";
+import { CardPanel } from "./places/CardPanel.tsx";
+import type { Removed } from "./places/CardPanel.tsx";
 import { RefusedNotice } from "./RefusedNotice.tsx";
+import { UndoNotice } from "./UndoNotice.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { BinderView, BoxView } from "./places/PlaceView.tsx";
 import { Button, Heading, Muted, Panel, Row } from "./places/ui.tsx";
@@ -19,8 +21,8 @@ type Open = { kind: "binder"; id: BinderId } | { kind: "box"; id: BoxId } | null
 
 /**
  * Collection home (canvas "Mobile · Collection home"). Unfiled and its cards,
- * add by search (tracer 6: the real card list), binders and boxes, and moving
- * cards between them.
+ * add by search (tracer 6: the real card list), binders and boxes, and each
+ * card's panel: move it, or take it out of the collection (tracer 7).
  * A plain functional layout until the app shell and the page-turning binder.
  */
 export function VaultScreen() {
@@ -28,7 +30,8 @@ export function VaultScreen() {
 
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Open>(null);
-  const [moving, setMoving] = useState<CopyState | null>(null);
+  const [opened, setOpened] = useState<CopyState | null>(null);
+  const [removed, setRemoved] = useState<Removed | null>(null);
   // Folded only until the page reloads (mtg-e3t.18).
   const [unfiledOpen, setUnfiledOpen] = useState(true);
   const nameOf = useCardNames(vault.copies().map((copy) => copy.printingId));
@@ -59,7 +62,19 @@ export function VaultScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <RefusedNotice />
 
-        {moving ? <MovePanel copy={moving} nameOf={nameOf} onDone={() => setMoving(null)} /> : null}
+        {removed ? (
+          <UndoNotice key={removed.copyId} removed={removed} onClose={() => setRemoved(null)} />
+        ) : null}
+
+        {opened ? (
+          <CardPanel
+            key={opened.id}
+            copy={opened}
+            nameOf={nameOf}
+            onDone={() => setOpened(null)}
+            onRemoved={setRemoved}
+          />
+        ) : null}
 
         <Pressable
           style={[styles.card, styles.unfiled]}
@@ -82,9 +97,9 @@ export function VaultScreen() {
                 <CardImage id={copy.printingId} />
                 <Text style={[styles.name, styles.rowText]}>{nameOf(copy.printingId)}</Text>
                 <Button
-                  label="Move"
-                  name={`Move ${nameOf(copy.printingId)} from Unfiled`}
-                  onPress={() => setMoving(copy)}
+                  label="Open"
+                  name={`Open ${nameOf(copy.printingId)} in Unfiled`}
+                  onPress={() => setOpened(copy)}
                 />
               </View>
             ))}
@@ -133,7 +148,7 @@ export function VaultScreen() {
             vault={vault}
             binderId={open.id}
             nameOf={nameOf}
-            onMove={setMoving}
+            onOpen={setOpened}
             onClose={() => setOpen(null)}
           />
         ) : null}
@@ -142,7 +157,7 @@ export function VaultScreen() {
             vault={vault}
             boxId={open.id}
             nameOf={nameOf}
-            onMove={setMoving}
+            onOpen={setOpened}
             onClose={() => setOpen(null)}
           />
         ) : null}

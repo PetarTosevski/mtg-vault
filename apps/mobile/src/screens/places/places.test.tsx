@@ -79,7 +79,7 @@ describe("binders, boxes and moving cards", () => {
     const user = userEvent.setup();
     const store = await renderWithCards(1);
     await createBinder(user, "Rares");
-    await user.press(await screen.findByRole("button", { name: "Move Sol Ring from Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Page 1, row 2, column 3: empty" }));
 
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
@@ -94,12 +94,12 @@ describe("binders, boxes and moving cards", () => {
     const user = userEvent.setup();
     const store = await renderWithCards(2);
     await createBinder(user, "Rares");
-    const [first] = await screen.findAllByRole("button", { name: "Move Sol Ring from Unfiled" });
+    const [first] = await screen.findAllByRole("button", { name: "Open Sol Ring in Unfiled" });
     await user.press(first!);
     await user.press(await screen.findByRole("button", { name: "Page 1, row 1, column 1: empty" }));
     expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
 
-    await user.press(await screen.findByRole("button", { name: "Move Sol Ring from Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(
       await screen.findByRole("button", { name: "Page 1, row 1, column 1: Sol Ring" }),
     );
@@ -122,14 +122,71 @@ describe("binders, boxes and moving cards", () => {
     ).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Create" }));
 
-    await user.press(await screen.findByRole("button", { name: "Move Sol Ring from Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Bulk" }));
     await user.press(await screen.findByRole("button", { name: "Into Bulk, Blue" }));
 
     await user.press(await screen.findByRole("button", { name: "Open box Bulk" }));
     const blue = await screen.findByText("Blue · 1");
     expect(blue).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Move Sol Ring from Bulk, Blue" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Bulk, Blue" })).toBeOnTheScreen();
     expect(within(screen.getByLabelText("Unfiled: 0 cards")).getByText("0")).toBeOnTheScreen();
+  });
+});
+
+describe("taking out a card added by mistake (tracer 7a)", () => {
+  it("asks first, takes the card out of Unfiled, and Undo puts it back", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Sol Ring was added by mistake" }));
+    expect(await screen.findByText("Take Sol Ring out?")).toBeOnTheScreen();
+    // Back changes nothing.
+    await user.press(screen.getByRole("button", { name: "Back" }));
+    await user.press(await screen.findByRole("button", { name: "Sol Ring was added by mistake" }));
+    await user.press(await screen.findByRole("button", { name: "Take out Sol Ring" }));
+
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    expect(screen.getByRole("status")).toHaveTextContent("Sol Ring taken out (added by mistake).");
+    await user.press(
+      screen.getByRole("button", { name: "Undo: Sol Ring taken out (added by mistake)." }),
+    );
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect((await store.readAll()).map((e) => e.type).slice(-2)).toEqual([
+      "copy.removed",
+      "copy.restored",
+    ]);
+  });
+
+  it("takes a card out of its pocket, which stays empty", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await createBinder(user, "Rares");
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Page 1, row 1, column 2: empty" }));
+    await user.press(await screen.findByRole("button", { name: "Open binder Rares" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Page 1, row 1, column 2: Sol Ring" }),
+    );
+    await user.press(await screen.findByRole("button", { name: "Sol Ring was added by mistake" }));
+    expect(await screen.findByText(/Its pocket stays empty/)).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Take out Sol Ring" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Page 1, row 1, column 2: empty" }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+  });
+
+  it("dismisses the notice without undoing", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Sol Ring was added by mistake" }));
+    await user.press(await screen.findByRole("button", { name: "Take out Sol Ring" }));
+    await user.press(await screen.findByRole("button", { name: "Dismiss the notice" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
   });
 });
