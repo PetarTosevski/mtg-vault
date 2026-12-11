@@ -8,6 +8,10 @@ import { execFileSync } from "node:child_process";
 import { URL, fileURLToPath } from "node:url";
 import process from "node:process";
 
+// Only master is deployed: a build of any other branch stops here, before it
+// could deploy the production backend from unreleased code.
+if (process.env.VERCEL_ENV !== "production")
+  throw new Error(`Not deploying: only master is deployed (VERCEL_ENV=${process.env.VERCEL_ENV}).`);
 if (!process.env.CONVEX_DEPLOY_KEY) throw new Error("CONVEX_DEPLOY_KEY is not set.");
 const webBuild = fileURLToPath(new URL("web-build.mjs", import.meta.url));
 execFileSync(
