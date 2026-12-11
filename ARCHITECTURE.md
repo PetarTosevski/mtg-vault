@@ -76,11 +76,12 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-04 | Bulk boxes | Dividers and sections from the start; one box per colour, or one box sorted W, U, B, R, G, colourless, multicolour, as each user prefers | user |
 | 2026-12-07 | Server check | The server keeps where every copy is (derived from the log, rebuilt when its version changes) and checks each pushed change with core's own rules; a refused change is not stored, and the device undoes it and shows which one, naming the card, until dismissed | user |
 | 2026-12-07 | Cloud backend | Convex project mtg-vault, production deployment in the EU (Ireland); sign-in mail from the dualityheart.com domain in Resend with its own key, for now | user |
-| 2026-12-07 | Web hosting | Vercel project mtg-vault at vault.dualityheart.com (a free subdomain; DNS at GoDaddy). Shares nothing with dualityheart: MTG Vault has its own accounts. Deploy: `pnpm backend:cloud`, then `pnpm web:cloud` | user |
+| 2026-12-07 | Web hosting | Vercel project mtg-vault at vault.dualityheart.com (a free subdomain; DNS at GoDaddy). Shares nothing with dualityheart: MTG Vault has its own accounts. Deploys: see 2026-12-11 | user |
 | 2026-12-09 | Adding a card | Search shows each card once, as its default (most recognisable) printing, with "More printings" to add any other paper printing, like Moxfield | user |
 | 2026-12-09 | Card list | A daily backend job slims Scryfall's `default_cards` file into a compact versioned list (38.5k cards, 111k paper printings, 4.6 MB gzipped); devices download it when it changes and search it offline (web: Cache API; phones: SQLite) | user |
 | 2026-12-09 | Removing cards | "Added by mistake" (a correction) and "left the collection" (Sold, Traded, Lost/damaged) are built back to back | user |
 | 2026-12-10 | Prices in search | Search results show the default printing's price and "More printings" shows each printing's price, from the region's source (Cardmarket € in Europe, TCGplayer \$ in the US); built with prices; finish shown still open | user |
+| 2026-12-11 | Deploys | A push to `master` deploys both: Vercel builds the repo with `convex deploy --cmd`, which builds the web app against the production backend and then deploys the backend, so the web app never runs against an older backend. Vercel holds a Convex production deploy key; other branches are not deployed. Replaces the manual `pnpm backend:cloud` + `pnpm web:cloud` route | user |
 
 ## Proposed (not approved)
 

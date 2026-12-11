@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "outputDirectory": "web-build",
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

@@ -20,7 +20,7 @@
     "backend:dev": "pnpm --filter @mtg/backend dev",
     "backend:setup": "node scripts/backend-setup.mjs",
     "backend:cloud": "node scripts/backend-cloud.mjs",
-    "web:cloud": "node scripts/web-cloud.mjs"
+    "web:build": "node scripts/web-build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

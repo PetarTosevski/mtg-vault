@@ -1,32 +1,26 @@
-// Builds the web app against the cloud backend and deploys it to the Vercel
-// project mtg-vault, served at https://vault.dualityheart.com (decision
-// mtg-i1y.74). Uses this machine's Vercel login.
+// Builds the web app into web-build/ (git-ignored) against the backend at
+// EXPO_PUBLIC_CONVEX_URL. Run by scripts/vercel-build.mjs, which sets that URL
+// to the production backend it is deploying (decision mtg-i1y.79).
 //
-//   pnpm web:cloud
-//
-// The build goes to web-build/ (git-ignored), not apps/mobile/dist, which the
-// e2e tests build against the local test backend.
+// Not apps/mobile/dist: the e2e tests build there against the local backend.
 import { execFileSync } from "node:child_process";
 import console from "node:console";
 import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { URL, fileURLToPath } from "node:url";
 import { join } from "node:path";
 import process from "node:process";
 
-const CONVEX_URL = "https://reliable-ferret-862.eu-west-1.convex.cloud";
-const PROJECT = "mtg-vault";
-const OUT = join(process.cwd(), "web-build");
+const OUT = fileURLToPath(new URL("../web-build", import.meta.url));
 
+if (!process.env.EXPO_PUBLIC_CONVEX_URL) throw new Error("EXPO_PUBLIC_CONVEX_URL is not set.");
 rmSync(OUT, { recursive: true, force: true });
 execFileSync(
   "pnpm",
   ["--filter", "@mtg/mobile", "exec", "expo", "export", "-p", "web", "--output-dir", OUT],
-  {
-    stdio: "inherit",
-    env: { ...process.env, EXPO_PUBLIC_CONVEX_URL: CONVEX_URL },
-  },
+  { stdio: "inherit" },
 );
-// Vercel never uploads folders named node_modules or starting with a dot,
-// and Expo puts package assets (fonts, the SQLite wasm) under
+// Vercel never serves folders named node_modules or starting with a dot, and
+// Expo puts package assets (fonts, the SQLite wasm) under
 // assets/__node_modules/.pnpm/…/node_modules/…. Rename those folders and the
 // asset URLs that point at them.
 const renamedSegment = (name) => name.replaceAll("node_modules", "nm").replace(/^\./, "_");
@@ -58,13 +52,3 @@ for (const file of readdirSync(OUT, { recursive: true })) {
   }
 }
 if (unresolved > 0) throw new Error(`${unresolved} asset URLs point at no file; not deploying.`);
-
-// One page app: every path that is not a file serves index.html.
-writeFileSync(
-  join(OUT, "vercel.json"),
-  JSON.stringify({ rewrites: [{ source: "/(.*)", destination: "/index.html" }] }, null, 2),
-);
-execFileSync("vercel", ["deploy", OUT, "--prod", "--yes", "--project", PROJECT], {
-  stdio: "inherit",
-});
-console.log("Deployed: https://vault.dualityheart.com");
