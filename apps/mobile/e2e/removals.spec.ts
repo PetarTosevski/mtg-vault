@@ -40,3 +40,40 @@ test("a card taken out by mistake from its pocket disappears on every device, an
   await phone.getByRole("button", { name: "Undo: Sol Ring taken out (added by mistake)." }).click();
   await expect(laptopPocket("Sol Ring")).toBeVisible({ timeout: 15_000 });
 });
+
+test("a card sold or traded on one device leaves on every device; the cards received arrive in From Trade (tracer 7b)", async ({
+  browser,
+}) => {
+  const email = newEmail();
+  const phone = await (await browser.newContext()).newPage();
+  const laptop = await (await browser.newContext()).newPage();
+  await signIn(phone, email);
+  await signIn(laptop, email);
+
+  await addSolRing(phone);
+  await addSolRing(phone);
+  await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 2 cards", { timeout: 15_000 });
+
+  // Sell one, with a price and a buyer.
+  await phone.getByRole("button", { name: "Open Sol Ring in Unfiled" }).first().click();
+  await phone.getByRole("button", { name: "Sold Sol Ring" }).click();
+  await phone.getByLabel("Price in euros (optional)").fill("12.50");
+  await phone.getByLabel("Buyer (optional)").fill("Marko");
+  await phone.getByRole("button", { name: "Record sale of Sol Ring" }).click();
+  await expect(phone.getByRole("status")).toHaveText("Sol Ring sold for €12.50 to Marko.");
+  await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 1 card", { timeout: 15_000 });
+
+  // Trade the other for a Lightning Bolt.
+  await phone.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
+  await phone.getByRole("button", { name: "Traded Sol Ring" }).click();
+  await phone.getByLabel("Search cards you got").fill("Lightning Bolt");
+  await phone.getByRole("button", { name: /^Add Lightning Bolt \(\w+\) to the trade$/ }).click();
+  await phone.getByRole("button", { name: "Record trade of Sol Ring" }).click();
+  await expect(phone.getByRole("status")).toHaveText("Sol Ring traded for Lightning Bolt.");
+
+  await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 0 cards", { timeout: 15_000 });
+  await expect(laptop.getByRole("heading", { name: "From Trade · 1" })).toBeVisible();
+  await expect(
+    laptop.getByRole("button", { name: "Open Lightning Bolt in From Trade" }),
+  ).toBeVisible();
+});

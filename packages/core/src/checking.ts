@@ -33,6 +33,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
   const place = (location: Location) => {
     switch (location.kind) {
       case "unfiled":
+      case "from-trade":
         return;
       case "binder":
         binders.add(location.binderId);
@@ -73,6 +74,20 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "copy.restored":
         copies.add(event.copyId);
         place(event.to);
+        break;
+      case "trade.made":
+        for (const given of event.gave) {
+          copies.add(given.copyId);
+          place(given.from);
+        }
+        for (const got of event.received) copies.add(got.copyId);
+        break;
+      case "trade.undone":
+        for (const given of event.gave) {
+          copies.add(given.copyId);
+          place(given.to);
+        }
+        for (const copyId of event.received) copies.add(copyId);
         break;
     }
   }

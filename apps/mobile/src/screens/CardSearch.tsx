@@ -8,14 +8,24 @@ import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { Button } from "./places/ui.tsx";
 
-const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+/** The details a new copy gets until they can be chosen: near mint, non-foil, English. */
+export const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+
+/** Where a found card goes instead of Unfiled: e.g. the list of cards received in a trade. */
+export interface SearchTarget {
+  /** As the Add buttons name it: "Add Sol Ring (CMM) to <name>". */
+  name: string;
+  pick: (printing: CardPrinting) => void;
+}
 
 /**
- * Find a card and add it to Unfiled (decision mtg-i1y.75): each card shows
- * once, as its default printing; "More printings" lists the others, and any
- * of them can be added.
+ * Find a card and add it to Unfiled (decision mtg-i1y.75), or hand it to
+ * `into`: each card shows once, as its default printing; "More printings"
+ * lists the others, and any of them can be added.
  */
-export function CardSearch() {
+export function CardSearch(props: { label?: string; into?: SearchTarget }) {
+  const label = props.label ?? "Search cards";
+  const target = props.into?.name ?? "Unfiled";
   const { catalog, run, catalogStatus } = useVault();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CardPrinting[]>([]);
@@ -54,6 +64,7 @@ export function CardSearch() {
 
   async function add(printing: CardPrinting) {
     setError(null);
+    if (props.into) return props.into.pick(printing);
     try {
       await run((v) => v.addCopy({ printingId: printing.id, attributes: NEW_COPY }));
     } catch (e) {
@@ -65,8 +76,8 @@ export function CardSearch() {
   return (
     <View style={styles.search}>
       <TextInput
-        accessibilityLabel="Search cards"
-        placeholder="Search cards"
+        accessibilityLabel={label}
+        placeholder={label}
         placeholderTextColor={colors.muted}
         value={query}
         onChangeText={(text) => void search(text)}
@@ -101,7 +112,7 @@ export function CardSearch() {
               <Button
                 label="Add"
                 kind="primary"
-                name={`Add ${card.name} (${card.set.toUpperCase()}) to Unfiled`}
+                name={`Add ${card.name} (${card.set.toUpperCase()}) to ${target}`}
                 onPress={() => void add(card)}
               />
             </View>
@@ -120,7 +131,7 @@ export function CardSearch() {
                     </Text>
                     <Button
                       label="Add"
-                      name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to Unfiled`}
+                      name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to ${target}`}
                       onPress={() => void add(printing)}
                     />
                   </View>

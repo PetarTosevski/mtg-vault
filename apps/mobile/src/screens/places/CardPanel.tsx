@@ -1,18 +1,13 @@
 import { isVaultError } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
-import type { BinderId, BinderPocket, BoxId, CopyId, Location, PrintingId } from "@mtg/protocol";
+import type { BinderId, BinderPocket, BoxId, Location, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "./describe.ts";
+import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
+import type { Removed, WayOut } from "./LeavePanel.tsx";
 import { PocketGrid } from "./PocketGrid.tsx";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
-
-/** A card that just left the collection, for the notice that offers Undo (mtg-i1y.80). */
-export interface Removed {
-  copyId: CopyId;
-  /** What happened, as the notice says it: "Sol Ring taken out (added by mistake)." */
-  text: string;
-}
 
 /**
  * One card (decision mtg-i1y.80): move it to a binder pocket (page by page)
@@ -33,7 +28,7 @@ export function CardPanel(props: {
   const [boxId, setBoxId] = useState<BoxId | null>(null);
   const [page, setPage] = useState(1);
   const [swap, setSwap] = useState<{ pocket: BinderPocket; with: CopyState } | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState<WayOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
 
@@ -55,28 +50,18 @@ export function CardPanel(props: {
     else void attempt(() => vault.moveCopy(copy.id, pocket));
   }
 
-  if (confirming) {
-    const takeOut = async () => {
-      await vault.removeCopy(copy.id, { kind: "mistake" });
-      onRemoved({ copyId: copy.id, text: `${name} taken out (added by mistake).` });
-    };
+  if (leaving) {
     return (
-      <Panel>
-        <Heading>{`Take ${name} out?`}</Heading>
-        <Muted>
-          {`For a card added by mistake: it leaves the collection and never counts as sold or lost.${copy.location.kind === "binder" ? " Its pocket stays empty." : ""}`}
-        </Muted>
-        <Row>
-          <Button
-            label="Take out"
-            name={`Take out ${name}`}
-            kind="danger"
-            onPress={() => void attempt(takeOut)}
-          />
-          <Button label="Back" onPress={() => setConfirming(false)} />
-        </Row>
-        <ErrorText>{error}</ErrorText>
-      </Panel>
+      <LeavePanel
+        copy={copy}
+        name={name}
+        way={leaving}
+        onBack={() => setLeaving(null)}
+        onLeft={(removed) => {
+          onRemoved(removed);
+          onDone();
+        }}
+      />
     );
   }
 
@@ -184,11 +169,14 @@ export function CardPanel(props: {
       ) : null}
       <Muted>Leave the collection</Muted>
       <Row>
-        <Button
-          label="Added by mistake"
-          name={`${name} was added by mistake`}
-          onPress={() => setConfirming(true)}
-        />
+        {WAYS_OUT.map((way) => (
+          <Button
+            key={way.id}
+            label={way.label}
+            name={way.name(name)}
+            onPress={() => setLeaving(way.id)}
+          />
+        ))}
       </Row>
       <Row>
         <Button label="Close" name={`Close ${name}`} onPress={onDone} />

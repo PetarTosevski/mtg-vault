@@ -21,6 +21,8 @@ export interface CopyState {
   readonly location: Location;
   /** Set once the copy left the collection (tracer 7); null while it is owned. */
   readonly gone: CopyGone | null;
+  /** The trade (its event id) that brought the copy in; null for any other way in. */
+  readonly receivedIn: EventId | null;
 }
 
 /** The pocket a copy holds: none once it left the collection (its pocket stays empty, mtg-i1y.39). */
@@ -68,7 +70,8 @@ export function pocketKey(location: Location): string | null {
 export function sameLocation(a: Location, b: Location): boolean {
   switch (a.kind) {
     case "unfiled":
-      return b.kind === "unfiled";
+    case "from-trade":
+      return b.kind === a.kind;
     case "binder":
       return pocketKey(a) === pocketKey(b);
     case "box":
@@ -84,6 +87,7 @@ function fail(code: CollectionErrorCode): never {
 function requirePlace(state: CollectionState, location: Location): void {
   switch (location.kind) {
     case "unfiled":
+    case "from-trade":
       return;
     case "binder":
       if (!state.binders.has(location.binderId)) fail("PLACE_UNKNOWN");
@@ -148,6 +152,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         attributes: event.attributes,
         location: { kind: "unfiled" },
         gone: null,
+        receivedIn: null,
       };
       return {
         ...state,
@@ -199,36 +204,88 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     }
     case "copy.removed": {
       const copy = copyAt(state, event.copyId, event.from);
-      const pockets = new Map(state.pockets);
-      const key = pocketKey(copy.location);
-      if (key !== null) pockets.delete(key);
-      const gone = { by: event.id, why: event.removal };
-      return {
-        ...state,
-        copies: new Map(state.copies).set(copy.id, { ...copy, gone }),
-        pockets,
-        applied,
-      };
+      const next = editable(state);
+      takeOut(next, copy, { by: event.id, why: event.removal });
+      return { ...state, ...next, applied };
     }
     case "copy.restored": {
       const copy = state.copies.get(event.copyId) ?? fail("COPY_NOT_FOUND");
       // Only the removal that took it out can be undone, and only once.
       if (copy.gone?.by !== event.undoes) fail("UNDO_NOT_POSSIBLE");
-      requirePlace(state, event.to);
-      const pockets = new Map(state.pockets);
-      const key = pocketKey(event.to);
-      if (key !== null) {
-        if (pockets.has(key)) fail("POCKET_TAKEN");
-        pockets.set(key, copy.id);
+      const next = editable(state);
+      putBack(state, next, copy, event.to);
+      return { ...state, ...next, applied };
+    }
+    case "trade.made": {
+      const next = editable(state);
+      for (const given of event.gave) {
+        const copy = copyAt({ ...state, ...next }, given.copyId, given.from);
+        takeOut(next, copy, { by: event.id, why: { kind: "traded" } });
       }
-      return {
-        ...state,
-        copies: new Map(state.copies).set(copy.id, { ...copy, location: event.to, gone: null }),
-        pockets,
-        applied,
-      };
+      for (const got of event.received) {
+        if (next.copies.has(got.copyId)) fail("COPY_ALREADY_EXISTS");
+        next.copies.set(got.copyId, {
+          id: got.copyId,
+          printingId: got.printingId,
+          attributes: got.attributes,
+          location: { kind: "from-trade" },
+          gone: null,
+          receivedIn: event.id,
+        });
+      }
+      return { ...state, ...next, applied };
+    }
+    case "trade.undone": {
+      const next = editable(state);
+      // The cards received leave first, so a given card can return to a pocket one of them took.
+      for (const copyId of new Set(event.received)) {
+        const copy = next.copies.get(copyId) ?? fail("COPY_NOT_FOUND");
+        if (copy.receivedIn !== event.undoes || copy.gone) fail("UNDO_NOT_POSSIBLE");
+        takeOut(next, copy, { by: event.id, why: { kind: "trade-undone" } });
+      }
+      for (const given of event.gave) {
+        const copy = next.copies.get(given.copyId) ?? fail("COPY_NOT_FOUND");
+        if (copy.gone?.by !== event.undoes) fail("UNDO_NOT_POSSIBLE");
+        putBack(state, next, copy, given.to);
+      }
+      return { ...state, ...next, applied };
     }
   }
+}
+
+/** Copies of the maps an event changes, to edit before they become the new state. */
+function editable(state: CollectionState): {
+  copies: Map<CopyId, CopyState>;
+  pockets: Map<string, CopyId>;
+} {
+  return { copies: new Map(state.copies), pockets: new Map(state.pockets) };
+}
+
+/** The copy leaves the collection; its pocket stays empty (mtg-i1y.39). */
+function takeOut(
+  next: ReturnType<typeof editable>,
+  copy: CopyState,
+  gone: NonNullable<CopyState["gone"]>,
+): void {
+  const key = pocketKey(copy.location);
+  if (key !== null && next.pockets.get(key) === copy.id) next.pockets.delete(key);
+  next.copies.set(copy.id, { ...copy, gone });
+}
+
+/** A copy that left comes back at `to`, which must exist and, for a pocket, be empty. */
+function putBack(
+  state: CollectionState,
+  next: ReturnType<typeof editable>,
+  copy: CopyState,
+  to: Location,
+): void {
+  requirePlace(state, to);
+  const key = pocketKey(to);
+  if (key !== null) {
+    if (next.pockets.has(key)) fail("POCKET_TAKEN");
+    next.pockets.set(key, copy.id);
+  }
+  next.copies.set(copy.id, { ...copy, location: to, gone: null });
 }
 
 /** An event replay had to skip, and the collection rule it breaks. */

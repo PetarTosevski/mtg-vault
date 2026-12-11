@@ -13,14 +13,24 @@ import { Location } from "./location.ts";
 /** Bump to make the server rebuild every account's rows from its log. */
 export const STORED_COLLECTION_VERSION = 1;
 
-/** How a copy left the collection: the event that took it out, and why. */
-export const CopyGone = z.strictObject({ by: EventId, why: Removal });
+/**
+ * How a copy left the collection: the event that took it out, and why (a
+ * removal, a trade, or the undo of the trade that brought it in).
+ */
+export const CopyGone = z.strictObject({
+  by: EventId,
+  why: z.union([
+    Removal,
+    z.strictObject({ kind: z.literal("traded") }),
+    z.strictObject({ kind: z.literal("trade-undone") }),
+  ]),
+});
 export type CopyGone = z.infer<typeof CopyGone>;
 
 /**
  * One copy and where it is. A copy that left the collection keeps the place
  * it left from (`location`) and says how it left (`gone`); rows written
- * before removals existed have no `gone` and are read as still owned.
+ * before tracer 7 have neither `gone` nor `receivedIn` and read as null.
  */
 export const StoredCopy = z.strictObject({
   schemaVersion: z.literal(1),
@@ -29,6 +39,8 @@ export const StoredCopy = z.strictObject({
   attributes: CopyAttributes,
   location: Location,
   gone: CopyGone.nullable().default(null),
+  /** The trade (its event id) that brought the copy in; null for any other way in. */
+  receivedIn: EventId.nullable().default(null),
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 

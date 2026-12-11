@@ -26,9 +26,10 @@ export const BoxSection = z.strictObject({
 });
 export type BoxSection = z.infer<typeof BoxSection>;
 
-/** Where a copy is (rule 9). Decks and From Trade arrive with their tracers. */
+/** Where a copy is (rule 9). From Trade holds cards received in a trade (mtg-i1y.36). Decks arrive with their tracer. */
 export const Location = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unfiled") }),
+  z.strictObject({ kind: z.literal("from-trade") }),
   BinderPocket,
   BoxSection,
 ]);

@@ -36,4 +36,10 @@ export type {
   SyncTransport,
 } from "./ports.ts";
 export { SyncEngine, type RefusedChange, type SyncDeps, type SyncResult } from "./sync.ts";
-export { COLOUR_SECTIONS, Vault, type AddCopyIntent, type VaultDeps } from "./vault.ts";
+export {
+  COLOUR_SECTIONS,
+  Vault,
+  type AddCopyIntent,
+  type ReceivedCard,
+  type VaultDeps,
+} from "./vault.ts";

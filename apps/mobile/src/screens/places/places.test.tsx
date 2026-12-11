@@ -190,3 +190,111 @@ describe("taking out a card added by mistake (tracer 7a)", () => {
     expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
   });
 });
+
+describe("a card leaves the collection (tracer 7b)", () => {
+  it("records a sale with a price in euros and a buyer, and Undo brings it back", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Sold Sol Ring" }));
+    await user.type(screen.getByLabelText("Price in euros (optional)"), "twelve");
+    await user.press(screen.getByRole("button", { name: "Record sale of Sol Ring" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/like 12\.50/);
+    expect(screen.getByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+
+    await user.clear(screen.getByLabelText("Price in euros (optional)"));
+    await user.type(screen.getByLabelText("Price in euros (optional)"), "12,5");
+    await user.type(screen.getByLabelText("Buyer (optional)"), "Marko");
+    await user.press(screen.getByRole("button", { name: "Record sale of Sol Ring" }));
+
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    expect(screen.getByRole("status")).toHaveTextContent("Sol Ring sold for €12.50 to Marko.");
+    const sale = (await store.readAll()).at(-1);
+    expect(sale).toMatchObject({
+      type: "copy.removed",
+      removal: { kind: "sold", price: { amount: 1250, currency: "EUR" }, buyer: "Marko" },
+    });
+    await user.press(
+      screen.getByRole("button", { name: "Undo: Sol Ring sold for €12.50 to Marko." }),
+    );
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+  });
+
+  it("records a sale with no price or buyer", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Sold Sol Ring" }));
+    await user.press(screen.getByRole("button", { name: "Record sale of Sol Ring" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Sol Ring sold.");
+  });
+
+  it("records a card as lost or damaged", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Sol Ring is lost or damaged" }));
+    await user.press(await screen.findByRole("button", { name: "Record as lost or damaged" }));
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    expect(screen.getByRole("status")).toHaveTextContent("Sol Ring recorded as lost or damaged.");
+  });
+
+  it("trades a card for others, which land in From Trade; Undo reverses the whole trade", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Traded Sol Ring" }));
+    expect(screen.getByRole("button", { name: "Record trade of Sol Ring" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Search cards you got"), "Counterspell");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Counterspell (MH2) to the trade" }),
+    );
+    await user.clear(screen.getByLabelText("Search cards you got"));
+    await user.type(screen.getByLabelText("Search cards you got"), "Lightning Bolt");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Lightning Bolt (LEA) to the trade" }),
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Remove Lightning Bolt (LEA 161) from the trade" }),
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Add Lightning Bolt (LEA) to the trade" }),
+    );
+    await user.press(screen.getByRole("button", { name: "Record trade of Sol Ring" }));
+
+    expect(await screen.findByText("From Trade · 2")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sol Ring traded for Counterspell, Lightning Bolt.",
+    );
+    expect((await store.readAll()).at(-1)?.type).toBe("trade.made");
+
+    await user.press(
+      screen.getByRole("button", {
+        name: "Undo: Sol Ring traded for Counterspell, Lightning Bolt.",
+      }),
+    );
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    expect(screen.queryByText(/From Trade ·/)).toBeNull();
+  });
+
+  it("files a card from From Trade like any other", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Traded Sol Ring" }));
+    await user.type(screen.getByLabelText("Search cards you got"), "Counterspell");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Counterspell (MH2) to the trade" }),
+    );
+    await user.press(screen.getByRole("button", { name: "Record trade of Sol Ring" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Open Counterspell in From Trade" }),
+    );
+    expect(screen.getByText("Now: From Trade")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Unfiled" }));
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    expect(screen.queryByText(/From Trade ·/)).toBeNull();
+  });
+});

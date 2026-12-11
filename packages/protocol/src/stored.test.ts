@@ -25,13 +25,14 @@ const box = {
 
 describe("stored collection rows", () => {
   it("parses a copy, a binder and a box", () => {
-    // A row written before removals existed has no `gone`: read as still owned.
-    expect(StoredCopy.parse(copy)).toEqual({ ...copy, gone: null });
-    const gone = {
+    // A row written before tracer 7 has neither field: still owned, not from a trade.
+    expect(StoredCopy.parse(copy)).toEqual({ ...copy, gone: null, receivedIn: null });
+    const traded = {
       ...copy,
-      gone: { by: "00000000-0000-4000-8000-000000000009", why: { kind: "mistake" } },
+      gone: { by: "00000000-0000-4000-8000-000000000009", why: { kind: "traded" } },
+      receivedIn: "00000000-0000-4000-8000-000000000008",
     };
-    expect(StoredCopy.parse(gone)).toEqual(gone);
+    expect(StoredCopy.parse(traded)).toEqual(traded);
     expect(StoredPlace.parse(box)).toEqual(box);
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     expect(StoredPlace.parse(binder)).toEqual(binder);

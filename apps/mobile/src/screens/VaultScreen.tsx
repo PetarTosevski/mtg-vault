@@ -9,7 +9,7 @@ import { CardImage } from "../card-image.tsx";
 import { useCardNames } from "../use-card-names.ts";
 import { CardSearch } from "./CardSearch.tsx";
 import { CardPanel } from "./places/CardPanel.tsx";
-import type { Removed } from "./places/CardPanel.tsx";
+import type { Removed } from "./places/LeavePanel.tsx";
 import { RefusedNotice } from "./RefusedNotice.tsx";
 import { UndoNotice } from "./UndoNotice.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
@@ -38,6 +38,8 @@ export function VaultScreen() {
 
   const unfiledCards = vault.copiesAt({ kind: "unfiled" });
   const unfiled = unfiledCards.length;
+  // Cards received in trades wait here until filed (decision mtg-i1y.36).
+  const fromTrade = vault.copiesAt({ kind: "from-trade" });
   const countIn = (place: { kind: "binder"; id: BinderId } | { kind: "box"; id: BoxId }) =>
     vault
       .copies()
@@ -63,7 +65,7 @@ export function VaultScreen() {
         <RefusedNotice />
 
         {removed ? (
-          <UndoNotice key={removed.copyId} removed={removed} onClose={() => setRemoved(null)} />
+          <UndoNotice key={removed.key} removed={removed} onClose={() => setRemoved(null)} />
         ) : null}
 
         {opened ? (
@@ -104,6 +106,23 @@ export function VaultScreen() {
               </View>
             ))}
           </View>
+        ) : null}
+
+        {fromTrade.length > 0 ? (
+          <Panel>
+            <Heading>{`From Trade · ${fromTrade.length}`}</Heading>
+            {fromTrade.map((copy) => (
+              <View key={copy.id} style={styles.row}>
+                <CardImage id={copy.printingId} />
+                <Text style={[styles.name, styles.rowText]}>{nameOf(copy.printingId)}</Text>
+                <Button
+                  label="Open"
+                  name={`Open ${nameOf(copy.printingId)} in From Trade`}
+                  onPress={() => setOpened(copy)}
+                />
+              </View>
+            ))}
+          </Panel>
         ) : null}
 
         <CardSearch />

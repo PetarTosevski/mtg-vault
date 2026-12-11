@@ -124,6 +124,63 @@ describe("place and move events", () => {
     expect(VaultEvent.safeParse({ ...removed, removal: undefined }).success).toBe(false);
   });
 
+  it("parses sales (price and buyer optional) and refuses a negative price or blank buyer", () => {
+    const sold = (removal: unknown) => ({
+      ...envelope(7),
+      type: "copy.removed",
+      copyId: id(9),
+      from: { kind: "unfiled" },
+      removal,
+    });
+    const full = { kind: "sold", price: { amount: 1250, currency: "EUR" }, buyer: "Marko" };
+    expect(VaultEvent.parse(sold(full))).toEqual(sold(full));
+    const bare = { kind: "sold", price: null, buyer: null };
+    expect(VaultEvent.parse(sold(bare))).toEqual(sold(bare));
+    const lost = { kind: "lost-or-damaged" };
+    expect(VaultEvent.parse(sold(lost))).toEqual(sold(lost));
+    for (const bad of [
+      { ...full, price: { amount: -5, currency: "EUR" } },
+      { ...full, price: { amount: 12.5, currency: "EUR" } },
+      { ...full, buyer: "  " },
+      { kind: "sold" },
+    ])
+      expect(VaultEvent.safeParse(sold(bad)).success).toBe(false);
+  });
+
+  it("parses trades and their undo, with cards on both sides", () => {
+    const made = {
+      ...envelope(10),
+      type: "trade.made",
+      gave: [{ copyId: id(9), from: pocket(1, 1, 1) }],
+      received: [
+        {
+          copyId: id(11),
+          printingId: "46ca0b66-a000-4483-b916-f5b89e710244",
+          attributes: { finish: "foil", condition: "LP", language: "en" },
+        },
+      ],
+    };
+    const undone = {
+      ...envelope(12),
+      type: "trade.undone",
+      undoes: id(10),
+      gave: [{ copyId: id(9), to: { kind: "unfiled" } }],
+      received: [id(11)],
+    };
+    expect(VaultEvent.parse(made)).toEqual(made);
+    expect(VaultEvent.parse(undone)).toEqual(undone);
+    expect(VaultEvent.safeParse({ ...made, gave: [] }).success).toBe(false);
+    expect(VaultEvent.safeParse({ ...made, received: [] }).success).toBe(false);
+    const moved = {
+      ...envelope(13),
+      type: "copy.moved",
+      copyId: id(11),
+      from: { kind: "from-trade" },
+      to: { kind: "unfiled" },
+    };
+    expect(VaultEvent.parse(moved)).toEqual(moved);
+  });
+
   it("refuses pockets outside 3×3 or before page 1, and boxes with repeated section ids", () => {
     for (const bad of [pocket(0, 1, 1), pocket(1, 4, 1), pocket(1, 1, 0), pocket(1.5, 1, 1)]) {
       const moved = {

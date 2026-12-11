@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
 import { BinderId, BoxId, CopyId, EventId, PrintingId, SectionId } from "./ids.ts";
 import { Location } from "./location.ts";
+import { Money } from "./money.ts";
 
 const envelope = {
   schemaVersion: z.literal(1),
@@ -73,13 +74,23 @@ export const CopiesSwapped = z.strictObject({
 });
 export type CopiesSwapped = z.infer<typeof CopiesSwapped>;
 
+/** Free text naming who bought a card (mtg-i1y.80); people who use the app may come later. */
+export const BuyerName = z.string().trim().min(1).max(80);
+
 /**
- * Why a copy left the collection (decisions mtg-i1y.77, .80). "mistake" is a
- * correction: the copy was never really owned, so it never counts as a sale
- * or a loss. The other ways out arrive with tracer 7b.
+ * Why a copy left the collection (decisions mtg-i1y.77, .40, .80). "mistake"
+ * is a correction: the copy was never really owned, so it never counts as a
+ * sale or a loss. A sale may say what it fetched (never negative) and who
+ * bought it. Trades are their own event (TradeMade).
  */
 export const Removal = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mistake") }),
+  z.strictObject({
+    kind: z.literal("sold"),
+    price: Money.refine((money) => money.amount >= 0, "a price is never negative").nullable(),
+    buyer: BuyerName.nullable(),
+  }),
+  z.strictObject({ kind: z.literal("lost-or-damaged") }),
 ]);
 export type Removal = z.infer<typeof Removal>;
 
@@ -109,6 +120,46 @@ export const CopyRestored = z.strictObject({
 });
 export type CopyRestored = z.infer<typeof CopyRestored>;
 
+/** At most this many cards on either side of one trade. */
+export const MAX_TRADE_CARDS = 100;
+
+/**
+ * A trade (decisions mtg-i1y.40, .80): the copies given leave the collection
+ * from where the device saw them, and the copies received enter it in From
+ * Trade, linked to this trade by its event id. One event, so a trade is
+ * never half recorded.
+ */
+export const TradeMade = z.strictObject({
+  ...envelope,
+  type: z.literal("trade.made"),
+  gave: z
+    .array(z.strictObject({ copyId: CopyId, from: Location }))
+    .min(1)
+    .max(MAX_TRADE_CARDS),
+  received: z
+    .array(z.strictObject({ copyId: CopyId, printingId: PrintingId, attributes: CopyAttributes }))
+    .min(1)
+    .max(MAX_TRADE_CARDS),
+});
+export type TradeMade = z.infer<typeof TradeMade>;
+
+/**
+ * Undo of a trade (mtg-i1y.80): the copies given come back, each at its `to`
+ * (where it was, or Unfiled if its pocket was filled), and the copies
+ * received leave again. `undoes` is the trade's event id.
+ */
+export const TradeUndone = z.strictObject({
+  ...envelope,
+  type: z.literal("trade.undone"),
+  undoes: EventId,
+  gave: z
+    .array(z.strictObject({ copyId: CopyId, to: Location }))
+    .min(1)
+    .max(MAX_TRADE_CARDS),
+  received: z.array(CopyId).min(1).max(MAX_TRADE_CARDS),
+});
+export type TradeUndone = z.infer<typeof TradeUndone>;
+
 /** Every event in the collection log (rule 8). Readers dispatch on `type` and `schemaVersion` (rule 7). */
 export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
@@ -118,5 +169,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   CopiesSwapped,
   CopyRemoved,
   CopyRestored,
+  TradeMade,
+  TradeUndone,
 ]);
 export type VaultEvent = z.infer<typeof VaultEvent>;

@@ -25,6 +25,12 @@ export interface AddCopyIntent {
   to?: Location;
 }
 
+/** A card received in a trade: which printing, and the copy's details. */
+export interface ReceivedCard {
+  printingId: PrintingId;
+  attributes: CopyAttributes;
+}
+
 /** The colour sections a box can be created with (decision mtg-i1y.71), in divider order. */
 export const COLOUR_SECTIONS = [
   "White",
@@ -158,6 +164,61 @@ export class Vault {
         to,
       });
       return to;
+    });
+  }
+
+  /**
+   * A trade (decision mtg-i1y.80): the copies given leave from where this
+   * device sees them; the cards received come in, in From Trade, linked to the
+   * trade. Returns the trade's id, for `undoTrade`.
+   */
+  trade(gave: readonly CopyId[], received: readonly ReceivedCard[]): Promise<EventId> {
+    return this.#serial(async () => {
+      const incoming = [];
+      for (const card of received) {
+        const printing = await this.#deps.catalog.getPrinting(card.printingId);
+        if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+        incoming.push({
+          copyId: CopyId.parse(this.#deps.ids.next()),
+          printingId: printing.id,
+          attributes: card.attributes,
+        });
+      }
+      const envelope = this.#envelope();
+      await this.#commit({
+        ...envelope,
+        type: "trade.made",
+        gave: gave.map((copyId) => ({ copyId, from: this.whereIs(copyId) })),
+        received: incoming,
+      });
+      return envelope.id;
+    });
+  }
+
+  /**
+   * Undoes a trade (mtg-i1y.80): the copies given come back where they were
+   * (or Unfiled, if a pocket was filled meanwhile) and the cards received leave.
+   */
+  undoTrade(tradeId: EventId): Promise<void> {
+    return this.#serial(async () => {
+      const all = [...this.#state.copies.values()];
+      const gave = all.filter((copy) => copy.gone?.by === tradeId);
+      const received = all.filter((copy) => copy.receivedIn === tradeId && !copy.gone);
+      if (gave.length === 0 || received.length === 0) throw new VaultError("UNDO_NOT_POSSIBLE");
+      // Pockets the received cards hold are free again once they leave.
+      const freed = new Set(received.map((copy) => pocketKey(copy.location)));
+      const taken = (key: string | null) =>
+        key !== null && this.#state.pockets.has(key) && !freed.has(key);
+      await this.#commit({
+        ...this.#envelope(),
+        type: "trade.undone",
+        undoes: tradeId,
+        gave: gave.map((copy) => ({
+          copyId: copy.id,
+          to: taken(pocketKey(copy.location)) ? { kind: "unfiled" as const } : copy.location,
+        })),
+        received: received.map((copy) => copy.id),
+      });
     });
   }
 

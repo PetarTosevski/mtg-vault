@@ -1,11 +1,13 @@
 import type { Vault } from "@mtg/core";
 import type { Location } from "@mtg/protocol";
 
-/** A location as people say it: "Rares, page 3, row 1, column 2", "Bulk, Blue", "Unfiled" (rule C6). */
+/** A location as people say it: "Rares, page 3, row 1, column 2", "Bulk, Blue", "Unfiled", "From Trade" (rule C6). */
 export function describeLocation(vault: Vault, location: Location): string {
   switch (location.kind) {
     case "unfiled":
       return "Unfiled";
+    case "from-trade":
+      return "From Trade";
     case "binder": {
       const name = vault.binders().find((b) => b.id === location.binderId)?.name ?? "A binder";
       return `${name}, page ${location.page}, row ${location.row}, column ${location.column}`;

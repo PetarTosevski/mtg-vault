@@ -208,3 +208,141 @@ function event(body: Record<string, unknown>): VaultEvent {
     ...body,
   });
 }
+
+describe("a card leaves the collection: Sold, Lost/damaged (tracer 7b)", () => {
+  it("records a sale with an optional price in euros and buyer, or neither", async () => {
+    const { store, vault, add } = await setup();
+    const sold = await add();
+    const plain = await add();
+    const price = { amount: 1250, currency: "EUR" };
+    await vault.removeCopy(sold, { kind: "sold", price, buyer: "Marko" });
+    await vault.removeCopy(plain, { kind: "sold", price: null, buyer: null });
+    expect(vault.copies()).toEqual([]);
+    expect(vault.copy(sold)?.gone?.why).toEqual({ kind: "sold", price, buyer: "Marko" });
+    const removals = (await store.readAll()).filter((e) => e.type === "copy.removed");
+    expect(removals).toHaveLength(2);
+  });
+
+  it("refuses a negative price and an empty buyer name", async () => {
+    const { vault, add } = await setup();
+    const copy = await add();
+    const price = { amount: -1, currency: "EUR" };
+    await expect(vault.removeCopy(copy, { kind: "sold", price, buyer: null })).rejects.toThrow();
+    await expect(
+      vault.removeCopy(copy, { kind: "sold", price: null, buyer: "  " }),
+    ).rejects.toThrow();
+    expect(vault.copies()).toHaveLength(1);
+  });
+
+  it("records a card as lost or damaged, and Undo brings it back", async () => {
+    const { vault, add } = await setup();
+    const copy = await add();
+    await vault.removeCopy(copy, { kind: "lost-or-damaged" });
+    expect(vault.copies()).toEqual([]);
+    await vault.undoRemoval(copy);
+    expect(vault.whereIs(copy)).toEqual(unfiled);
+  });
+});
+
+describe("trades (tracer 7b)", () => {
+  const fromTrade: Location = { kind: "from-trade" };
+  const other = fixturePrintings[1]!;
+
+  it("gives a card and receives others into From Trade, linked to the trade", async () => {
+    const { store, vault, add } = await setup();
+    const binder = await vault.createBinder("Rares");
+    const given = await add(pocket(binder, 1, 1, 1));
+    const trade = await vault.trade(
+      [given],
+      [
+        { printingId: other.id, attributes: nm },
+        { printingId: sol.id, attributes: nm },
+      ],
+    );
+    expect(vault.copy(given)?.gone).toEqual({ by: trade, why: { kind: "traded" } });
+    expect(vault.occupantOf(pocket(binder, 1, 1, 1) as never)).toBeUndefined();
+    const received = vault.copiesAt(fromTrade);
+    expect(received.map((c) => c.printingId).sort()).toEqual([other.id, sol.id].sort());
+    expect(received.every((c) => c.receivedIn === trade)).toBe(true);
+    const events = await store.readAll();
+    expect(events.filter((e) => e.type === "trade.made")).toHaveLength(1);
+  });
+
+  it("refuses a trade with a card that already left, or an unknown printing, and writes nothing", async () => {
+    const { store, vault, add } = await setup();
+    const copy = await add();
+    await vault.removeCopy(copy, mistake);
+    const before = (await store.readAll()).length;
+    await expect(vault.trade([copy], [{ printingId: sol.id, attributes: nm }])).rejects.toSatisfy(
+      code("COPY_GONE"),
+    );
+    const kept = await add();
+    await expect(
+      vault.trade(
+        [kept],
+        [{ printingId: "00000000-0000-4000-8000-00000000dead" as never, attributes: nm }],
+      ),
+    ).rejects.toSatisfy(code("PRINTING_UNKNOWN"));
+    expect((await store.readAll()).length).toBe(before + 1);
+  });
+
+  it("undoes a trade: the card given returns to its pocket, the cards received leave", async () => {
+    const { vault, add } = await setup();
+    const binder = await vault.createBinder("Rares");
+    const given = await add(pocket(binder, 1, 1, 1));
+    const trade = await vault.trade([given], [{ printingId: other.id, attributes: nm }]);
+    // A received card was filed meanwhile, into the very pocket the given card left.
+    const [got] = vault.copiesAt(fromTrade);
+    await vault.moveCopy(got!.id, pocket(binder, 1, 1, 1));
+
+    await vault.undoTrade(trade);
+    expect(vault.whereIs(given)).toEqual(pocket(binder, 1, 1, 1));
+    expect(vault.copies().map((c) => c.id)).toEqual([given]);
+    await expect(vault.undoTrade(trade)).rejects.toSatisfy(code("UNDO_NOT_POSSIBLE"));
+  });
+
+  it("returns a given card to Unfiled when another card took its pocket", async () => {
+    const { vault, add } = await setup();
+    const binder = await vault.createBinder("Rares");
+    const given = await add(pocket(binder, 1, 1, 1));
+    const trade = await vault.trade([given], [{ printingId: other.id, attributes: nm }]);
+    const filler = await add(pocket(binder, 1, 1, 1));
+    await vault.undoTrade(trade);
+    expect(vault.whereIs(given)).toEqual(unfiled);
+    expect(vault.whereIs(filler)).toEqual(pocket(binder, 1, 1, 1));
+  });
+
+  it("refuses an undo naming a card the trade did not bring in", async () => {
+    const { store, vault, add } = await setup();
+    const given = await add();
+    const bystander = await add();
+    const trade = await vault.trade([given], [{ printingId: other.id, attributes: nm }]);
+    const { state } = replay(await store.readAll());
+    const { skipped } = replay(
+      [
+        event({
+          type: "trade.undone",
+          undoes: trade,
+          gave: [{ copyId: given, to: unfiled }],
+          received: [bystander],
+        }),
+      ],
+      state,
+    );
+    expect(skipped.map((s) => s.code)).toEqual(["UNDO_NOT_POSSIBLE"]);
+  });
+
+  it("loads every card on both sides of a trade, and the places they leave or return to", () => {
+    const need = footprint([
+      event({
+        type: "trade.made",
+        gave: [{ copyId: ids.copy, from: pocket(ids.binder, 1, 1, 1) }],
+        received: [
+          { copyId: "00000000-0000-4000-8000-0000000000c2", printingId: sol.id, attributes: nm },
+        ],
+      }),
+    ]);
+    expect(need.copies.size).toBe(2);
+    expect([...need.binders]).toEqual([ids.binder]);
+  });
+});

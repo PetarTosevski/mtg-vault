@@ -243,6 +243,48 @@ describe("events.push: places and moves (tracer 5)", () => {
     });
   });
 
+  const tradeMade = (n: number, gave: { copy: number; from: unknown }[], received: number[]) => ({
+    ...envelope(n),
+    type: "trade.made",
+    gave: gave.map((g) => ({ copyId: event(g.copy).copyId, from: g.from })),
+    received: received.map((r) => ({
+      copyId: event(r).copyId,
+      printingId: "46ca0b66-a000-4483-b916-f5b89e710244",
+      attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+    })),
+  });
+
+  it("records a trade into From Trade, refuses one giving a card that left, and undoes it (tracer 7b)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, {
+      events: [binder, event(1), event(2), moved(20, 1, unfiled, pocket), removed(21, 2, unfiled)],
+    });
+    const result = await as.mutation(api.events.push, {
+      events: [
+        tradeMade(30, [{ copy: 1, from: pocket }], [5, 6]),
+        tradeMade(31, [{ copy: 2, from: unfiled }], [7]),
+      ],
+    });
+    expect(result).toEqual({ stored: 1, refused: [{ eventId: id(30 + 1), code: "COPY_GONE" }] });
+    const rows = await t.run((ctx) => ctx.db.query("copies").collect());
+    const received = rows.filter(
+      (row) => (JSON.parse(row.body) as { receivedIn: string | null }).receivedIn === id(30),
+    );
+    expect(received).toHaveLength(2);
+
+    const undo = {
+      ...envelope(32),
+      type: "trade.undone",
+      undoes: id(30),
+      gave: [{ copyId: event(1).copyId, to: pocket }],
+      received: [event(5).copyId, event(6).copyId],
+    };
+    expect(await as.mutation(api.events.push, { events: [undo] })).toEqual(stored(1));
+    const after = await t.run((ctx) => ctx.db.query("copies").collect());
+    expect(after.filter((row) => row.pocket === `${id(100)}:3:2:1`)).toHaveLength(1);
+  });
+
   it("checks a pushed event once, however often it is pushed", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

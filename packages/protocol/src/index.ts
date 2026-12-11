@@ -5,12 +5,16 @@ export { Condition, CopyAttributes, Finish, Language } from "./copy.ts";
 export {
   BinderCreated,
   BoxCreated,
+  BuyerName,
+  MAX_TRADE_CARDS,
   CopiesSwapped,
   CopyAdded,
   CopyMoved,
   CopyRemoved,
   CopyRestored,
   Removal,
+  TradeMade,
+  TradeUndone,
   VaultEvent,
 } from "./events.ts";
 export { BinderId, BoxId, CopyId, EventId, OracleId, PrintingId, SectionId } from "./ids.ts";
