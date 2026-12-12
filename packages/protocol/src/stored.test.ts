@@ -36,6 +36,8 @@ describe("stored collection rows", () => {
     expect(StoredPlace.parse(box)).toEqual(box);
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     expect(StoredPlace.parse(binder)).toEqual(binder);
+    const deck = { schemaVersion: 1, kind: "deck", id: box.id, name: "Azula", format: "modern" };
+    expect(StoredPlace.parse(deck)).toEqual(deck);
   });
 
   it("rejects other versions, extra fields and bad places", () => {
@@ -45,6 +47,6 @@ describe("stored collection rows", () => {
     expect(
       StoredPlace.safeParse({ ...box, sections: [box.sections[0], box.sections[0]] }).success,
     ).toBe(false);
-    expect(StoredPlace.safeParse({ ...box, kind: "deck" }).success).toBe(false);
+    expect(StoredPlace.safeParse({ ...box, kind: "shelf" }).success).toBe(false);
   });
 });

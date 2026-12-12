@@ -172,6 +172,7 @@ describe("checking removals against stored rows (the server)", () => {
       copies: state.copies.values(),
       binders: state.binders.values(),
       boxes: [],
+      decks: [],
     });
     expect(rows.pockets.size).toBe(0);
     expect(rows.copies.get(copy)?.gone).not.toBeNull();

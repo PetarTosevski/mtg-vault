@@ -3,9 +3,11 @@ export type {
   BoxState,
   CollectionState,
   CopyState,
+  DeckState,
   SkippedEvent,
 } from "./collection.ts";
 export { heldPocket, pocketKey, replay } from "./collection.ts";
+export { DECK_SIZES, type DeckSize } from "./decks.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";

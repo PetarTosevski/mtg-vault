@@ -8,6 +8,8 @@ export function describeLocation(vault: Vault, location: Location): string {
       return "Unfiled";
     case "from-trade":
       return "From Trade";
+    case "deck":
+      return vault.decks().find((d) => d.id === location.deckId)?.name ?? "A deck";
     case "binder": {
       const name = vault.binders().find((b) => b.id === location.binderId)?.name ?? "A binder";
       return `${name}, page ${location.page}, row ${location.row}, column ${location.column}`;

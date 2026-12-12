@@ -103,6 +103,27 @@ describe("place and move events", () => {
     for (const event of events) expect(VaultEvent.parse(event)).toEqual(event);
   });
 
+  it("parses deck.created and a move into a deck, and refuses an unknown format", () => {
+    const created = {
+      ...envelope(20),
+      type: "deck.created",
+      deckId: id(400),
+      name: "Azula",
+      format: "commander",
+    };
+    const moved = {
+      ...envelope(21),
+      type: "copy.moved",
+      copyId: id(9),
+      from: { kind: "unfiled" },
+      to: { kind: "deck", deckId: id(400) },
+    };
+    expect(VaultEvent.parse(created)).toEqual(created);
+    expect(VaultEvent.parse(moved)).toEqual(moved);
+    expect(VaultEvent.safeParse({ ...created, format: "chess" }).success).toBe(false);
+    expect(VaultEvent.safeParse({ ...created, name: " " }).success).toBe(false);
+  });
+
   it("parses copy.removed and copy.restored, and refuses unknown ways out", () => {
     const removed = {
       ...envelope(7),

@@ -1,11 +1,19 @@
-import { BinderId, BoxId, CopyId, EventId, SectionId, VaultEvent } from "@mtg/protocol";
-import type { BinderPocket, CopyAttributes, Location, PrintingId, Removal } from "@mtg/protocol";
+import { BinderId, BoxId, CopyId, DeckId, EventId, SectionId, VaultEvent } from "@mtg/protocol";
+import type {
+  BinderPocket,
+  CopyAttributes,
+  DeckFormat,
+  Location,
+  PrintingId,
+  Removal,
+} from "@mtg/protocol";
 import { applyEvent, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
   BinderState,
   BoxState,
   CollectionState,
   CopyState,
+  DeckState,
   SkippedEvent,
 } from "./collection.ts";
 import { VaultError } from "./errors.ts";
@@ -111,6 +119,15 @@ export class Vault {
       }));
       await this.#commit({ ...this.#envelope(), type: "box.created", boxId, name, sections });
       return boxId;
+    });
+  }
+
+  /** A built deck (mtg-i1y.28): a place for real copies, in a format. */
+  createDeck(name: string, format: DeckFormat): Promise<DeckId> {
+    return this.#serial(async () => {
+      const deckId = DeckId.parse(this.#deps.ids.next());
+      await this.#commit({ ...this.#envelope(), type: "deck.created", deckId, name, format });
+      return deckId;
     });
   }
 
@@ -256,6 +273,10 @@ export class Vault {
 
   boxes(): BoxState[] {
     return [...this.#state.boxes.values()];
+  }
+
+  decks(): DeckState[] {
+    return [...this.#state.decks.values()];
   }
 
   /** The last page of a binder that holds a card (0 for an empty binder). */

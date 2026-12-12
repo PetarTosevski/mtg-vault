@@ -4,6 +4,8 @@ import type {
   CopyAttributes,
   CopyGone,
   CopyId,
+  DeckFormat,
+  DeckId,
   EventId,
   Location,
   PrintingId,
@@ -42,11 +44,18 @@ export interface BoxState {
   readonly sections: readonly { readonly id: SectionId; readonly name: string }[];
 }
 
+export interface DeckState {
+  readonly id: DeckId;
+  readonly name: string;
+  readonly format: DeckFormat;
+}
+
 /** Where every copy is, derived from the event log (rule 8, D4). */
 export interface CollectionState {
   readonly copies: ReadonlyMap<CopyId, CopyState>;
   readonly binders: ReadonlyMap<BinderId, BinderState>;
   readonly boxes: ReadonlyMap<BoxId, BoxState>;
+  readonly decks: ReadonlyMap<DeckId, DeckState>;
   /** Which copy is in each binder pocket (`pocketKey`): one copy per pocket (D5). */
   readonly pockets: ReadonlyMap<string, CopyId>;
   readonly applied: ReadonlySet<EventId>;
@@ -56,6 +65,7 @@ export const emptyCollection: CollectionState = {
   copies: new Map(),
   binders: new Map(),
   boxes: new Map(),
+  decks: new Map(),
   pockets: new Map(),
   applied: new Set(),
 };
@@ -76,6 +86,8 @@ export function sameLocation(a: Location, b: Location): boolean {
       return pocketKey(a) === pocketKey(b);
     case "box":
       return b.kind === "box" && a.boxId === b.boxId && a.sectionId === b.sectionId;
+    case "deck":
+      return b.kind === "deck" && a.deckId === b.deckId;
   }
 }
 
@@ -83,7 +95,7 @@ function fail(code: CollectionErrorCode): never {
   throw new VaultError(code);
 }
 
-/** Refuses a place that does not exist: an unknown binder, box or section (or a section in a box without sections). */
+/** Refuses a place that does not exist: an unknown binder, box, section or deck (or a section in a box without sections). */
 function requirePlace(state: CollectionState, location: Location): void {
   switch (location.kind) {
     case "unfiled":
@@ -91,6 +103,9 @@ function requirePlace(state: CollectionState, location: Location): void {
       return;
     case "binder":
       if (!state.binders.has(location.binderId)) fail("PLACE_UNKNOWN");
+      return;
+    case "deck":
+      if (!state.decks.has(location.deckId)) fail("PLACE_UNKNOWN");
       return;
     case "box": {
       const box = state.boxes.get(location.boxId) ?? fail("PLACE_UNKNOWN");
@@ -180,6 +195,17 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           id: event.boxId,
           name: event.name,
           sections: event.sections,
+        }),
+        applied,
+      };
+    case "deck.created":
+      if (state.decks.has(event.deckId)) fail("PLACE_ALREADY_EXISTS");
+      return {
+        ...state,
+        decks: new Map(state.decks).set(event.deckId, {
+          id: event.deckId,
+          name: event.name,
+          format: event.format,
         }),
         applied,
       };

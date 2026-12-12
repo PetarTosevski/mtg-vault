@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BinderId, BoxId, SectionId } from "./ids.ts";
+import { BinderId, BoxId, DeckId, SectionId } from "./ids.ts";
 
 /** Pockets per binder page: 3 rows by 3 columns (decision mtg-i1y.69). */
 export const BINDER_ROWS = 3;
@@ -26,11 +26,13 @@ export const BoxSection = z.strictObject({
 });
 export type BoxSection = z.infer<typeof BoxSection>;
 
-/** Where a copy is (rule 9). From Trade holds cards received in a trade (mtg-i1y.36). Decks arrive with their tracer. */
+/** Where a copy is (rule 9). From Trade holds cards received in a trade (mtg-i1y.36). */
 export const Location = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unfiled") }),
   z.strictObject({ kind: z.literal("from-trade") }),
   BinderPocket,
   BoxSection,
+  // A built deck holds real copies (mtg-i1y.28).
+  z.strictObject({ kind: z.literal("deck"), deckId: DeckId }),
 ]);
 export type Location = z.infer<typeof Location>;

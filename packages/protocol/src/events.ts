@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
-import { BinderId, BoxId, CopyId, EventId, PrintingId, SectionId } from "./ids.ts";
+import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, SectionId } from "./ids.ts";
 import { Location } from "./location.ts";
 import { Money } from "./money.ts";
 
@@ -49,6 +49,29 @@ export const BoxCreated = z.strictObject({
   sections: BoxSections,
 });
 export type BoxCreated = z.infer<typeof BoxCreated>;
+
+/** The formats a deck can be created in (decision mtg-i1y.81); casual has no rules. */
+export const DeckFormat = z.enum([
+  "commander",
+  "standard",
+  "modern",
+  "pauper",
+  "vintage",
+  "oathbreaker",
+  "limited",
+  "casual",
+]);
+export type DeckFormat = z.infer<typeof DeckFormat>;
+
+/** The user created a built deck: a place for real copies (mtg-i1y.28), in a format (mtg-i1y.29). */
+export const DeckCreated = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.created"),
+  deckId: DeckId,
+  name: PlaceName,
+  format: DeckFormat,
+});
+export type DeckCreated = z.infer<typeof DeckCreated>;
 
 /**
  * A copy moved from one place to another. `from` records where the device saw
@@ -165,6 +188,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
   BinderCreated,
   BoxCreated,
+  DeckCreated,
   CopyMoved,
   CopiesSwapped,
   CopyRemoved,

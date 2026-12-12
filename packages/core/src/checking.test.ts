@@ -53,6 +53,7 @@ function load(full: ReturnType<typeof replay>["state"], events: VaultEvent[]) {
     copies,
     binders: [...need.binders].flatMap((id) => full.binders.get(id) ?? []),
     boxes: [...need.boxes].flatMap((id) => full.boxes.get(id) ?? []),
+    decks: [...need.decks].flatMap((id) => full.decks.get(id) ?? []),
   });
 }
 
@@ -73,6 +74,7 @@ describe("checking events against part of the collection", () => {
       copies: full.copies.values(),
       binders: full.binders.values(),
       boxes: full.boxes.values(),
+      decks: full.decks.values(),
     });
     expect(rebuilt.pockets).toEqual(full.pockets);
     expect(rebuilt.pockets.get(pocketKey(at(2)) ?? "")).toBe(cards[1]);

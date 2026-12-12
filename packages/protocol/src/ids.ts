@@ -24,6 +24,10 @@ export type BinderId = z.infer<typeof BinderId>;
 export const BoxId = z.uuid().brand<"BoxId">();
 export type BoxId = z.infer<typeof BoxId>;
 
+/** A deck the user created. */
+export const DeckId = z.uuid().brand<"DeckId">();
+export type DeckId = z.infer<typeof DeckId>;
+
 /** A section (divider) inside a box. */
 export const SectionId = z.uuid().brand<"SectionId">();
 export type SectionId = z.infer<typeof SectionId>;

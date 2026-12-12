@@ -54,6 +54,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "copy.added":
     case "binder.created":
     case "box.created":
+    case "deck.created":
       return [];
   }
 }
@@ -74,7 +75,7 @@ function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string
     case "POCKET_TAKEN":
       return `${what}: another device had already filled that pocket.`;
     case "PLACE_UNKNOWN":
-      return `${what}: that binder or box isn't in your collection.`;
+      return `${what}: that binder, box or deck isn't in your collection.`;
     case "COPY_GONE":
       return `${what}: another device had already taken it out of the collection.`;
     case "UNDO_NOT_POSSIBLE":
@@ -107,6 +108,7 @@ function changeOf(event: RefusedChange["event"], cardName: (id: CopyId) => strin
     case "copy.added":
     case "binder.created":
     case "box.created":
+    case "deck.created":
       return null;
   }
 }

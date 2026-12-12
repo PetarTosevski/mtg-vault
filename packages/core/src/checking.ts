@@ -1,6 +1,6 @@
-import type { BinderId, BoxId, CopyId, Location, VaultEvent } from "@mtg/protocol";
+import type { BinderId, BoxId, CopyId, DeckId, Location, VaultEvent } from "@mtg/protocol";
 import { emptyCollection, heldPocket, pocketKey } from "./collection.ts";
-import type { BinderState, BoxState, CollectionState, CopyState } from "./collection.ts";
+import type { BinderState, BoxState, CollectionState, CopyState, DeckState } from "./collection.ts";
 
 /*
  * Checking events against part of the collection (tracer 5b). The server keeps
@@ -16,6 +16,7 @@ export interface Footprint {
   readonly copies: ReadonlySet<CopyId>;
   readonly binders: ReadonlySet<BinderId>;
   readonly boxes: ReadonlySet<BoxId>;
+  readonly decks: ReadonlySet<DeckId>;
   /** Pocket keys (`pocketKey`) whose occupant, if any, must be loaded. */
   readonly pockets: ReadonlySet<string>;
 }
@@ -29,6 +30,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
   const copies = new Set<CopyId>();
   const binders = new Set<BinderId>();
   const boxes = new Set<BoxId>();
+  const decks = new Set<DeckId>();
   const pockets = new Set<string>();
   const place = (location: Location) => {
     switch (location.kind) {
@@ -41,6 +43,9 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         return;
       case "box":
         boxes.add(location.boxId);
+        return;
+      case "deck":
+        decks.add(location.deckId);
         return;
     }
   };
@@ -55,6 +60,9 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         break;
       case "box.created":
         boxes.add(event.boxId);
+        break;
+      case "deck.created":
+        decks.add(event.deckId);
         break;
       case "copy.moved":
         copies.add(event.copyId);
@@ -91,14 +99,15 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         break;
     }
   }
-  return { copies, binders, boxes, pockets };
+  return { copies, binders, boxes, decks, pockets };
 }
 
-/** The rows a collection is kept as: every copy, binder and box (or some of them). */
+/** The rows a collection is kept as: every copy, binder, box and deck (or some of them). */
 export interface CollectionRows {
   readonly copies: Iterable<CopyState>;
   readonly binders: Iterable<BinderState>;
   readonly boxes: Iterable<BoxState>;
+  readonly decks: Iterable<DeckState>;
 }
 
 /**
@@ -119,6 +128,7 @@ export function collectionOf(rows: CollectionRows): CollectionState {
     pockets,
     binders: new Map([...rows.binders].map((binder) => [binder.id, binder])),
     boxes: new Map([...rows.boxes].map((box) => [box.id, box])),
+    decks: new Map([...rows.decks].map((deck) => [deck.id, deck])),
   };
 }
 
@@ -134,5 +144,6 @@ export function changedSince(before: CollectionState, after: CollectionState): C
     copies: changed(before.copies, after.copies),
     binders: changed(before.binders, after.binders),
     boxes: changed(before.boxes, after.boxes),
+    decks: changed(before.decks, after.decks),
   };
 }

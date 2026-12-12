@@ -298,3 +298,56 @@ describe("a card leaves the collection (tracer 7b)", () => {
     expect(screen.queryByText(/From Trade ·/)).toBeNull();
   });
 });
+
+async function createDeck(user: ReturnType<typeof userEvent.setup>, format: string, name: string) {
+  await user.press(await screen.findByRole("button", { name: "New deck" }));
+  expect(screen.queryByLabelText("Deck name")).toBeNull(); // the format comes first
+  await user.press(screen.getByRole("button", { name: format }));
+  await user.type(screen.getByLabelText("Deck name"), name);
+  await user.press(screen.getByRole("button", { name: "Create deck" }));
+}
+
+describe("built decks (tracer 8)", () => {
+  it("finds owned cards with their place, and one tap brings one in", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(2);
+    await createDeck(user, "Modern", "Burn");
+    expect(await screen.findByText("Modern · 0/60")).toBeOnTheScreen();
+
+    await user.type(screen.getByLabelText("Search cards you own"), "sol");
+    expect(await screen.findByText("Sol Ring ×2")).toBeOnTheScreen();
+    const add = { name: "Add Sol Ring from Unfiled to Burn" };
+    await user.press(screen.getByRole("button", add));
+    expect(await screen.findByText("Modern · 1/60")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", add));
+    expect(await screen.findByText("Modern · 2/60")).toBeOnTheScreen();
+    expect(screen.getByText("You own no other cards matching “sol”.")).toBeOnTheScreen();
+    const moves = (await store.readAll()).filter((e) => e.type === "copy.moved");
+    expect(new Set(moves.map((e) => e.copyId)).size).toBe(2);
+  });
+
+  it("moves a card into a deck and back out from its panel", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await createDeck(user, "Commander", "Azula");
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Into deck Azula" }));
+    expect(await screen.findByText("Commander · 1/99 plus the commander")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Open Sol Ring in Azula" }));
+    expect(screen.getByText("Now: Azula")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Into deck Azula" })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Unfiled" }));
+    expect(await screen.findByText("No cards in this deck yet.")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+  });
+
+  it("shows a plain count for a casual deck", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(0);
+    await createDeck(user, "Casual", "Kitchen table");
+    expect(await screen.findByText("Casual · 0 cards")).toBeOnTheScreen();
+  });
+});

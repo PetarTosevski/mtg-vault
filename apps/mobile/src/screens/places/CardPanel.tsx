@@ -11,7 +11,7 @@ import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
 
 /**
  * One card (decision mtg-i1y.80): move it to a binder pocket (page by page)
- * or a box section, or take it out of the collection. A taken pocket offers a
+ * a box section or a deck, or take it out of the collection. A taken pocket offers a
  * swap (mtg-i1y.70); taking out asks first, then the notice offers Undo.
  */
 export function CardPanel(props: {
@@ -24,6 +24,9 @@ export function CardPanel(props: {
   const { vault, run } = useVault();
   const binders = vault.binders();
   const boxes = vault.boxes();
+  const decks = vault
+    .decks()
+    .filter((d) => !(copy.location.kind === "deck" && copy.location.deckId === d.id));
   const [binderId, setBinderId] = useState<BinderId | null>(binders[0]?.id ?? null);
   const [boxId, setBoxId] = useState<BoxId | null>(null);
   const [page, setPage] = useState(1);
@@ -93,8 +96,8 @@ export function CardPanel(props: {
       <Heading>{name}</Heading>
       <Muted>{`Now: ${describeLocation(vault, copy.location)}`}</Muted>
       <Muted>Move to</Muted>
-      {binders.length === 0 && boxes.length === 0 ? (
-        <Muted>Create a binder or a box first.</Muted>
+      {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (
+        <Muted>Create a binder, a box or a deck first.</Muted>
       ) : null}
       <Row>
         {binders.map((b) => (
@@ -117,6 +120,14 @@ export function CardPanel(props: {
               setBoxId(b.id);
               setBinderId(null);
             }}
+          />
+        ))}
+        {decks.map((d) => (
+          <Button
+            key={d.id}
+            label={d.name}
+            name={`Into deck ${d.name}`}
+            onPress={() => moveTo({ kind: "deck", deckId: d.id })}
           />
         ))}
         {copy.location.kind !== "unfiled" ? (

@@ -1,5 +1,5 @@
 import type { CopyState } from "@mtg/core";
-import type { BinderId, BoxId } from "@mtg/protocol";
+import type { BinderId, BoxId, DeckId } from "@mtg/protocol";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,6 +8,8 @@ import { useAccount } from "../account-context.tsx";
 import { CardImage } from "../card-image.tsx";
 import { useCardNames } from "../use-card-names.ts";
 import { CardSearch } from "./CardSearch.tsx";
+import { DeckView } from "./decks/DeckView.tsx";
+import { NewDeck } from "./decks/NewDeck.tsx";
 import { CardPanel } from "./places/CardPanel.tsx";
 import type { Removed } from "./places/LeavePanel.tsx";
 import { RefusedNotice } from "./RefusedNotice.tsx";
@@ -17,7 +19,11 @@ import { BinderView, BoxView } from "./places/PlaceView.tsx";
 import { Button, Heading, Muted, Panel, Row } from "./places/ui.tsx";
 import { useVault } from "../vault-context.tsx";
 
-type Open = { kind: "binder"; id: BinderId } | { kind: "box"; id: BoxId } | null;
+type Open =
+  | { kind: "binder"; id: BinderId }
+  | { kind: "box"; id: BoxId }
+  | { kind: "deck"; id: DeckId }
+  | null;
 
 /**
  * Collection home (canvas "Mobile · Collection home"). Unfiled and its cards,
@@ -29,6 +35,7 @@ export function VaultScreen() {
   const { vault } = useVault();
 
   const [creating, setCreating] = useState(false);
+  const [creatingDeck, setCreatingDeck] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [opened, setOpened] = useState<CopyState | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
@@ -48,6 +55,8 @@ export function VaultScreen() {
           ? c.location.kind === "binder" && c.location.binderId === place.id
           : c.location.kind === "box" && c.location.boxId === place.id,
       ).length;
+
+  const openDeck = open?.kind === "deck" ? vault.decks().find((d) => d.id === open.id) : undefined;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -161,6 +170,46 @@ export function VaultScreen() {
 
         {creating ? <NewPlace onDone={() => setCreating(false)} /> : null}
 
+        <Panel>
+          <Heading>Your decks</Heading>
+          {vault.decks().length === 0 ? <Muted>No decks yet.</Muted> : null}
+          <Row>
+            {vault.decks().map((deck) => (
+              <Button
+                key={deck.id}
+                label={`${deck.name} · ${vault.copiesAt({ kind: "deck", deckId: deck.id }).length}`}
+                name={`Open deck ${deck.name}`}
+                selected={open?.id === deck.id}
+                onPress={() => setOpen({ kind: "deck", id: deck.id })}
+              />
+            ))}
+          </Row>
+          {creatingDeck ? null : (
+            <Row>
+              <Button label="New deck" onPress={() => setCreatingDeck(true)} />
+            </Row>
+          )}
+        </Panel>
+
+        {creatingDeck ? (
+          <NewDeck
+            onCreated={(id) => {
+              setCreatingDeck(false);
+              setOpen({ kind: "deck", id });
+            }}
+            onCancel={() => setCreatingDeck(false)}
+          />
+        ) : null}
+
+        {openDeck ? (
+          <DeckView
+            key={openDeck.id}
+            deck={openDeck}
+            nameOf={nameOf}
+            onOpen={setOpened}
+            onClose={() => setOpen(null)}
+          />
+        ) : null}
         {open?.kind === "binder" ? (
           <BinderView
             key={open.id}

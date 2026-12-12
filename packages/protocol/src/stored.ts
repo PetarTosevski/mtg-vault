@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
-import { BoxSections, PlaceName, Removal } from "./events.ts";
-import { BinderId, BoxId, CopyId, EventId, PrintingId } from "./ids.ts";
+import { BoxSections, DeckFormat, PlaceName, Removal } from "./events.ts";
+import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId } from "./ids.ts";
 import { Location } from "./location.ts";
 
 /*
@@ -44,7 +44,7 @@ export const StoredCopy = z.strictObject({
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 
-/** One binder or box. */
+/** One binder, box or deck. */
 export const StoredPlace = z.discriminatedUnion("kind", [
   z.strictObject({
     schemaVersion: z.literal(1),
@@ -58,6 +58,13 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     id: BoxId,
     name: PlaceName,
     sections: BoxSections,
+  }),
+  z.strictObject({
+    schemaVersion: z.literal(1),
+    kind: z.literal("deck"),
+    id: DeckId,
+    name: PlaceName,
+    format: DeckFormat,
   }),
 ]);
 export type StoredPlace = z.infer<typeof StoredPlace>;

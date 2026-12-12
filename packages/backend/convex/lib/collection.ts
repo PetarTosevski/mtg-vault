@@ -10,6 +10,7 @@ import type {
   CollectionRows,
   CollectionState,
   CopyState,
+  DeckState,
   Footprint,
   SkippedEvent,
 } from "@mtg/core";
@@ -70,6 +71,7 @@ async function rebuildIfOutdated(ctx: MutationCtx, ownerId: Owner): Promise<void
     copies: state.copies.values(),
     binders: state.binders.values(),
     boxes: state.boxes.values(),
+    decks: state.decks.values(),
   });
 
   if (marker) await ctx.db.patch(marker._id, { schemaVersion: STORED_COLLECTION_VERSION });
@@ -98,7 +100,8 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
   }
   const binders: BinderState[] = [];
   const boxes: BoxState[] = [];
-  for (const placeId of [...need.binders, ...need.boxes]) {
+  const decks: DeckState[] = [];
+  for (const placeId of [...need.binders, ...need.boxes, ...need.decks]) {
     const row = await ctx.db
       .query("places")
       .withIndex("by_owner_place", (q) => q.eq("ownerId", ownerId).eq("placeId", placeId))
@@ -107,9 +110,11 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     // Data read from storage is parsed like any other boundary input (rule 6).
     const place = StoredPlace.parse(JSON.parse(row.body));
     if (place.kind === "binder") binders.push({ id: place.id, name: place.name });
+    else if (place.kind === "deck")
+      decks.push({ id: place.id, name: place.name, format: place.format });
     else boxes.push({ id: place.id, name: place.name, sections: place.sections });
   }
-  return collectionOf({ copies: copies.values(), binders, boxes });
+  return collectionOf({ copies: copies.values(), binders, boxes, decks });
 }
 
 function toCopy(body: string): CopyState {
@@ -135,6 +140,7 @@ async function save(ctx: MutationCtx, ownerId: Owner, rows: CollectionRows): Pro
   const places = [
     ...[...rows.binders].map((binder) => ({ kind: "binder" as const, ...binder })),
     ...[...rows.boxes].map((box) => ({ kind: "box" as const, ...box })),
+    ...[...rows.decks].map((deck) => ({ kind: "deck" as const, ...deck })),
   ];
   for (const place of places) {
     const body = JSON.stringify(StoredPlace.parse({ schemaVersion: 1, ...place }));

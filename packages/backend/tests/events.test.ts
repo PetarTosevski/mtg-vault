@@ -285,6 +285,28 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(after.filter((row) => row.pocket === `${id(100)}:3:2:1`)).toHaveLength(1);
   });
 
+  it("keeps decks between pushes and checks moves into them (tracer 8)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deck = { kind: "deck", deckId: id(400) };
+    const created = {
+      ...envelope(40),
+      type: "deck.created",
+      deckId: id(400),
+      name: "Azula",
+      format: "commander",
+    };
+    await as.mutation(api.events.push, { events: [event(1), event(2), created] });
+    const result = await as.mutation(api.events.push, {
+      events: [
+        moved(41, 1, unfiled, deck),
+        moved(42, 2, unfiled, { kind: "deck", deckId: id(401) }),
+        moved(43, 1, deck, unfiled),
+      ],
+    });
+    expect(result).toEqual({ stored: 2, refused: [{ eventId: id(42), code: "PLACE_UNKNOWN" }] });
+  });
+
   it("checks a pushed event once, however often it is pushed", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);
