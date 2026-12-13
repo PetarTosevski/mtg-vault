@@ -333,7 +333,7 @@ describe("built decks (tracer 8)", () => {
     await createDeck(user, "Commander", "Azula");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Into deck Azula" }));
-    expect(await screen.findByText("Commander · 1/99 plus the commander")).toBeOnTheScreen();
+    expect(await screen.findByText("Commander · 1/99")).toBeOnTheScreen();
     expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
 
     await user.press(screen.getByRole("button", { name: "Open Sol Ring in Azula" }));
@@ -349,5 +349,117 @@ describe("built decks (tracer 8)", () => {
     await renderWithCards(0);
     await createDeck(user, "Casual", "Kitchen table");
     expect(await screen.findByText("Casual · 0 cards")).toBeOnTheScreen();
+  });
+});
+
+describe("the commander and the deck's signs (tracer 8b)", () => {
+  async function addBySearch(user: ReturnType<typeof userEvent.setup>, query: string, add: string) {
+    await user.clear(screen.getByLabelText("Search cards"));
+    await user.type(screen.getByLabelText("Search cards"), query);
+    await user.press(await screen.findByRole("button", { name: add }));
+  }
+
+  it("makes a card the commander, shows it as the face, and signs the cards that break the rules", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(2);
+    await addBySearch(user, "Krenko", "Add Krenko, Mob Boss (FDN) to Unfiled");
+    await addBySearch(user, "Counterspell", "Add Counterspell (MH2) to Unfiled");
+    await addBySearch(user, "Bolt", "Add Lightning Bolt (LEA) to Unfiled");
+    await createDeck(user, "Commander", "Krenko");
+    expect(
+      await screen.findByText(
+        "No commander yet: open a card in this deck to make it the commander.",
+      ),
+    ).toBeOnTheScreen();
+    await user.type(screen.getByLabelText("Search cards you own"), "o");
+    for (const add of [
+      "Add Krenko, Mob Boss from Unfiled to Krenko",
+      "Add Counterspell from Unfiled to Krenko",
+      "Add Lightning Bolt from Unfiled to Krenko",
+      "Add Sol Ring from Unfiled to Krenko",
+      "Add Sol Ring from Unfiled to Krenko",
+    ])
+      await user.press(await screen.findByRole("button", { name: add }));
+    expect(await screen.findByText("Commander · 5/99")).toBeOnTheScreen();
+    // No commander yet: only the extra Sol Ring is signed.
+    expect(screen.getByText("● Illegal: more copies than the format allows")).toBeOnTheScreen();
+    expect(screen.queryByText("● Illegal: outside the commander's colours")).toBeNull();
+
+    await user.press(screen.getByRole("button", { name: "Open Krenko, Mob Boss in Krenko" }));
+    await user.press(screen.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }));
+    expect(
+      await screen.findByRole("button", { name: "Open Krenko, Mob Boss, commander of Krenko" }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("Commander · 4/99")).toBeOnTheScreen();
+    // Counterspell is blue; Krenko and Lightning Bolt are red.
+    expect(screen.getAllByText("● Illegal: outside the commander's colours")).toHaveLength(1);
+    expect(screen.getAllByText("● Illegal: more copies than the format allows")).toHaveLength(1);
+  });
+
+  it("warns about a second commander that cannot be one, and moves it back", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(0);
+    await addBySearch(user, "Krenko", "Add Krenko, Mob Boss (FDN) to Unfiled");
+    await addBySearch(user, "Bolt", "Add Lightning Bolt (LEA) to Unfiled");
+    await createDeck(user, "Commander", "Krenko");
+    await user.type(await screen.findByLabelText("Search cards you own"), "o");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Krenko, Mob Boss from Unfiled to Krenko" }),
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Add Lightning Bolt from Unfiled to Krenko" }),
+    );
+    await user.press(screen.getByRole("button", { name: "Open Krenko, Mob Boss in Krenko" }));
+    await user.press(screen.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }));
+    await user.press(await screen.findByRole("button", { name: "Open Lightning Bolt in Krenko" }));
+    await user.press(
+      screen.getByRole("button", { name: "Add Lightning Bolt as a second commander" }),
+    );
+
+    expect(await screen.findByText("Commander · 0/98")).toBeOnTheScreen();
+    expect(screen.getByText("▲ Warning: can't be a commander")).toBeOnTheScreen();
+    expect(screen.getAllByText("▲ Warning: these commanders can't be used together")).toHaveLength(
+      2,
+    );
+
+    await user.press(
+      screen.getByRole("button", { name: "Open Lightning Bolt, commander of Krenko" }),
+    );
+    expect(screen.getByText("Now: Krenko, commander")).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", {
+        name: "Move Lightning Bolt from the commander slot to the deck's cards",
+      }),
+    );
+    expect(await screen.findByText("Commander · 1/99")).toBeOnTheScreen();
+    expect(screen.queryByText(/Warning/)).toBeNull();
+  });
+
+  it("replaces the commander: the two cards swap places", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await addBySearch(user, "Krenko", "Add Krenko, Mob Boss (FDN) to Unfiled");
+    await createDeck(user, "Commander", "Krenko");
+    await user.type(await screen.findByLabelText("Search cards you own"), "o");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Krenko, Mob Boss from Unfiled to Krenko" }),
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Add Sol Ring from Unfiled to Krenko" }),
+    );
+    await user.press(screen.getByRole("button", { name: "Open Sol Ring in Krenko" }));
+    await user.press(screen.getByRole("button", { name: "Make Sol Ring the commander" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Open Krenko, Mob Boss in Krenko" }),
+    );
+    await user.press(
+      screen.getByRole("button", {
+        name: "Make Krenko, Mob Boss the commander instead of Sol Ring",
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Open Krenko, Mob Boss, commander of Krenko" }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Krenko" })).toBeOnTheScreen();
   });
 });

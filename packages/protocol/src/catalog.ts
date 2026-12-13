@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { CardRules } from "./card-rules.ts";
 import { Rarity } from "./card.ts";
 import { OracleId, PrintingId } from "./ids.ts";
 
 /*
  * The card list devices download and keep (decisions mtg-i1y.26, .76): every
- * paper printing, grouped by card, in a compact shape (about 5 MB gzipped
- * for 38k cards and 111k printings, measured 2026-12-09). Built by the
+ * paper printing, grouped by card, in a compact shape (5.0 MB gzipped for
+ * 38.5k cards and 111k printings with deck-building facts, measured 2026-12-13). Built by the
  * backend from Scryfall's bulk data; cached on devices, so it carries
  * `schemaVersion` (rule 7) and readers parse it like any boundary input.
  */
@@ -20,21 +21,56 @@ export const CatalogPrintingRow = z.tuple([
 ]);
 export type CatalogPrintingRow = z.infer<typeof CatalogPrintingRow>;
 
+const defaultIsListed = {
+  message: "the default printing must be one of the card's printings",
+};
+
 /**
  * One card: oracle id, name, which printing is its default (mtg-i1y.45,
  * .75), and its paper printings, newest first.
  */
 export const CatalogCardRow = z
   .tuple([OracleId, z.string().min(1), z.int().nonnegative(), z.array(CatalogPrintingRow).min(1)])
-  .refine(([, , chosen, printings]) => chosen < printings.length, {
-    message: "the default printing must be one of the card's printings",
-  });
+  .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
 export type CatalogCardRow = z.infer<typeof CatalogCardRow>;
 
-export const CatalogFile = z.strictObject({
+/** A version 2 row also has what deck checks need (tracer 8b); its oracle id is the row's. */
+export const CatalogCardRowV2 = z
+  .tuple([
+    OracleId,
+    z.string().min(1),
+    z.int().nonnegative(),
+    z.array(CatalogPrintingRow).min(1),
+    CardRules.omit({ oracleId: true }),
+  ])
+  .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
+export type CatalogCardRowV2 = z.infer<typeof CatalogCardRowV2>;
+
+/** A card's rules as its row keeps them: the oracle id is the row's own, so it is dropped. */
+export function rowRules(rules: CardRules): CatalogCardRowV2[4] {
+  return z.object(CardRules.omit({ oracleId: true }).shape).parse(rules);
+}
+
+/** The version the build writes. A server whose newest list is older builds a new one. */
+export const CATALOG_SCHEMA_VERSION = 2;
+
+const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
   /** Changes whenever the content does; devices download again only then. */
   version: z.string().min(1),
   cards: z.array(CatalogCardRow),
 });
+
+export const CatalogFileV2 = z.strictObject({
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  version: z.string().min(1),
+  cards: z.array(CatalogCardRowV2),
+});
+export type CatalogFileV2 = z.infer<typeof CatalogFileV2>;
+
+/**
+ * Any card list a device may hold or be served (rule 7). Version 1 has no
+ * deck-building facts; it can go once no device still has one cached.
+ */
+export const CatalogFile = z.discriminatedUnion("schemaVersion", [CatalogFileV1, CatalogFileV2]);
 export type CatalogFile = z.infer<typeof CatalogFile>;

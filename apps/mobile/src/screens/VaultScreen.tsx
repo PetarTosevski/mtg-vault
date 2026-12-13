@@ -174,15 +174,25 @@ export function VaultScreen() {
           <Heading>Your decks</Heading>
           {vault.decks().length === 0 ? <Muted>No decks yet.</Muted> : null}
           <Row>
-            {vault.decks().map((deck) => (
-              <Button
-                key={deck.id}
-                label={`${deck.name} · ${vault.copiesAt({ kind: "deck", deckId: deck.id }).length}`}
-                name={`Open deck ${deck.name}`}
-                selected={open?.id === deck.id}
-                onPress={() => setOpen({ kind: "deck", id: deck.id })}
-              />
-            ))}
+            {vault.decks().map((deck) => {
+              const face = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "commander" });
+              const count = vault
+                .copies()
+                .filter((c) => c.location.kind === "deck" && c.location.deckId === deck.id).length;
+              return (
+                <View key={deck.id} style={styles.deck}>
+                  {face.map((copy) => (
+                    <CardImage key={copy.id} id={copy.printingId} />
+                  ))}
+                  <Button
+                    label={`${deck.name} · ${count}`}
+                    name={`Open deck ${deck.name}`}
+                    selected={open?.id === deck.id}
+                    onPress={() => setOpen({ kind: "deck", id: deck.id })}
+                  />
+                </View>
+              );
+            })}
           </Row>
           {creatingDeck ? null : (
             <Row>
@@ -331,6 +341,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ground, paddingHorizontal: 20 },
   content: { gap: 14, paddingBottom: 40 },
   list: { gap: 2 },
+  deck: { flexDirection: "row", alignItems: "center", gap: 6 },
   eyebrow: {
     marginTop: 16,
     fontSize: 12,

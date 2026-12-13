@@ -1,4 +1,4 @@
-import { CardPrinting } from "@mtg/protocol";
+import { CardPrinting, CatalogFile } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { MemoryCatalog, SEARCH_LIMIT } from "./index.ts";
 import { catalogFileOf } from "./testing/index.ts";
@@ -16,6 +16,16 @@ const card = (n: number, name: string) =>
   });
 
 describe("MemoryCatalog", () => {
+  it("still searches a version 1 list, without deck-building facts (rule 7)", async () => {
+    const { cards } = catalogFileOf([card(1, "Bonfire")]);
+    const rows = cards.map(([id, name, chosen, printings]) => [id, name, chosen, printings]);
+    const old = CatalogFile.parse({ schemaVersion: 1, version: "old", cards: rows });
+    const catalog = new MemoryCatalog(old);
+    const [found] = await catalog.searchByName("bonfire");
+    expect(found?.name).toBe("Bonfire");
+    expect(await catalog.rulesOf(found!.id)).toBeUndefined();
+  });
+
   it("ranks a word that starts with the query above a name that only contains it", async () => {
     const catalog = new MemoryCatalog(
       catalogFileOf([card(1, "Fire Lord Azula"), card(2, "Bonfire"), card(3, "Firebolt")]),

@@ -13,8 +13,25 @@ describe("CatalogFile", () => {
     expect(CatalogFile.parse(file)).toEqual(file);
   });
 
+  it("parses a version 2 list, whose cards carry deck-building facts", () => {
+    const rules = {
+      identity: "WU",
+      typeLine: "Legendary Creature — Homunculus",
+      manaValue: 3,
+      commander: "legal",
+      canCommand: true,
+      anyDeckSize: true,
+    };
+    const card = [...file.cards[0]!, rules];
+    const v2 = { ...file, schemaVersion: 2, cards: [card] };
+    expect(CatalogFile.parse(v2)).toEqual(v2);
+    expect(CatalogFile.safeParse({ ...v2, cards: file.cards }).success).toBe(false);
+    const backwards = [...file.cards[0]!, { ...rules, identity: "UW" }];
+    expect(CatalogFile.safeParse({ ...v2, cards: [backwards] }).success).toBe(false);
+  });
+
   it("rejects other versions, a default outside the printings and malformed printings", () => {
-    expect(CatalogFile.safeParse({ ...file, schemaVersion: 2 }).success).toBe(false);
+    expect(CatalogFile.safeParse({ ...file, schemaVersion: 3 }).success).toBe(false);
     const card = file.cards[0]!;
     expect(
       CatalogFile.safeParse({ ...file, cards: [[card[0], card[1], 1, card[3]]] }).success,
@@ -42,6 +59,11 @@ describe("Scryfall records", () => {
     digital: false,
     promo: false,
     games: ["paper"],
+    layout: "normal",
+    type_line: "Artifact",
+    cmc: 1,
+    color_identity: [],
+    legalities: { commander: "legal", modern: "not_legal" },
     prices: { eur: "1.00" },
   };
 

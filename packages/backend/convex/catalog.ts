@@ -12,10 +12,19 @@ const KEEP = 2;
 
 export const latest = internalQuery({
   args: {},
-  returns: v.union(v.object({ version: v.string(), scryfallUpdatedAt: v.string() }), v.null()),
+  returns: v.union(
+    v.object({ version: v.string(), schemaVersion: v.number(), scryfallUpdatedAt: v.string() }),
+    v.null(),
+  ),
   handler: async (ctx) => {
     const row = await ctx.db.query("catalogs").order("desc").first();
-    return row ? { version: row.version, scryfallUpdatedAt: row.scryfallUpdatedAt } : null;
+    return row
+      ? {
+          version: row.version,
+          schemaVersion: row.schemaVersion,
+          scryfallUpdatedAt: row.scryfallUpdatedAt,
+        }
+      : null;
   },
 });
 
@@ -70,6 +79,8 @@ export const fileByVersion = internalQuery({
     const row = await ctx.db
       .query("catalogs")
       .withIndex("by_version", (q) => q.eq("version", version))
+      // Newest first: the test backend republishes its fixture list under the same version.
+      .order("desc")
       .first();
     return row?.storageId ?? null;
   },

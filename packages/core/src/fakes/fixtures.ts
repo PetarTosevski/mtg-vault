@@ -1,4 +1,4 @@
-import { CardPrinting } from "@mtg/protocol";
+import { CardPrinting, CardRules } from "@mtg/protocol";
 
 /**
  * Hand-picked printings (ids from Scryfall, rule Q3). No card text or art
@@ -42,4 +42,46 @@ export const fixturePrintings: readonly CardPrinting[] = [
     rarity: "common",
     releasedAt: "2009-07-17",
   },
+  {
+    id: "824b2d73-2151-4e5e-9f05-8f63e2bdcaa9",
+    oracleId: "68418069-f615-40ef-ae0d-764192acae00",
+    name: "Krenko, Mob Boss",
+    set: "fdn",
+    collectorNumber: "204",
+    rarity: "rare",
+    releasedAt: "2024-11-15",
+  },
 ].map((printing) => CardPrinting.parse(printing));
+
+/** Deck-building facts of the fixture cards, as Scryfall lists them. */
+export const fixtureRules: readonly CardRules[] = [
+  {
+    oracleId: "6ad8011d-3471-4369-9d68-b264cc027487",
+    identity: "",
+    typeLine: "Artifact",
+    manaValue: 1,
+    commander: "legal",
+  },
+  {
+    oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",
+    identity: "R",
+    typeLine: "Instant",
+    manaValue: 1,
+    commander: "legal",
+  },
+  {
+    oracleId: "cc187110-1148-4090-bbb8-e205694a39f5",
+    identity: "U",
+    typeLine: "Instant",
+    manaValue: 2,
+    commander: "legal",
+  },
+  {
+    oracleId: "68418069-f615-40ef-ae0d-764192acae00",
+    identity: "R",
+    typeLine: "Legendary Creature — Goblin Warrior",
+    manaValue: 4,
+    commander: "legal",
+    canCommand: true,
+  },
+].map((rules) => CardRules.parse(rules));

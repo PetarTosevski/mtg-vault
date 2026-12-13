@@ -11,7 +11,7 @@ import type {
   SyncTransport,
 } from "../ports.ts";
 import { catalogFileOf } from "../fakes/fakes.ts";
-import { fixturePrintings } from "../fakes/fixtures.ts";
+import { fixturePrintings, fixtureRules } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
   const id = (k: number) => `00000000-0000-4000-8000-${k.toString(16).padStart(12, "0")}`;
@@ -138,6 +138,16 @@ export function describeCardCatalogContract(
         "Counterspell",
         "Sol Ring",
       ]);
+    });
+
+    it("knows each card's deck-building facts, by any of its printings", async () => {
+      const catalog = await create(fixturePrintings);
+      const bolt = fixtureRules.find((rules) => rules.oracleId === boltAlpha.oracleId);
+      expect(await catalog.rulesOf(boltAlpha.id)).toEqual(bolt);
+      expect(await catalog.rulesOf(boltM10.id)).toEqual(bolt);
+      expect(
+        await catalog.rulesOf("ffffffff-ffff-4fff-bfff-ffffffffffff" as PrintingId),
+      ).toBeUndefined();
     });
 
     it("returns nothing for a blank query", async () => {

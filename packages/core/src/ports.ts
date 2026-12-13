@@ -1,4 +1,11 @@
-import type { CardPrinting, EventId, OracleId, PrintingId, VaultEvent } from "@mtg/protocol";
+import type {
+  CardPrinting,
+  CardRules,
+  EventId,
+  OracleId,
+  PrintingId,
+  VaultEvent,
+} from "@mtg/protocol";
 import type { CollectionErrorCode } from "./errors.ts";
 
 /**
@@ -23,6 +30,11 @@ export interface CardCatalog {
   searchByName(query: string): Promise<CardPrinting[]>;
   /** Every printing of a card, newest first ("more printings"); empty for an unknown card. */
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]>;
+  /**
+   * What deck checks need to know about a printing's card. Undefined for an
+   * unknown printing, or while the device still has a card list without it.
+   */
+  rulesOf(id: PrintingId): Promise<CardRules | undefined>;
 }
 
 /** The current time as an ISO 8601 UTC string (rule 2, C4). */

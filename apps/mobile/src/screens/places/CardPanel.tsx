@@ -3,6 +3,7 @@ import type { CopyState } from "@mtg/core";
 import type { BinderId, BinderPocket, BoxId, Location, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
+import { hasCommander } from "../decks/formats.ts";
 import { describeLocation } from "./describe.ts";
 import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
 import type { Removed, WayOut } from "./LeavePanel.tsx";
@@ -127,7 +128,7 @@ export function CardPanel(props: {
             key={d.id}
             label={d.name}
             name={`Into deck ${d.name}`}
-            onPress={() => moveTo({ kind: "deck", deckId: d.id })}
+            onPress={() => moveTo({ kind: "deck", deckId: d.id, part: "main" })}
           />
         ))}
         {copy.location.kind !== "unfiled" ? (
@@ -178,6 +179,7 @@ export function CardPanel(props: {
           })()}
         </Row>
       ) : null}
+      <CommanderChoices copy={copy} nameOf={nameOf} attempt={attempt} />
       <Muted>Leave the collection</Muted>
       <Row>
         {WAYS_OUT.map((way) => (
@@ -194,5 +196,61 @@ export function CardPanel(props: {
       </Row>
       <ErrorText>{error}</ErrorText>
     </Panel>
+  );
+}
+
+/**
+ * In a deck with a commander slot (tracer 8b): make this card the commander,
+ * replace the commander with it (the two swap), add it as a second
+ * commander, or move a commander back among the deck's cards. Nothing is
+ * refused here: the deck's signs say what is not legal (mtg-i1y.31).
+ */
+function CommanderChoices(props: {
+  copy: CopyState;
+  nameOf: (id: PrintingId) => string;
+  attempt: (work: () => Promise<void>) => Promise<void>;
+}) {
+  const { copy, nameOf, attempt } = props;
+  const { vault } = useVault();
+  const place = copy.location;
+  const deck = place.kind === "deck" ? vault.decks().find((d) => d.id === place.deckId) : undefined;
+  if (place.kind !== "deck" || !deck || !hasCommander(deck.format)) return null;
+  const slot: Location = { kind: "deck", deckId: deck.id, part: "commander" };
+  const name = nameOf(copy.printingId);
+  if (place.part === "commander") {
+    const back: Location = { kind: "deck", deckId: deck.id, part: "main" };
+    return (
+      <Row>
+        <Button
+          label="Move to the deck's cards"
+          name={`Move ${name} from the commander slot to the deck's cards`}
+          onPress={() => void attempt(() => vault.moveCopy(copy.id, back))}
+        />
+      </Row>
+    );
+  }
+  const commanders = vault.copiesAt(slot);
+  const [current] = commanders;
+  const addTo = () => void attempt(() => vault.moveCopy(copy.id, slot));
+  return (
+    <Row>
+      {current === undefined ? (
+        <Button label="Make commander" name={`Make ${name} the commander`} onPress={addTo} />
+      ) : null}
+      {current !== undefined && commanders.length === 1 ? (
+        <>
+          <Button
+            label={`Replace ${nameOf(current.printingId)}`}
+            name={`Make ${name} the commander instead of ${nameOf(current.printingId)}`}
+            onPress={() => void attempt(() => vault.swapCopies(copy.id, current.id))}
+          />
+          <Button
+            label="Add as second commander"
+            name={`Add ${name} as a second commander`}
+            onPress={addTo}
+          />
+        </>
+      ) : null}
+    </Row>
   );
 }

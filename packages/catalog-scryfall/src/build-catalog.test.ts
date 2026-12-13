@@ -1,4 +1,4 @@
-import { CatalogFile } from "@mtg/protocol";
+import { CatalogFileV2 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog } from "./index.ts";
 
@@ -24,6 +24,11 @@ function card(n: number, overrides: Record<string, unknown> = {}) {
     promo: false,
     games: ["paper", "mtgo"],
     illustration_id: ART_A,
+    layout: "normal",
+    type_line: "Instant",
+    cmc: 1,
+    color_identity: ["R"],
+    legalities: { commander: "legal" },
     oracle_text: "Lightning Bolt deals 3 damage to any target.",
     ...overrides,
   };
@@ -43,7 +48,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFile.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV2.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;
     expect([oracleId, name]).toEqual([BOLT, "Lightning Bolt"]);
@@ -131,5 +136,109 @@ describe("buildCatalog", () => {
       for (const line of lines(card(1), card(2))) yield await Promise.resolve(line);
     }
     expect((await buildCatalog(stream())).catalog.cards[0]?.[3]).toHaveLength(2);
+  });
+});
+
+describe("deck-building facts (tracer 8b)", () => {
+  const rulesOf = async (...overrides: Record<string, unknown>[]) => {
+    const records = overrides.map((o, n) =>
+      card(n + 1, { oracle_id: uuid(500 + n), name: `Card ${n}`, oracle_text: "", ...o }),
+    );
+    const { catalog } = await buildCatalog(lines(...records));
+    return overrides.map((_, n) => catalog.cards.find((c) => c[0] === uuid(500 + n))![4]);
+  };
+  const one = async (o: Record<string, unknown>) => (await rulesOf(o))[0]!;
+
+  it("keeps colours in WUBRG order, types, mana value and Commander legality, never rules text", async () => {
+    const rules = await one({
+      color_identity: ["R", "U", "W"],
+      type_line: "Sorcery",
+      cmc: 3,
+      legalities: { commander: "banned" },
+      oracle_text: "Draw two cards.",
+    });
+    expect(rules).toEqual({
+      identity: "WUR",
+      typeLine: "Sorcery",
+      manaValue: 3,
+      commander: "banned",
+    });
+  });
+
+  it("uses a double-faced card's front face, and both halves of a split card", async () => {
+    const faces = [
+      { type_line: "Legendary Creature — Human", oracle_text: "", cmc: 2 },
+      { type_line: "Legendary Planeswalker — Jace", oracle_text: "" },
+    ];
+    const type_line = "Legendary Creature — Human // Legendary Planeswalker — Jace";
+    const front = await one({
+      layout: "transform",
+      type_line,
+      oracle_text: undefined,
+      card_faces: faces,
+    });
+    expect(front).toMatchObject({ typeLine: "Legendary Creature — Human", canCommand: true });
+    const split = await one({ layout: "split", type_line: "Instant // Sorcery" });
+    expect(split.typeLine).toBe("Instant // Sorcery");
+  });
+
+  it("knows who can be a commander", async () => {
+    const can = await rulesOf(
+      { type_line: "Legendary Creature — Goblin" },
+      {
+        type_line: "Legendary Planeswalker — Teferi",
+        oracle_text: "Teferi can be your commander.",
+      },
+      { type_line: "Legendary Artifact — Vehicle", power: "5" },
+      { type_line: "Creature — Goblin" },
+      { type_line: "Legendary Planeswalker — Jace" },
+      { type_line: "Legendary Artifact" },
+    );
+    expect(can.map((r) => r.canCommand ?? false)).toEqual([true, true, true, false, false, false]);
+  });
+
+  it("reads copy limits: basics and 'any number' have none, others name a number", async () => {
+    const limits = await rulesOf(
+      { type_line: "Basic Snow Land — Island" },
+      { oracle_text: "A deck can have any number of cards named Relentless Rats." },
+      { oracle_text: "Deathtouch\nA deck can have up to nine cards named Nazgûl." },
+      {},
+    );
+    expect(limits.map((r) => r.maxCopies)).toEqual([null, null, 9, undefined]);
+  });
+
+  it("reads which commanders pair up, naming partners by oracle id", async () => {
+    const [partner, friends, pir, toothy, chooser, background, doctor, companion] = await rulesOf(
+      { oracle_text: "Flying\nPartner (You can have two commanders if both have partner.)" },
+      { oracle_text: "Partner—Friends forever (You can have two commanders…)" },
+      { name: "Pir", oracle_text: "Partner with Toothy (When this creature enters, …)" },
+      { name: "Toothy", oracle_text: "Partner with Pir (When this creature enters, …)" },
+      { oracle_text: "Choose a Background (You can have a Background as a second commander.)" },
+      { type_line: "Legendary Enchantment — Background" },
+      { type_line: "Legendary Creature — Time Lord Doctor" },
+      { oracle_text: "Doctor's companion (You can have two commanders…)" },
+    );
+    expect(partner?.pairings).toEqual([{ as: "partner", with: "partner" }]);
+    expect(friends?.pairings?.[0]?.as).toBe("partner—friends forever");
+    expect(pir?.pairings).toEqual([{ as: uuid(502), with: uuid(503) }]);
+    expect(toothy?.pairings).toEqual([{ as: uuid(503), with: uuid(502) }]);
+    expect(chooser?.pairings?.[0]?.with).toBe(background?.pairings?.[0]?.as);
+    expect(doctor?.pairings?.[0]?.with).toBe(companion?.pairings?.[0]?.as);
+  });
+
+  it("gives Rulebreaker and colour-choosing commanders their allowances, and reports unknown ones", async () => {
+    const whtz = "73ba7ed0-0f08-4ba4-9f51-42c48f1b62ea";
+    const { catalog, unknownRulebreakers } = await buildCatalog(
+      lines(
+        card(1, { oracle_id: whtz, name: "Whtz", oracle_text: "Rulebreaker — No maximum." }),
+        card(2, { oracle_id: uuid(2), name: "New One", oracle_text: "Rulebreaker — Odd." }),
+      ),
+    );
+    expect(catalog.cards.find((c) => c[0] === whtz)?.[4].anyDeckSize).toBe(true);
+    expect(unknownRulebreakers).toEqual(["New One"]);
+    const piper = await one({
+      oracle_text: "If Piper is your commander, choose a color before the game begins.",
+    });
+    expect(piper.allows).toEqual([{ cards: [{ types: [] }], colours: "one-more" }]);
   });
 });

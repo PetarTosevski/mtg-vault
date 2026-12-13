@@ -116,7 +116,7 @@ describe("place and move events", () => {
       type: "copy.moved",
       copyId: id(9),
       from: { kind: "unfiled" },
-      to: { kind: "deck", deckId: id(400) },
+      to: { kind: "deck", deckId: id(400), part: "main" },
     };
     expect(VaultEvent.parse(created)).toEqual(created);
     expect(VaultEvent.parse(moved)).toEqual(moved);

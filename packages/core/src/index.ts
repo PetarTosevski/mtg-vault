@@ -7,6 +7,14 @@ export type {
   SkippedEvent,
 } from "./collection.ts";
 export { heldPocket, pocketKey, replay } from "./collection.ts";
+export {
+  DECK_SIGNS,
+  checkDeck,
+  deckTarget,
+  type DeckCard,
+  type DeckCheck,
+  type DeckSign,
+} from "./deck-check.ts";
 export { DECK_SIZES, type DeckSize } from "./decks.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";

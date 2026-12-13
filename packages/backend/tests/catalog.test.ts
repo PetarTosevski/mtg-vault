@@ -2,7 +2,7 @@ import { CatalogFile } from "@mtg/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import { MAX_INVALID_LINES, refreshCatalog } from "../convex/lib/catalogRefresh";
-import type { RefreshDeps } from "../convex/lib/catalogRefresh";
+import type { Published, RefreshDeps } from "../convex/lib/catalogRefresh";
 import { makeTest, signedInAs } from "./setup";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -19,6 +19,11 @@ const scryfallCard = (n: number) =>
     digital: false,
     promo: false,
     games: ["paper"],
+    layout: "normal",
+    type_line: "Artifact",
+    cmc: 1,
+    color_identity: [],
+    legalities: { commander: "legal" },
   });
 
 const index = (updatedAt: string) => ({
@@ -32,7 +37,7 @@ const index = (updatedAt: string) => ({
 });
 
 /** A refresh against a fake Scryfall and store, recording what it published. */
-function fakes(lines: string[], published: { version: string; scryfallUpdatedAt: string } | null) {
+function fakes(lines: string[], published: Published | null) {
   const calls = { published: [] as CatalogFile[], checked: [] as string[] };
   const deps: RefreshDeps = {
     fetchIndex: () => Promise.resolve(index("2026-12-09T10:00:00.000+00:00")),
@@ -63,9 +68,20 @@ describe("refreshCatalog", () => {
     expect(file.version).toMatch(/^v\d+$/);
   });
 
+  it("rebuilds a list in an older shape even when Scryfall's file is the same (rule 7)", async () => {
+    const { deps, calls } = fakes([scryfallCard(10)], {
+      version: "v1",
+      schemaVersion: 1,
+      scryfallUpdatedAt: "2026-12-09T10:00:00.000+00:00",
+    });
+    expect(await refreshCatalog(deps)).toBe("published");
+    expect(calls.published[0]?.schemaVersion).toBe(2);
+  });
+
   it("does nothing when Scryfall's file has not changed since the last check", async () => {
     const { deps, calls } = fakes([scryfallCard(10)], {
       version: "v1",
+      schemaVersion: 2,
       scryfallUpdatedAt: "2026-12-09T10:00:00.000+00:00",
     });
     const lines = vi.spyOn(deps, "lines");
@@ -78,7 +94,11 @@ describe("refreshCatalog", () => {
     const first = fakes([scryfallCard(10)], null);
     await refreshCatalog(first.deps);
     const version = first.calls.published[0]!.version;
-    const { deps, calls } = fakes([scryfallCard(10)], { version, scryfallUpdatedAt: "older" });
+    const { deps, calls } = fakes([scryfallCard(10)], {
+      version,
+      schemaVersion: 2,
+      scryfallUpdatedAt: "older",
+    });
     expect(await refreshCatalog(deps)).toBe("cards-unchanged");
     expect(calls.published).toEqual([]);
     expect(calls.checked).toEqual(["2026-12-09T10:00:00.000+00:00"]);
@@ -152,6 +172,7 @@ describe("catalog functions", () => {
     await t.mutation(internal.catalog.markChecked, { scryfallUpdatedAt: "later" });
     expect(await t.query(internal.catalog.latest, {})).toEqual({
       version: "aaa",
+      schemaVersion: 1,
       scryfallUpdatedAt: "later",
     });
   });

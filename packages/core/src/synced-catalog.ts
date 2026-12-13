@@ -1,5 +1,5 @@
 import { CatalogFile } from "@mtg/protocol";
-import type { CardPrinting, OracleId, PrintingId } from "@mtg/protocol";
+import type { CardPrinting, CardRules, OracleId, PrintingId } from "@mtg/protocol";
 import { MemoryCatalog } from "./catalog.ts";
 import type { CardCatalog, CatalogCache, CatalogSource } from "./ports.ts";
 
@@ -92,6 +92,10 @@ export class SyncedCatalog implements CardCatalog {
 
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]> {
     return this.#catalog.printingsOf(oracleId);
+  }
+
+  rulesOf(id: PrintingId): Promise<CardRules | undefined> {
+    return this.#catalog.rulesOf(id);
   }
 
   #use(catalog: MemoryCatalog): void {

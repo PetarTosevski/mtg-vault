@@ -12,6 +12,7 @@ import type {
   SectionId,
   VaultEvent,
 } from "@mtg/protocol";
+import { DECK_SIZES } from "./decks.ts";
 import { VaultError, isCollectionErrorCode } from "./errors.ts";
 import type { CollectionErrorCode } from "./errors.ts";
 
@@ -87,7 +88,7 @@ export function sameLocation(a: Location, b: Location): boolean {
     case "box":
       return b.kind === "box" && a.boxId === b.boxId && a.sectionId === b.sectionId;
     case "deck":
-      return b.kind === "deck" && a.deckId === b.deckId;
+      return b.kind === "deck" && a.deckId === b.deckId && a.part === b.part;
   }
 }
 
@@ -95,7 +96,7 @@ function fail(code: CollectionErrorCode): never {
   throw new VaultError(code);
 }
 
-/** Refuses a place that does not exist: an unknown binder, box, section or deck (or a section in a box without sections). */
+/** Refuses a place that does not exist: an unknown binder, box, section or deck (a section in a box without sections, or a commander slot the format does not have). */
 function requirePlace(state: CollectionState, location: Location): void {
   switch (location.kind) {
     case "unfiled":
@@ -104,9 +105,12 @@ function requirePlace(state: CollectionState, location: Location): void {
     case "binder":
       if (!state.binders.has(location.binderId)) fail("PLACE_UNKNOWN");
       return;
-    case "deck":
-      if (!state.decks.has(location.deckId)) fail("PLACE_UNKNOWN");
+    case "deck": {
+      const deck = state.decks.get(location.deckId) ?? fail("PLACE_UNKNOWN");
+      if (location.part === "commander" && DECK_SIZES[deck.format].besides !== "commander")
+        fail("PLACE_UNKNOWN");
       return;
+    }
     case "box": {
       const box = state.boxes.get(location.boxId) ?? fail("PLACE_UNKNOWN");
       const valid =

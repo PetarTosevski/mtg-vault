@@ -14,7 +14,7 @@ import {
 
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 const unfiled: Location = { kind: "unfiled" };
-const inDeck = (deckId: DeckId): Location => ({ kind: "deck", deckId });
+const inDeck = (deckId: DeckId): Location => ({ kind: "deck", deckId, part: "main" });
 const code = (expected: string) => (error: unknown) =>
   isVaultError(error) && error.code === expected;
 
@@ -59,6 +59,24 @@ describe("built decks (tracer 8)", () => {
     const unknown = "00000000-0000-4000-8000-00000000dead" as DeckId;
     await expect(vault.moveCopy(copy, inDeck(unknown))).rejects.toSatisfy(code("PLACE_UNKNOWN"));
     expect(vault.whereIs(copy)).toEqual(unfiled);
+  });
+
+  it("has a commander slot apart from its other cards, only in Commander", async () => {
+    const { vault, add } = await setup();
+    const azula = await vault.createDeck("Azula", "commander");
+    const burn = await vault.createDeck("Burn", "modern");
+    const slot = (deckId: DeckId): Location => ({ kind: "deck", deckId, part: "commander" });
+    const copy = await add();
+    await vault.moveCopy(copy, inDeck(azula));
+    await vault.moveCopy(copy, slot(azula));
+    expect(vault.copiesAt(slot(azula)).map((c) => c.id)).toEqual([copy]);
+    expect(vault.copiesAt(inDeck(azula))).toEqual([]);
+    const next = await add();
+    await vault.moveCopy(next, inDeck(azula));
+    await vault.swapCopies(next, copy);
+    expect(vault.copiesAt(slot(azula)).map((c) => c.id)).toEqual([next]);
+    expect(vault.copiesAt(inDeck(azula)).map((c) => c.id)).toEqual([copy]);
+    await expect(vault.moveCopy(copy, slot(burn))).rejects.toSatisfy(code("PLACE_UNKNOWN"));
   });
 
   it("puts a card taken out of a deck back into it on undo", async () => {

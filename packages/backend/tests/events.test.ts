@@ -288,7 +288,7 @@ describe("events.push: places and moves (tracer 5)", () => {
   it("keeps decks between pushes and checks moves into them (tracer 8)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);
-    const deck = { kind: "deck", deckId: id(400) };
+    const deck = { kind: "deck", deckId: id(400), part: "main" };
     const created = {
       ...envelope(40),
       type: "deck.created",
@@ -300,7 +300,7 @@ describe("events.push: places and moves (tracer 5)", () => {
     const result = await as.mutation(api.events.push, {
       events: [
         moved(41, 1, unfiled, deck),
-        moved(42, 2, unfiled, { kind: "deck", deckId: id(401) }),
+        moved(42, 2, unfiled, { ...deck, deckId: id(401) }),
         moved(43, 1, deck, unfiled),
       ],
     });

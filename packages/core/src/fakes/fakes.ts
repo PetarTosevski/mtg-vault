@@ -1,8 +1,9 @@
-import { CatalogFile, VaultEvent } from "@mtg/protocol";
-import type { CardPrinting, EventId } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV2, VaultEvent, rowRules } from "@mtg/protocol";
+import type { CardPrinting, CatalogFile, EventId } from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import type { CollectionState } from "../collection.ts";
+import { fixtureRules } from "./fixtures.ts";
 import type {
   Clock,
   DeviceCopy,
@@ -102,19 +103,30 @@ export class FixtureCatalog extends MemoryCatalog {
   }
 }
 
-/** A catalog file from printings (tests and the local test backend). */
+/** Facts for a made-up card: a colourless artifact. */
+const PLAIN_RULES = { identity: "", typeLine: "Artifact", manaValue: 1, commander: "legal" };
+
+/**
+ * A catalog file from printings (tests and the local test backend), with the
+ * fixture cards' deck-building facts; other cards are plain artifacts.
+ */
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
-): CatalogFile {
+): CatalogFileV2 {
+  const rulesOf = (oracleId: string) => {
+    const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
+    return found ? rowRules(found) : PLAIN_RULES;
+  };
   const cards = new Map<string, CardPrinting[]>();
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFile.parse({
-    schemaVersion: 1,
+  return CatalogFileV2.parse({
+    schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     cards: [...cards.values()]
+      .sort((a, b) => a[0]!.name.localeCompare(b[0]!.name))
       .map((list) => {
         const newest = [...list].sort((a, b) => b.releasedAt.localeCompare(a.releasedAt));
         const first = list[0]!;
@@ -123,9 +135,9 @@ export function catalogFileOf(
           first.name,
           newest.indexOf(first),
           newest.map((p) => [p.id, p.set, p.collectorNumber, p.rarity, p.releasedAt]),
+          rulesOf(first.oracleId),
         ];
-      })
-      .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
+      }),
   });
 }
 

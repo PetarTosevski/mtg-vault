@@ -11,4 +11,4 @@ export {
   ManualClock,
   SequentialIds,
 } from "./fakes.ts";
-export { fixturePrintings } from "./fixtures.ts";
+export { fixturePrintings, fixtureRules } from "./fixtures.ts";

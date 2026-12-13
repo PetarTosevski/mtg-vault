@@ -1,5 +1,7 @@
-import { CatalogFile, ScryfallCard } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV2, ScryfallCard, rowRules } from "@mtg/protocol";
 import type { Rarity } from "@mtg/protocol";
+import { readRules, unknownRulebreaker, withPartner } from "./card-rules.ts";
+import type { ReadRules } from "./card-rules.ts";
 
 /*
  * Turns Scryfall's `default_cards` records into the card list devices keep
@@ -24,9 +26,11 @@ const NOT_REGULAR = new Set(["promo", "memorabilia", "token", "funny"]);
 
 export interface BuildResult {
   /** The card list without its version (the caller derives it from the content). */
-  catalog: Omit<CatalogFile, "version">;
+  catalog: Omit<CatalogFileV2, "version">;
   /** Lines that did not parse as a Scryfall card: a few are tolerated, many mean Scryfall changed. */
   invalid: number;
+  /** Rulebreaker commanders the build does not know: their decks get wrong signs until added. */
+  unknownRulebreakers: string[];
 }
 
 /** Builds the card list from the bulk file's lines (JSON Lines; blank lines are ignored). */
@@ -34,6 +38,8 @@ export async function buildCatalog(
   lines: AsyncIterable<string> | Iterable<string>,
 ): Promise<BuildResult> {
   const byCard = new Map<string, Printing[]>();
+  const rulesByCard = new Map<string, ReadRules>();
+  const unknown = new Set<string>();
   let invalid = 0;
   for await (const line of lines) {
     const text = line.trim();
@@ -55,20 +61,29 @@ export async function buildCatalog(
     const printings = byCard.get(printing.oracleId) ?? [];
     printings.push(printing);
     byCard.set(printing.oracleId, printings);
+    if (!rulesByCard.has(printing.oracleId)) {
+      rulesByCard.set(printing.oracleId, readRules(parsed.data, printing.oracleId));
+      if (unknownRulebreaker(parsed.data, printing.oracleId)) unknown.add(printing.name);
+    }
   }
 
-  const cards: [string, string, number, Printing["row"][]][] = [];
+  const idOf = new Map([...byCard].map(([oracleId, printings]) => [printings[0]!.name, oracleId]));
+  const cards: [string, string, number, Printing["row"][], object][] = [];
   for (const [oracleId, printings] of byCard) {
     printings.sort(newestFirst);
     const chosen = printings.indexOf(defaultPrinting(printings));
     // The card's name as its newest printing spells it (Scryfall's own choice).
     const name = printings[0]?.name ?? "";
-    cards.push([oracleId, name, chosen, printings.map(printingRows)]);
+    const rules = withPartner(rulesByCard.get(oracleId)!, idOf);
+    cards.push([oracleId, name, chosen, printings.map(printingRows), rowRules(rules)]);
   }
   cards.sort((a, b) => a[1].localeCompare(b[1], "en") || a[0].localeCompare(b[0]));
   // Every row is checked against the protocol before anything leaves the build (rule 6).
-  const catalog = CatalogFile.omit({ version: true }).parse({ schemaVersion: 1, cards });
-  return { catalog, invalid };
+  const catalog = CatalogFileV2.omit({ version: true }).parse({
+    schemaVersion: CATALOG_SCHEMA_VERSION,
+    cards,
+  });
+  return { catalog, invalid, unknownRulebreakers: [...unknown] };
 }
 
 /** Null for a printing the collection never holds: digital-only, or not printed on paper. */

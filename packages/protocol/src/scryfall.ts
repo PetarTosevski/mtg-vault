@@ -11,6 +11,10 @@ import { Rarity } from "./card.ts";
 const Face = z.object({
   oracle_id: z.uuid().optional(),
   illustration_id: z.uuid().optional(),
+  type_line: z.string().optional(),
+  oracle_text: z.string().optional(),
+  cmc: z.number().nonnegative().optional(),
+  power: z.string().optional(),
 });
 
 export const ScryfallCard = z.object({
@@ -28,6 +32,14 @@ export const ScryfallCard = z.object({
   games: z.array(z.string()),
   illustration_id: z.uuid().optional(),
   card_faces: z.array(Face).optional(),
+  layout: z.string(),
+  /** Missing, with `cmc`, on layouts where each face carries its own. */
+  type_line: z.string().optional(),
+  oracle_text: z.string().optional(),
+  cmc: z.number().nonnegative().optional(),
+  power: z.string().optional(),
+  color_identity: z.array(z.string()),
+  legalities: z.object({ commander: z.enum(["legal", "not_legal", "banned", "restricted"]) }),
 });
 export type ScryfallCard = z.infer<typeof ScryfallCard>;
 

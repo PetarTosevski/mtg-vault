@@ -26,13 +26,23 @@ export const BoxSection = z.strictObject({
 });
 export type BoxSection = z.infer<typeof BoxSection>;
 
+/**
+ * In a built deck, which holds real copies (mtg-i1y.28): among its cards, or
+ * in the commander slot, for formats that have one (mtg-i1y.29).
+ */
+export const DeckSlot = z.strictObject({
+  kind: z.literal("deck"),
+  deckId: DeckId,
+  part: z.enum(["main", "commander"]),
+});
+export type DeckSlot = z.infer<typeof DeckSlot>;
+
 /** Where a copy is (rule 9). From Trade holds cards received in a trade (mtg-i1y.36). */
 export const Location = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unfiled") }),
   z.strictObject({ kind: z.literal("from-trade") }),
   BinderPocket,
   BoxSection,
-  // A built deck holds real copies (mtg-i1y.28).
-  z.strictObject({ kind: z.literal("deck"), deckId: DeckId }),
+  DeckSlot,
 ]);
 export type Location = z.infer<typeof Location>;

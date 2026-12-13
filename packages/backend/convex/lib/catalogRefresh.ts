@@ -4,7 +4,7 @@
  * storage in, and tests pass fakes.
  */
 import { buildCatalog } from "@mtg/catalog-scryfall";
-import { CatalogFile, ScryfallBulkIndex } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV2, ScryfallBulkIndex } from "@mtg/protocol";
 
 /** Scryfall's bulk file with every card in English (or its printed language). */
 const BULK_TYPE = "default_cards";
@@ -14,6 +14,7 @@ export const MAX_INVALID_LINES = 1_000;
 
 export interface Published {
   version: string;
+  schemaVersion: number;
   scryfallUpdatedAt: string;
 }
 
@@ -26,7 +27,7 @@ export interface RefreshDeps {
   hash(text: string): Promise<string>;
   latest(): Promise<Published | null>;
   /** Stores a new card list. */
-  publish(file: CatalogFile, scryfallUpdatedAt: string): Promise<void>;
+  publish(file: CatalogFileV2, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
 }
@@ -38,17 +39,25 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
   const bulk = index.data.find((file) => file.type === BULK_TYPE);
   if (!bulk) throw new Error(`Scryfall lists no ${BULK_TYPE} file.`);
   const latest = await deps.latest();
-  if (latest?.scryfallUpdatedAt === bulk.updated_at) return "scryfall-unchanged";
+  // A list in an older shape is rebuilt even when Scryfall's file is the same (rule 7).
+  const current = latest?.schemaVersion === CATALOG_SCHEMA_VERSION;
+  if (current && latest.scryfallUpdatedAt === bulk.updated_at) return "scryfall-unchanged";
 
-  const { catalog, invalid } = await buildCatalog(deps.lines(bulk.jsonl_download_uri));
+  const { catalog, invalid, unknownRulebreakers } = await buildCatalog(
+    deps.lines(bulk.jsonl_download_uri),
+  );
   if (invalid > MAX_INVALID_LINES) {
     throw new Error(`${invalid} Scryfall cards did not parse; the card list was not updated.`);
   }
+  if (unknownRulebreakers.length > 0)
+    console.warn(
+      `Rulebreaker commanders to add to the card rules: ${unknownRulebreakers.join(", ")}`,
+    );
   const version = await deps.hash(JSON.stringify(catalog.cards));
-  if (latest?.version === version) {
+  if (current && latest.version === version) {
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";
   }
-  await deps.publish(CatalogFile.parse({ ...catalog, version }), bulk.updated_at);
+  await deps.publish(CatalogFileV2.parse({ ...catalog, version }), bulk.updated_at);
   return "published";
 }

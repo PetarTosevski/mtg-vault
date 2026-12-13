@@ -8,7 +8,11 @@ export interface Stack {
   readonly count: number;
 }
 
-export function stacksOf(copies: readonly CopyState[]): Stack[] {
+/** `apart` keeps copies apart that are alike but differ in something else (their deck signs). */
+export function stacksOf(
+  copies: readonly CopyState[],
+  apart: (copy: CopyState) => string = () => "",
+): Stack[] {
   const stacks = new Map<string, Stack>();
   for (const copy of copies) {
     const { finish, condition, language } = copy.attributes;
@@ -18,6 +22,7 @@ export function stacksOf(copies: readonly CopyState[]): Stack[] {
       condition,
       language,
       Object.entries(copy.location).sort(),
+      apart(copy),
     ]);
     const stack = stacks.get(key);
     stacks.set(key, { key, first: stack?.first ?? copy, count: (stack?.count ?? 0) + 1 });
