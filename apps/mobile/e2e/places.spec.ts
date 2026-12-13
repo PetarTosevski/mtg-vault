@@ -62,6 +62,15 @@ test("when two devices move one card while apart, the later move is undone with 
   await laptop.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
   await laptop.getByRole("button", { name: "Page 1, row 1, column 2: empty" }).click();
   await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 0 cards");
+  // The laptop showing its move is not enough: it must have reached the server
+  // before the phone reconnects, or the phone's move is the one that wins.
+  // A third device that signs in now sees only what the server has.
+  const witness = await (await browser.newContext()).newPage();
+  await signIn(witness, email);
+  await witness.getByRole("button", { name: "Open binder Rares" }).click({ timeout: 15_000 });
+  await expect(
+    witness.getByRole("button", { name: "Page 1, row 1, column 2: Sol Ring" }),
+  ).toBeVisible({ timeout: 15_000 });
 
   // Back online: the server refuses the phone's move, the phone undoes it and says so.
   await phoneContext.setOffline(false);
