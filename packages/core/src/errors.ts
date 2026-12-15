@@ -13,6 +13,8 @@ export const CollectionErrors = {
   SWAP_WITH_ITSELF: "A card cannot swap places with itself.",
   COPY_GONE: "That card has left the collection.",
   UNDO_NOT_POSSIBLE: "That can no longer be undone.",
+  NOT_A_LIST_DECK: "Only a list deck has a list of cards.",
+  NOT_ON_THE_LIST: "That card is not on the deck's list.",
 } as const satisfies Record<string, string>;
 
 /** The codes an event can break a collection rule with: what the server refuses a pushed event for. */

@@ -16,6 +16,7 @@ export {
   type DeckSign,
 } from "./deck-check.ts";
 export { DECK_SIZES, type DeckSize } from "./decks.ts";
+export { fillList, type FilledLine, type FilledList } from "./deck-list.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";

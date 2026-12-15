@@ -62,6 +62,8 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         boxes.add(event.boxId);
         break;
       case "deck.created":
+      case "deck.line.added":
+      case "deck.line.removed":
         decks.add(event.deckId);
         break;
       case "copy.moved":

@@ -299,10 +299,17 @@ describe("a card leaves the collection (tracer 7b)", () => {
   });
 });
 
-async function createDeck(user: ReturnType<typeof userEvent.setup>, format: string, name: string) {
+async function createDeck(
+  user: ReturnType<typeof userEvent.setup>,
+  format: string,
+  name: string,
+  kind: "Built" | "List" = "Built",
+) {
   await user.press(await screen.findByRole("button", { name: "New deck" }));
-  expect(screen.queryByLabelText("Deck name")).toBeNull(); // the format comes first
+  expect(screen.queryByRole("button", { name: `${kind} deck` })).toBeNull(); // the format comes first
   await user.press(screen.getByRole("button", { name: format }));
+  expect(screen.queryByLabelText("Deck name")).toBeNull(); // then built or list
+  await user.press(screen.getByRole("button", { name: `${kind} deck` }));
   await user.type(screen.getByLabelText("Deck name"), name);
   await user.press(screen.getByRole("button", { name: "Create deck" }));
 }
@@ -461,5 +468,134 @@ describe("the commander and the deck's signs (tracer 8b)", () => {
       await screen.findByRole("button", { name: "Open Krenko, Mob Boss, commander of Krenko" }),
     ).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Open Sol Ring in Krenko" })).toBeOnTheScreen();
+  });
+});
+
+describe("list decks (tracer 8c)", () => {
+  async function list(
+    user: ReturnType<typeof userEvent.setup>,
+    field: string,
+    query: string,
+    add: string,
+  ) {
+    await user.clear(screen.getByLabelText(field));
+    await user.type(screen.getByLabelText(field), query);
+    await user.press(await screen.findByRole("button", { name: add }));
+  }
+  const toList = "Search all cards to list in Goblins";
+
+  it("lists cards from the whole card list, shows the missing ones with where your others are, and brings one in with a tap", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(1);
+    await createDeck(user, "Commander", "Goblins", "List");
+    expect(await screen.findByText("Commander · 0/99")).toBeOnTheScreen();
+    expect(screen.getByText("No cards on this list yet.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Search cards you own")).toBeNull();
+
+    await list(user, toList, "Bolt", "Add Lightning Bolt (LEA) to Goblins");
+    await list(user, toList, "Bolt", "Add Lightning Bolt (LEA) to Goblins");
+    await list(user, toList, "Sol", "Add Sol Ring (CMM) to Goblins");
+    expect(await screen.findByText("Commander · 3/99 · 3 missing")).toBeOnTheScreen();
+    expect(await screen.findByText("Lightning Bolt ×2")).toBeOnTheScreen();
+    expect(screen.getByText("You have no other copy of it.")).toBeOnTheScreen();
+    expect(screen.getByText("In Unfiled")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open deck Goblins" })).toHaveTextContent(
+      "Goblins · 3",
+    );
+
+    await user.press(
+      screen.getByRole("button", { name: "Bring Sol Ring from Unfiled into Goblins" }),
+    );
+    expect(await screen.findByText("Commander · 3/99 · 2 missing")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Goblins" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+
+    const events = await store.readAll();
+    expect(events.find((e) => e.type === "deck.created")).toMatchObject({ deckKind: "list" });
+    const lines = events.filter((e) => e.type === "deck.line.added");
+    expect(lines.map((e) => e.oracleId)).toEqual([
+      fixturePrintings[1]!.oracleId,
+      fixturePrintings[1]!.oracleId,
+      sol.oracleId,
+    ]);
+    expect(events.at(-1)?.type).toBe("copy.moved");
+  });
+
+  it("names where a missing card's copy is, in a binder or another deck", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await createBinder(user, "Rares");
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Page 1, row 2, column 3: empty" }));
+    await createDeck(user, "Casual", "Goblins", "List");
+    await list(user, toList, "Sol", "Add Sol Ring (CMM) to Goblins");
+    expect(await screen.findByText("In Rares, page 1, row 2, column 3")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Close deck Goblins" }));
+
+    await createDeck(user, "Casual", "Azula");
+    await user.type(await screen.findByLabelText("Search cards you own"), "sol");
+    await user.press(
+      await screen.findByRole("button", {
+        name: "Add Sol Ring from Rares, page 1, row 2, column 3 to Azula",
+      }),
+    );
+    await user.press(screen.getByRole("button", { name: "Open deck Goblins" }));
+    expect(await screen.findByText("In deck Azula")).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", { name: "Bring Sol Ring from deck Azula into Goblins" }),
+    );
+    expect(await screen.findByText("Casual · 1 card")).toBeOnTheScreen();
+    expect(screen.queryByText("○ Missing")).toBeNull();
+  });
+
+  it("lists a commander, and signs missing cards like real ones", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(0);
+    await createDeck(user, "Commander", "Goblins", "List");
+    expect(
+      await screen.findByText("No commander yet: search all cards below to list one."),
+    ).toBeOnTheScreen();
+    await list(
+      user,
+      "Search all cards for the commander of Goblins",
+      "Krenko",
+      "Add Krenko, Mob Boss (FDN) to the commander slot of Goblins",
+    );
+    await list(user, toList, "Counterspell", "Add Counterspell (MH2) to Goblins");
+    expect(await screen.findByText("○ Missing commander")).toBeOnTheScreen();
+    expect(await screen.findByText("Commander · 1/99 · 2 missing")).toBeOnTheScreen();
+    // Counterspell is blue; Krenko is red.
+    expect(await screen.findByText("● Illegal: outside the commander's colours")).toBeOnTheScreen();
+  });
+
+  it("takes a missing card off the list", async () => {
+    const user = userEvent.setup();
+    const store = await renderWithCards(0);
+    await createDeck(user, "Modern", "Burn", "List");
+    await list(
+      user,
+      "Search all cards to list in Burn",
+      "Bolt",
+      "Add Lightning Bolt (LEA) to Burn",
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Take Lightning Bolt off the list of Burn" }),
+    );
+    expect(await screen.findByText("No cards on this list yet.")).toBeOnTheScreen();
+    expect((await store.readAll()).at(-1)?.type).toBe("deck.line.removed");
+  });
+
+  it("leaves the commander choices to the list in a list deck", async () => {
+    const user = userEvent.setup();
+    await renderWithCards(1);
+    await createDeck(user, "Commander", "Goblins", "List");
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "Into deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Goblins" }));
+    expect(screen.getByText("Now: Goblins")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Make Sol Ring the commander" })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Close Sol Ring" }));
+    expect(screen.getByText("In this deck, not on the list")).toBeOnTheScreen();
+    expect(screen.getByText("Commander · 1/99")).toBeOnTheScreen();
   });
 });

@@ -30,6 +30,9 @@ export {
   CopyRestored,
   DeckCreated,
   DeckFormat,
+  DeckKind,
+  DeckLineAdded,
+  DeckLineRemoved,
   Removal,
   TradeMade,
   TradeUndone,
@@ -50,10 +53,17 @@ export {
   BINDER_ROWS,
   BinderPocket,
   BoxSection,
+  DeckPart,
   DeckSlot,
   Location,
 } from "./location.ts";
 export { Money } from "./money.ts";
-export { CopyGone, STORED_COLLECTION_VERSION, StoredCopy, StoredPlace } from "./stored.ts";
+export {
+  CopyGone,
+  DeckLine,
+  STORED_COLLECTION_VERSION,
+  StoredCopy,
+  StoredPlace,
+} from "./stored.ts";
 export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";

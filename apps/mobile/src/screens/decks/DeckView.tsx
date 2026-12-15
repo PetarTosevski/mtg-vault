@@ -1,8 +1,7 @@
 import { checkDeck, isVaultError } from "@mtg/core";
 import type { CopyState, DeckCard, DeckState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
-import { Children, useState } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CardImage } from "../../card-image.tsx";
 import { stacksOf } from "../../stacks.ts";
@@ -12,21 +11,34 @@ import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
+import { CardRow } from "./CardRow.tsx";
+import { ListDeckView } from "./ListDeckView.tsx";
 import { Signs } from "./signs.tsx";
 
 /** Rows shown for one search; typing more of the name narrows it down. */
 const MAX_ROWS = 30;
 
-/**
- * One built deck: its face (the commander, mtg-i1y.33), its counter, its
- * cards with their signs (tracer 8b), and a search that brings in cards you own.
- */
-export function DeckView(props: {
+/** One deck, built or list (decision mtg-i1y.28). */
+export function DeckView(props: DeckViewProps) {
+  return props.deck.deckKind === "list" ? (
+    <ListDeckView {...props} />
+  ) : (
+    <BuiltDeckView {...props} />
+  );
+}
+
+export interface DeckViewProps {
   deck: DeckState;
   nameOf: (id: PrintingId) => string;
   onOpen: (copy: CopyState) => void;
   onClose: () => void;
-}) {
+}
+
+/**
+ * One built deck: its face (the commander, mtg-i1y.33), its counter, its
+ * cards with their signs (tracer 8b), and a search that brings in cards you own.
+ */
+function BuiltDeckView(props: DeckViewProps) {
   const { deck, nameOf } = props;
   const { vault } = useVault();
   const commanders = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "commander" });
@@ -150,37 +162,10 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
   );
 }
 
-/** A card's row: image, name (×count), what to know about it, and its button (the last child). */
-function CardRow(props: {
-  id: PrintingId;
-  name: string;
-  count: number;
-  detail?: string;
-  children: ReactNode;
-}) {
-  const children = Children.toArray(props.children);
-  const action = children.pop();
-  return (
-    <View style={styles.row}>
-      <CardImage id={props.id} />
-      <View style={styles.text}>
-        <Text style={styles.name}>
-          {props.count > 1 ? `${props.name} ×${props.count}` : props.name}
-        </Text>
-        {props.detail ? <Muted>{props.detail}</Muted> : null}
-        {children}
-      </View>
-      {action}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   face: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   commander: { gap: 6, alignItems: "flex-start", maxWidth: 160 },
   counter: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   tooLarge: { color: colors.danger, fontFamily: fonts.bodyMedium },
-  row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10 },
-  text: { flex: 1, gap: 2 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
 });

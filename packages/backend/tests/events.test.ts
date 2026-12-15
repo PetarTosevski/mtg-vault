@@ -307,6 +307,50 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(result).toEqual({ stored: 2, refused: [{ eventId: id(42), code: "PLACE_UNKNOWN" }] });
   });
 
+  it("keeps a list deck's lines between pushes and refuses taking off a card no longer on it (tracer 8c)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const created = (n: number, deckId: string, deckKind?: string) => ({
+      ...envelope(n),
+      type: "deck.created",
+      deckId,
+      name: "Azula",
+      format: "commander",
+      ...(deckKind ? { deckKind } : {}),
+    });
+    const line = (n: number, type: string, deckId = id(410)) => ({
+      ...envelope(n),
+      type,
+      deckId,
+      oracleId: id(499),
+      part: "main",
+    });
+    await as.mutation(api.events.push, {
+      events: [created(50, id(410), "list"), created(51, id(411)), line(52, "deck.line.added")],
+    });
+    // Two devices both take the one card off the list: the second is refused.
+    const result = await as.mutation(api.events.push, {
+      events: [
+        line(53, "deck.line.removed"),
+        line(54, "deck.line.removed"),
+        line(55, "deck.line.added", id(411)),
+      ],
+    });
+    expect(result).toEqual({
+      stored: 1,
+      refused: [
+        { eventId: id(54), code: "NOT_ON_THE_LIST" },
+        { eventId: id(55), code: "NOT_A_LIST_DECK" },
+      ],
+    });
+    const places = await t.run((ctx) => ctx.db.query("places").collect());
+    const list = places.map((row) => JSON.parse(row.body) as { id: string; lines?: unknown });
+    expect(list.find((place) => place.id === id(410))).toMatchObject({
+      deckKind: "list",
+      lines: [],
+    });
+  });
+
   it("checks a pushed event once, however often it is pushed", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

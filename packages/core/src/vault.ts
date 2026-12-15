@@ -3,7 +3,10 @@ import type {
   BinderPocket,
   CopyAttributes,
   DeckFormat,
+  DeckKind,
+  DeckPart,
   Location,
+  OracleId,
   PrintingId,
   Removal,
 } from "@mtg/protocol";
@@ -122,12 +125,51 @@ export class Vault {
     });
   }
 
-  /** A built deck (mtg-i1y.28): a place for real copies, in a format. */
-  createDeck(name: string, format: DeckFormat): Promise<DeckId> {
+  /**
+   * A deck in a format (mtg-i1y.28): built (a place for real copies) or a
+   * list (cards by oracle id, filled by real copies or missing, tracer 8c).
+   */
+  createDeck(name: string, format: DeckFormat, deckKind: DeckKind = "built"): Promise<DeckId> {
     return this.#serial(async () => {
       const deckId = DeckId.parse(this.#deps.ids.next());
-      await this.#commit({ ...this.#envelope(), type: "deck.created", deckId, name, format });
+      await this.#commit({
+        ...this.#envelope(),
+        type: "deck.created",
+        deckId,
+        name,
+        format,
+        // Built decks are written as before list decks existed.
+        ...(deckKind === "list" ? { deckKind } : {}),
+      });
       return deckId;
+    });
+  }
+
+  /** Lists one more of the printing's card (by its oracle id) on a list deck (tracer 8c). */
+  listCard(deckId: DeckId, printingId: PrintingId, part: DeckPart = "main"): Promise<void> {
+    return this.#serial(async () => {
+      const printing = await this.#deps.catalog.getPrinting(printingId);
+      if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+      await this.#commit({
+        ...this.#envelope(),
+        type: "deck.line.added",
+        deckId,
+        oracleId: printing.oracleId,
+        part,
+      });
+    });
+  }
+
+  /** Lists one fewer of a card on a list deck; real copies in the deck stay (tracer 8c). */
+  unlistCard(deckId: DeckId, oracleId: OracleId, part: DeckPart): Promise<void> {
+    return this.#serial(async () => {
+      await this.#commit({
+        ...this.#envelope(),
+        type: "deck.line.removed",
+        deckId,
+        oracleId,
+        part,
+      });
     });
   }
 

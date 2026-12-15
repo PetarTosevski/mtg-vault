@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
-import { BoxSections, DeckFormat, PlaceName, Removal } from "./events.ts";
-import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId } from "./ids.ts";
-import { Location } from "./location.ts";
+import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
+import { BinderId, BoxId, CopyId, DeckId, EventId, OracleId, PrintingId } from "./ids.ts";
+import { DeckPart, Location } from "./location.ts";
 
 /*
  * Where every copy is, as the sync server stores it to check pushed events
@@ -44,7 +44,15 @@ export const StoredCopy = z.strictObject({
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 
-/** One binder, box or deck. */
+/** One line of a list deck: how many of a card it lists, in its cards or its commander slot. */
+export const DeckLine = z.strictObject({
+  oracleId: OracleId,
+  part: DeckPart,
+  count: z.int().positive(),
+});
+export type DeckLine = z.infer<typeof DeckLine>;
+
+/** One binder, box or deck. Deck rows written before list decks (tracer 8c) read as built, with no lines. */
 export const StoredPlace = z.discriminatedUnion("kind", [
   z.strictObject({
     schemaVersion: z.literal(1),
@@ -65,6 +73,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     id: DeckId,
     name: PlaceName,
     format: DeckFormat,
+    deckKind: DeckKind.default("built"),
+    lines: z.array(DeckLine).default([]),
   }),
 ]);
 export type StoredPlace = z.infer<typeof StoredPlace>;

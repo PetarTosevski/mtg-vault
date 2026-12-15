@@ -124,6 +124,29 @@ describe("place and move events", () => {
     expect(VaultEvent.safeParse({ ...created, name: " " }).success).toBe(false);
   });
 
+  it("parses a list deck and its lines; a deck without a kind still parses (tracer 8c)", () => {
+    const created = {
+      ...envelope(22),
+      type: "deck.created",
+      deckId: id(401),
+      name: "Azula",
+      format: "commander",
+      deckKind: "list",
+    };
+    const line = {
+      ...envelope(23),
+      type: "deck.line.added",
+      deckId: id(401),
+      oracleId: id(402),
+      part: "commander",
+    };
+    const unlisted = { ...line, ...envelope(24), type: "deck.line.removed", part: "main" };
+    for (const event of [created, line, unlisted]) expect(VaultEvent.parse(event)).toEqual(event);
+    expect(VaultEvent.safeParse({ ...created, deckKind: "wish" }).success).toBe(false);
+    expect(VaultEvent.safeParse({ ...line, part: "sideboard" }).success).toBe(false);
+    expect(VaultEvent.safeParse({ ...line, name: "Sol Ring" }).success).toBe(false);
+  });
+
   it("parses copy.removed and copy.restored, and refuses unknown ways out", () => {
     const removed = {
       ...envelope(7),
