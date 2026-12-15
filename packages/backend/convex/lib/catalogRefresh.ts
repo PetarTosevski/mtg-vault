@@ -4,7 +4,7 @@
  * storage in, and tests pass fakes.
  */
 import { buildCatalog } from "@mtg/catalog-scryfall";
-import { CATALOG_SCHEMA_VERSION, CatalogFileV2, ScryfallBulkIndex } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV3, ScryfallBulkIndex } from "@mtg/protocol";
 
 /** Scryfall's bulk file with every card in English (or its printed language). */
 const BULK_TYPE = "default_cards";
@@ -27,7 +27,7 @@ export interface RefreshDeps {
   hash(text: string): Promise<string>;
   latest(): Promise<Published | null>;
   /** Stores a new card list. */
-  publish(file: CatalogFileV2, scryfallUpdatedAt: string): Promise<void>;
+  publish(file: CatalogFileV3, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
 }
@@ -43,8 +43,10 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
   const current = latest?.schemaVersion === CATALOG_SCHEMA_VERSION;
   if (current && latest.scryfallUpdatedAt === bulk.updated_at) return "scryfall-unchanged";
 
+  // The bulk file's date is when Scryfall took its prices.
   const { catalog, invalid, unknownRulebreakers } = await buildCatalog(
     deps.lines(bulk.jsonl_download_uri),
+    bulk.updated_at,
   );
   if (invalid > MAX_INVALID_LINES) {
     throw new Error(`${invalid} Scryfall cards did not parse; the card list was not updated.`);
@@ -58,6 +60,6 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";
   }
-  await deps.publish(CatalogFileV2.parse({ ...catalog, version }), bulk.updated_at);
+  await deps.publish(CatalogFileV3.parse({ ...catalog, version }), bulk.updated_at);
   return "published";
 }

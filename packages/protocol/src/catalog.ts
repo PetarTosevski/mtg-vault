@@ -2,11 +2,13 @@ import { z } from "zod";
 import { CardRules } from "./card-rules.ts";
 import { Rarity } from "./card.ts";
 import { OracleId, PrintingId } from "./ids.ts";
+import { PriceColumns } from "./price.ts";
 
 /*
  * The card list devices download and keep (decisions mtg-i1y.26, .76): every
  * paper printing, grouped by card, in a compact shape (5.0 MB gzipped for
- * 38.5k cards and 111k printings with deck-building facts, measured 2026-12-13). Built by the
+ * 38.5k cards and 111k printings with deck-building facts, measured 2026-12-13;
+ * 5.9 MB with prices, measured 2026-12-15). Built by the
  * backend from Scryfall's bulk data; cached on devices, so it carries
  * `schemaVersion` (rule 7) and readers parse it like any boundary input.
  */
@@ -51,8 +53,31 @@ export function rowRules(rules: CardRules): CatalogCardRowV2[4] {
   return z.object(CardRules.omit({ oracleId: true }).shape).parse(rules);
 }
 
+/** A version 3 printing also has its prices (tracer P1): the `PRICE_COLUMNS`, in order. */
+export const CatalogPrintingRowV3 = z.tuple([
+  PrintingId,
+  z.string().min(1),
+  z.string().min(1),
+  Rarity,
+  z.iso.date(),
+  PriceColumns,
+]);
+export type CatalogPrintingRowV3 = z.infer<typeof CatalogPrintingRowV3>;
+
+/** A version 3 row: a version 2 row whose printings carry prices. */
+export const CatalogCardRowV3 = z
+  .tuple([
+    OracleId,
+    z.string().min(1),
+    z.int().nonnegative(),
+    z.array(CatalogPrintingRowV3).min(1),
+    CardRules.omit({ oracleId: true }),
+  ])
+  .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
+export type CatalogCardRowV3 = z.infer<typeof CatalogCardRowV3>;
+
 /** The version the build writes. A server whose newest list is older builds a new one. */
-export const CATALOG_SCHEMA_VERSION = 2;
+export const CATALOG_SCHEMA_VERSION = 3;
 
 const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -61,16 +86,29 @@ const CatalogFileV1 = z.strictObject({
   cards: z.array(CatalogCardRow),
 });
 
-export const CatalogFileV2 = z.strictObject({
-  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+const CatalogFileV2 = z.strictObject({
+  schemaVersion: z.literal(2),
   version: z.string().min(1),
   cards: z.array(CatalogCardRowV2),
 });
-export type CatalogFileV2 = z.infer<typeof CatalogFileV2>;
+
+export const CatalogFileV3 = z.strictObject({
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  version: z.string().min(1),
+  /** When Scryfall took the prices: its bulk file's `updated_at`. */
+  pricesAt: z.iso.datetime({ offset: true }),
+  cards: z.array(CatalogCardRowV3),
+});
+export type CatalogFileV3 = z.infer<typeof CatalogFileV3>;
 
 /**
  * Any card list a device may hold or be served (rule 7). Version 1 has no
- * deck-building facts; it can go once no device still has one cached.
+ * deck-building facts and version 2 no prices; each can go once no device
+ * still has one cached.
  */
-export const CatalogFile = z.discriminatedUnion("schemaVersion", [CatalogFileV1, CatalogFileV2]);
+export const CatalogFile = z.discriminatedUnion("schemaVersion", [
+  CatalogFileV1,
+  CatalogFileV2,
+  CatalogFileV3,
+]);
 export type CatalogFile = z.infer<typeof CatalogFile>;

@@ -17,6 +17,7 @@ describe("prices typed in euros", () => {
 
   it("shows a price with its currency", () => {
     expect(formatMoney({ amount: 1250, currency: "EUR" })).toBe("€12.50");
-    expect(formatMoney({ amount: 300, currency: "USD" })).toBe("USD 3.00");
+    expect(formatMoney({ amount: 300, currency: "USD" })).toBe("$3.00");
+    expect(formatMoney({ amount: 300, currency: "GBP" })).toBe("GBP 3.00");
   });
 });

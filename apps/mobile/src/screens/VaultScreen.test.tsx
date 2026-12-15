@@ -20,6 +20,10 @@ import type { AppServices } from "../services.ts";
 import { OPEN_TIMEOUT_MS, VaultProvider } from "../vault-context.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
 
+// The device's region picks the price source; tests choose it.
+let mockRegion: string | null = "US";
+jest.mock("../region", () => ({ deviceRegion: () => mockRegion }));
+
 const readyCatalog = {
   current: () => ({ state: "ready", version: "fixture" }) as const,
   onChange: () => () => undefined,
@@ -281,6 +285,38 @@ describe("VaultScreen", () => {
 
     await user.press(screen.getByRole("button", { name: "Hide printings of Lightning Bolt" }));
     expect(screen.queryByLabelText("Printings of Lightning Bolt")).toBeNull();
+  });
+
+  it("shows TCGplayer prices outside Europe, so a cheaper reprint is easy to pick", async () => {
+    mockRegion = "US";
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.type(await screen.findByLabelText("Search cards"), "bolt");
+    expect(await screen.findByText("$1200.00")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "More printings of Lightning Bolt" }));
+    const list = await screen.findByLabelText("Printings of Lightning Bolt");
+    expect(list).toHaveTextContent(/M10 · #146 · 2009\$0\.95/);
+    expect(list).toHaveTextContent(/LEA · #161 · 1993 · default\$1200\.00/);
+  });
+
+  it("shows Cardmarket prices in Europe; foil only without a non-foil price, and nothing without one", async () => {
+    mockRegion = "DE";
+    try {
+      const user = userEvent.setup();
+      await renderScreen();
+      const search = await screen.findByLabelText("Search cards");
+      await user.type(search, "sol ring");
+      expect(await screen.findByText("€1.50")).toBeOnTheScreen();
+      await user.clear(search);
+      await user.type(search, "counterspell");
+      expect(await screen.findByText("€12.50 foil")).toBeOnTheScreen();
+      await user.clear(search);
+      await user.type(search, "krenko");
+      await screen.findByRole("button", { name: "Add Krenko, Mob Boss (FDN) to Unfiled" });
+      expect(screen.queryByText(/[€$]/)).toBeNull();
+    } finally {
+      mockRegion = "US";
+    }
   });
 
   it("says the card list is not here yet, and runs the search again once it is", async () => {

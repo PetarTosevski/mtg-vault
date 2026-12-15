@@ -1,5 +1,5 @@
-import { CardPrinting } from "@mtg/protocol";
-import type { CardRules, CatalogFile, OracleId, PrintingId } from "@mtg/protocol";
+import { CardPrinting, snapshotsOf } from "@mtg/protocol";
+import type { CardRules, CatalogFile, OracleId, PriceSnapshot, PrintingId } from "@mtg/protocol";
 import type { CardCatalog } from "./ports.ts";
 
 /** How many cards a search returns at most: enough to scroll, few enough to draw at once. */
@@ -9,7 +9,8 @@ export const SEARCH_LIMIT = 50;
  * The card list in memory (decision mtg-i1y.76): built from the downloaded
  * catalog file, searched by name. Search shows each card once, as its default
  * printing (mtg-i1y.75); names that start with the query come first, then
- * names with a word that does, then the rest, each group by name.
+ * names with a word that does, then the rest, each group by name. Printings
+ * carry their prices when the list has them (version 3).
  * Passes `describeCardCatalogContract`.
  */
 export class MemoryCatalog implements CardCatalog {
@@ -69,7 +70,24 @@ export class MemoryCatalog implements CardCatalog {
   #printing(card: number, printing: number): CardPrinting {
     const [oracleId, name, , printings] = this.#file.cards[card]!;
     const [id, set, collectorNumber, rarity, releasedAt] = printings[printing]!;
+    const prices = this.#pricesOf(card, printing);
     // A fresh object each time, so callers never share or change the catalog's data.
-    return CardPrinting.parse({ id, oracleId, name, set, collectorNumber, rarity, releasedAt });
+    return CardPrinting.parse({
+      id,
+      oracleId,
+      name,
+      set,
+      collectorNumber,
+      rarity,
+      releasedAt,
+      ...(prices.length > 0 && { prices }),
+    });
+  }
+
+  /** A printing's price snapshots; none from a list older than version 3 (rule 7). */
+  #pricesOf(card: number, printing: number): PriceSnapshot[] {
+    const file = this.#file;
+    if (file.schemaVersion !== 3) return [];
+    return snapshotsOf(file.cards[card]![3][printing]![5], file.pricesAt);
   }
 }

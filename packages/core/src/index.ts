@@ -17,6 +17,7 @@ export {
 } from "./deck-check.ts";
 export { DECK_SIZES, type DeckSize } from "./decks.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
+export { priceSourceFor, shownPrice } from "./prices.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";
 export type { CollectionRows, Footprint } from "./checking.ts";

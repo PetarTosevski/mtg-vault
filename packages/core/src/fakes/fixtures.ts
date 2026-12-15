@@ -1,9 +1,22 @@
 import { CardPrinting, CardRules } from "@mtg/protocol";
+import type { PriceSnapshot } from "@mtg/protocol";
+
+/** When the fixture prices were taken. */
+export const FIXTURE_PRICES_AT = "2026-12-14T22:06:57.193+00:00";
+
+/** A made-up fixture price (real prices change daily): Cardmarket in euros, TCGplayer in dollars. */
+function price(source: PriceSnapshot["source"], finish: PriceSnapshot["finish"], amount: number) {
+  const currency = source === "cardmarket" ? "EUR" : "USD";
+  return { amount, currency, source, finish, at: FIXTURE_PRICES_AT };
+}
 
 /**
  * Hand-picked printings (ids from Scryfall, rule Q3). No card text or art
  * (rule S4). The first printing listed for a card is its default in
  * `FixtureCatalog`; Lightning Bolt has two printings, for "more printings".
+ * Prices are made up: Sol Ring and both Bolts have non-foil prices (the M10
+ * Bolt is the cheaper reprint), Counterspell only foil (Cardmarket) and etched
+ * (TCGplayer) ones, Krenko none.
  */
 export const fixturePrintings: readonly CardPrinting[] = [
   {
@@ -14,6 +27,11 @@ export const fixturePrintings: readonly CardPrinting[] = [
     collectorNumber: "410",
     rarity: "uncommon",
     releasedAt: "2023-08-04",
+    prices: [
+      price("cardmarket", "nonfoil", 150),
+      price("cardmarket", "foil", 420),
+      price("tcgplayer", "nonfoil", 199),
+    ],
   },
   {
     id: "d573ef03-4730-45aa-93dd-e45ac1dbaf4a",
@@ -23,6 +41,7 @@ export const fixturePrintings: readonly CardPrinting[] = [
     collectorNumber: "161",
     rarity: "common",
     releasedAt: "1993-08-05",
+    prices: [price("cardmarket", "nonfoil", 85000), price("tcgplayer", "nonfoil", 120000)],
   },
   {
     id: "1920dae4-fb92-4f19-ae4b-eb3276b8dac7",
@@ -32,6 +51,7 @@ export const fixturePrintings: readonly CardPrinting[] = [
     collectorNumber: "267",
     rarity: "uncommon",
     releasedAt: "2021-06-18",
+    prices: [price("cardmarket", "foil", 1250), price("tcgplayer", "etched", 1100)],
   },
   {
     id: "435589bb-27c6-4a6d-9d63-394d5092b9d8",
@@ -41,6 +61,7 @@ export const fixturePrintings: readonly CardPrinting[] = [
     collectorNumber: "146",
     rarity: "common",
     releasedAt: "2009-07-17",
+    prices: [price("cardmarket", "nonfoil", 120), price("tcgplayer", "nonfoil", 95)],
   },
   {
     id: "824b2d73-2151-4e5e-9f05-8f63e2bdcaa9",
