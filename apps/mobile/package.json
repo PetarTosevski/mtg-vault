@@ -21,6 +21,7 @@
     "@mtg/backend": "workspace:*",
     "@mtg/core": "workspace:*",
     "@mtg/export-csv": "workspace:*",
+    "@mtg/export-deck": "workspace:*",
     "@mtg/protocol": "workspace:*",
     "@mtg/store-sqlite": "workspace:*",
     "@mtg/store-tabs": "workspace:*",

@@ -3,6 +3,7 @@ import { EXPORT_FORMATS, exportCopies, exportFileName } from "@mtg/export-csv";
 import type { ExportFormat } from "@mtg/export-csv";
 import type { Location } from "@mtg/protocol";
 import { useState } from "react";
+import { localDate } from "../local-date.ts";
 import { canSaveFiles, saveTextFile } from "../save-file";
 import { useVault } from "../vault-context.tsx";
 import { describeLocation } from "./places/describe.ts";
@@ -66,10 +67,4 @@ export function ExportPanel() {
       )}
     </Panel>
   );
-}
-
-/** The day on this device's calendar, as YYYY-MM-DD, for the file name. */
-function localDate(now: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }

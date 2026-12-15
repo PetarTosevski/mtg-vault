@@ -1,4 +1,4 @@
-import type { CopyState } from "@mtg/core";
+import type { CopyState, DeckLayout } from "@mtg/core";
 import type { BinderId, BoxId, DeckId } from "@mtg/protocol";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,6 +10,7 @@ import { useCardNames } from "../use-card-names.ts";
 import { CardSearch } from "./CardSearch.tsx";
 import { DeckButton } from "./decks/DeckButton.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
+import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { ExportPanel } from "./ExportPanel.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { CardPanel } from "./places/CardPanel.tsx";
@@ -43,6 +44,8 @@ export function VaultScreen() {
   const [removed, setRemoved] = useState<Removed | null>(null);
   // Folded only until the page reloads (mtg-e3t.18).
   const [unfiledOpen, setUnfiledOpen] = useState(true);
+  // Each deck's view, kept only until the page reloads: no event (tracer 8g).
+  const [layouts, setLayouts] = useState<ReadonlyMap<DeckId, DeckLayout>>(new Map());
   const nameOf = useCardNames(vault.copies().map((copy) => copy.printingId));
 
   const unfiledCards = vault.copiesAt({ kind: "unfiled" });
@@ -209,6 +212,8 @@ export function VaultScreen() {
             nameOf={nameOf}
             onOpen={setOpened}
             onClose={() => setOpen(null)}
+            layout={layouts.get(openDeck.id) ?? FIRST_LAYOUT}
+            onLayout={(layout) => setLayouts((all) => new Map(all).set(openDeck.id, layout))}
           />
         ) : null}
         {open?.kind === "binder" ? (

@@ -114,7 +114,7 @@ export default tseslint.config(
   },
   {
     // Export formats are platform-free: the host saves the file (rule A1).
-    files: ["packages/export-csv/src/**/*.ts"],
+    files: ["packages/export-*/src/**/*.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
   },
   {
