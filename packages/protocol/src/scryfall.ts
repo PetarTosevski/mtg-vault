@@ -17,6 +17,32 @@ const Face = z.object({
   power: z.string().optional(),
 });
 
+/**
+ * A price as Scryfall writes it ("0.25", in the currency's major unit), read
+ * as minor units without floats (rule 10). A missing or malformed price is
+ * null: it never makes the whole card unreadable.
+ */
+const Price = z
+  .string()
+  .regex(/^\d{1,7}(\.\d{1,2})?$/)
+  .transform((text) => {
+    const [units = "0", cents = ""] = text.split(".");
+    return Number(units) * 100 + Number(cents.padEnd(2, "0"));
+  })
+  .nullish()
+  .catch(null)
+  .transform((amount) => amount ?? null);
+
+/** Cardmarket's prices in euros, TCGplayer's in US dollars, by finish. */
+const Prices = z.object({
+  eur: Price,
+  eur_foil: Price,
+  eur_etched: Price,
+  usd: Price,
+  usd_foil: Price,
+  usd_etched: Price,
+});
+
 export const ScryfallCard = z.object({
   id: z.uuid(),
   /** Missing on a few double-faced layouts, where each face carries it. */
@@ -40,6 +66,8 @@ export const ScryfallCard = z.object({
   power: z.string().optional(),
   color_identity: z.array(z.string()),
   legalities: z.object({ commander: z.enum(["legal", "not_legal", "banned", "restricted"]) }),
+  /** Missing only on records that predate prices: then the printing has none. */
+  prices: Prices.optional(),
 });
 export type ScryfallCard = z.infer<typeof ScryfallCard>;
 

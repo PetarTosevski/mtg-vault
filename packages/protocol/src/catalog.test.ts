@@ -30,8 +30,36 @@ describe("CatalogFile", () => {
     expect(CatalogFile.safeParse({ ...v2, cards: [backwards] }).success).toBe(false);
   });
 
+  it("parses a version 3 list, whose printings carry prices as of a date", () => {
+    const rules = { identity: "", typeLine: "Artifact", manaValue: 1, commander: "legal" };
+    const prices = [150, null, null, 199, 1250, null];
+    const card = [file.cards[0]![0], "Sol Ring", 0, [[...printing, prices]], rules];
+    const v3 = {
+      schemaVersion: 3,
+      version: "abc",
+      pricesAt: "2026-12-14T22:06:57.193+00:00",
+      cards: [card],
+    };
+    expect(CatalogFile.parse(v3)).toEqual(v3);
+    expect(CatalogFile.safeParse({ ...v3, pricesAt: undefined }).success).toBe(false);
+    const withPrinting = (row: unknown[]) => ({
+      ...v3,
+      cards: [[card[0], card[1], 0, [row], rules]],
+    });
+    expect(CatalogFile.safeParse(withPrinting(printing)).success).toBe(false);
+    expect(
+      CatalogFile.safeParse(withPrinting([...printing, [1.5, null, null, null, null, null]]))
+        .success,
+    ).toBe(false);
+    expect(
+      CatalogFile.safeParse(withPrinting([...printing, [-1, null, null, null, null, null]]))
+        .success,
+    ).toBe(false);
+    expect(CatalogFile.safeParse(withPrinting([...printing, [1, null]])).success).toBe(false);
+  });
+
   it("rejects other versions, a default outside the printings and malformed printings", () => {
-    expect(CatalogFile.safeParse({ ...file, schemaVersion: 3 }).success).toBe(false);
+    expect(CatalogFile.safeParse({ ...file, schemaVersion: 4 }).success).toBe(false);
     const card = file.cards[0]!;
     expect(
       CatalogFile.safeParse({ ...file, cards: [[card[0], card[1], 1, card[3]]] }).success,
@@ -64,13 +92,39 @@ describe("Scryfall records", () => {
     cmc: 1,
     color_identity: [],
     legalities: { commander: "legal", modern: "not_legal" },
-    prices: { eur: "1.00" },
+    prices: { eur: "1.00", usd: "1.5", usd_foil: null, tix: "0.02" },
   };
 
   it("keeps the fields the catalog needs and drops the rest", () => {
     const parsed = ScryfallCard.parse(record);
     expect(parsed.name).toBe("Sol Ring");
-    expect("prices" in parsed).toBe(false);
+    expect("modern" in parsed.legalities).toBe(false);
+    expect(parsed.prices && "tix" in parsed.prices).toBe(false);
+  });
+
+  it("reads prices as minor units, and a missing or malformed price as none", () => {
+    const prices = (given: Record<string, unknown>) =>
+      ScryfallCard.parse({ ...record, prices: given }).prices;
+    expect(prices(record.prices)).toEqual({
+      eur: 100,
+      eur_foil: null,
+      eur_etched: null,
+      usd: 150,
+      usd_foil: null,
+      usd_etched: null,
+    });
+    expect(prices({ eur: "0.07", usd: "12345.6", eur_etched: "3" })).toMatchObject({
+      eur: 7,
+      usd: 1234560,
+      eur_etched: 300,
+    });
+    expect(prices({ eur: "-1.00", usd: "1.234", usd_foil: 2, eur_foil: "1e3" })).toMatchObject({
+      eur: null,
+      usd: null,
+      usd_foil: null,
+      eur_foil: null,
+    });
+    expect(ScryfallCard.parse({ ...record, prices: undefined }).prices).toBeUndefined();
   });
 
   it("rejects a record without the fields the catalog needs", () => {

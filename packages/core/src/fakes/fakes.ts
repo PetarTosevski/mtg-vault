@@ -1,9 +1,15 @@
-import { CATALOG_SCHEMA_VERSION, CatalogFileV2, VaultEvent, rowRules } from "@mtg/protocol";
+import {
+  CATALOG_SCHEMA_VERSION,
+  CatalogFileV3,
+  VaultEvent,
+  columnsOf,
+  rowRules,
+} from "@mtg/protocol";
 import type { CardPrinting, CatalogFile, EventId } from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import type { CollectionState } from "../collection.ts";
-import { fixtureRules } from "./fixtures.ts";
+import { FIXTURE_PRICES_AT, fixtureRules } from "./fixtures.ts";
 import type {
   Clock,
   DeviceCopy,
@@ -108,12 +114,13 @@ const PLAIN_RULES = { identity: "", typeLine: "Artifact", manaValue: 1, commande
 
 /**
  * A catalog file from printings (tests and the local test backend), with the
- * fixture cards' deck-building facts; other cards are plain artifacts.
+ * fixture cards' deck-building facts (other cards are plain artifacts) and
+ * the printings' prices, all as of `FIXTURE_PRICES_AT`.
  */
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
-): CatalogFileV2 {
+): CatalogFileV3 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     return found ? rowRules(found) : PLAIN_RULES;
@@ -122,9 +129,10 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV2.parse({
+  return CatalogFileV3.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
+    pricesAt: FIXTURE_PRICES_AT,
     cards: [...cards.values()]
       .sort((a, b) => a[0]!.name.localeCompare(b[0]!.name))
       .map((list) => {
@@ -134,7 +142,14 @@ export function catalogFileOf(
           first.oracleId,
           first.name,
           newest.indexOf(first),
-          newest.map((p) => [p.id, p.set, p.collectorNumber, p.rarity, p.releasedAt]),
+          newest.map((p) => [
+            p.id,
+            p.set,
+            p.collectorNumber,
+            p.rarity,
+            p.releasedAt,
+            columnsOf(p.prices ?? []),
+          ]),
           rulesOf(first.oracleId),
         ];
       }),

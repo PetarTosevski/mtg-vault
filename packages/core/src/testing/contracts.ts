@@ -117,6 +117,17 @@ export function describeCardCatalogContract(
       expect(await catalog.getPrinting(boltM10.id)).toEqual(boltM10);
     });
 
+    it("gives each printing its own prices, and a printing without any none", async () => {
+      const catalog = await create(fixturePrintings);
+      const krenko = fixturePrintings.find((p) => p.prices === undefined);
+      expect((await catalog.printingsOf(boltAlpha.oracleId)).map((p) => p.prices)).toEqual([
+        boltM10.prices,
+        boltAlpha.prices,
+      ]);
+      expect(boltM10.prices).not.toEqual(boltAlpha.prices);
+      expect(await catalog.getPrinting(krenko!.id)).not.toHaveProperty("prices");
+    });
+
     it("returns undefined for an unknown id", async () => {
       const catalog = await create(fixturePrintings);
       expect(

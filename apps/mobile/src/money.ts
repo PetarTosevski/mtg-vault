@@ -14,8 +14,12 @@ export function parseEuros(text: string): Money | null | undefined {
   return { amount: Number(match[1]) * 100 + Number(cents), currency: "EUR" };
 }
 
-/** "€12.50"; other currencies show their code: "USD 3.00". */
+/** Currencies shown with their sign; others show their code. */
+const SIGNS: Readonly<Record<string, string>> = { EUR: "€", USD: "$" };
+
+/** "€12.50", "$3.00"; other currencies show their code: "GBP 3.00". */
 export function formatMoney(money: Money): string {
   const units = `${Math.floor(money.amount / 100)}.${String(money.amount % 100).padStart(2, "0")}`;
-  return money.currency === "EUR" ? `€${units}` : `${money.currency} ${units}`;
+  const sign = SIGNS[money.currency];
+  return sign === undefined ? `${money.currency} ${units}` : `${sign}${units}`;
 }

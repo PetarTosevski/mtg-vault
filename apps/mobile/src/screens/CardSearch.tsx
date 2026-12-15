@@ -1,9 +1,11 @@
-import { isVaultError } from "@mtg/core";
+import { isVaultError, priceSourceFor, shownPrice } from "@mtg/core";
 import type { CatalogStatus } from "@mtg/core";
-import type { CardPrinting, OracleId } from "@mtg/protocol";
+import type { CardPrinting, OracleId, PriceMarket } from "@mtg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
+import { formatMoney } from "../money.ts";
+import { deviceRegion } from "../region";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { Button } from "./places/ui.tsx";
@@ -21,7 +23,8 @@ export interface SearchTarget {
 /**
  * Find a card and add it to Unfiled (decision mtg-i1y.75), or hand it to
  * `into`: each card shows once, as its default printing; "More printings"
- * lists the others, and any of them can be added.
+ * lists the others, and any of them can be added. Each printing shows its
+ * price from the source the device's region picks (mtg-i1y.51, .78, .82).
  */
 export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const label = props.label ?? "Search cards";
@@ -32,6 +35,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const [open, setOpen] = useState<{ card: OracleId; printings: CardPrinting[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latestQuery = useRef("");
+  const [source] = useState(() => priceSourceFor(deviceRegion()));
 
   async function search(text: string) {
     setQuery(text);
@@ -103,6 +107,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
                 <Text style={styles.name}>{card.name}</Text>
                 <Text style={styles.muted}>{edition(card)}</Text>
               </View>
+              <Price printing={card} source={source} />
               <Button
                 label={expanded ? "Fewer" : "Printings"}
                 name={`${expanded ? "Hide" : "More"} printings of ${card.name}`}
@@ -129,6 +134,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
                       {`${edition(printing)} · ${printing.releasedAt.slice(0, 4)}`}
                       {printing.id === card.id ? " · default" : ""}
                     </Text>
+                    <Price printing={printing} source={source} />
                     <Button
                       label="Add"
                       name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to ${target}`}
@@ -146,6 +152,17 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
 }
 
 const edition = (p: CardPrinting) => `${p.set.toUpperCase()} · #${p.collectorNumber}`;
+
+/**
+ * A printing's price: non-foil, else foil or etched, which it then says
+ * ("$12.50 foil"). Nothing when the source has no price (never 0).
+ */
+function Price({ printing, source }: { printing: CardPrinting; source: PriceMarket }) {
+  const price = shownPrice(printing, source);
+  if (!price) return null;
+  const finish = price.finish === "nonfoil" ? "" : ` ${price.finish}`;
+  return <Text style={styles.price}>{`${formatMoney(price)}${finish}`}</Text>;
+}
 
 /** Why a search may find nothing yet: the card list is still on its way. */
 function CatalogNotice({ status }: { status: CatalogStatus }) {
@@ -179,6 +196,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   printings: { gap: 4, paddingLeft: 12 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  price: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.text },
   muted: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
 });

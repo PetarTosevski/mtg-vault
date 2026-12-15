@@ -1,5 +1,5 @@
-import { CATALOG_SCHEMA_VERSION, CatalogFileV2, ScryfallCard, rowRules } from "@mtg/protocol";
-import type { Rarity } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV3, ScryfallCard, rowRules } from "@mtg/protocol";
+import type { PriceColumns, Rarity } from "@mtg/protocol";
 import { readRules, unknownRulebreaker, withPartner } from "./card-rules.ts";
 import type { ReadRules } from "./card-rules.ts";
 
@@ -7,13 +7,14 @@ import type { ReadRules } from "./card-rules.ts";
  * Turns Scryfall's `default_cards` records into the card list devices keep
  * (decision mtg-i1y.76): paper printings only, grouped by card, newest first,
  * with each card's default printing chosen by the "most recognisable" rule
- * (mtg-i1y.45, .75).
+ * (mtg-i1y.45, .75), and each printing's Cardmarket and TCGplayer prices as
+ * Scryfall reports them (mtg-i1y.51, .78, .82).
  */
 
 /** A paper printing as the build needs it. */
 interface Printing {
-  /** id, set, collector number, rarity, release date: a CatalogPrintingRow once parsed. */
-  readonly row: readonly [string, string, string, Rarity, string];
+  /** id, set, collector number, rarity, release date, prices: a CatalogPrintingRowV3 once parsed. */
+  readonly row: readonly [string, string, string, Rarity, string, PriceColumns];
   readonly oracleId: string;
   readonly name: string;
   readonly illustrationId: string | null;
@@ -26,16 +27,20 @@ const NOT_REGULAR = new Set(["promo", "memorabilia", "token", "funny"]);
 
 export interface BuildResult {
   /** The card list without its version (the caller derives it from the content). */
-  catalog: Omit<CatalogFileV2, "version">;
+  catalog: Omit<CatalogFileV3, "version">;
   /** Lines that did not parse as a Scryfall card: a few are tolerated, many mean Scryfall changed. */
   invalid: number;
   /** Rulebreaker commanders the build does not know: their decks get wrong signs until added. */
   unknownRulebreakers: string[];
 }
 
-/** Builds the card list from the bulk file's lines (JSON Lines; blank lines are ignored). */
+/**
+ * Builds the card list from the bulk file's lines (JSON Lines; blank lines are
+ * ignored). `pricesAt` is when Scryfall took the prices: the bulk file's `updated_at`.
+ */
 export async function buildCatalog(
   lines: AsyncIterable<string> | Iterable<string>,
+  pricesAt: string,
 ): Promise<BuildResult> {
   const byCard = new Map<string, Printing[]>();
   const rulesByCard = new Map<string, ReadRules>();
@@ -79,8 +84,9 @@ export async function buildCatalog(
   }
   cards.sort((a, b) => a[1].localeCompare(b[1], "en") || a[0].localeCompare(b[0]));
   // Every row is checked against the protocol before anything leaves the build (rule 6).
-  const catalog = CatalogFileV2.omit({ version: true }).parse({
+  const catalog = CatalogFileV3.omit({ version: true }).parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
+    pricesAt,
     cards,
   });
   return { catalog, invalid, unknownRulebreakers: [...unknown] };
@@ -93,12 +99,18 @@ function toPrinting(card: ScryfallCard): Printing | null {
   const oracleId = card.oracle_id ?? front?.oracle_id;
   if (oracleId === undefined) return null;
   return {
-    row: [card.id, card.set, card.collector_number, card.rarity, card.released_at],
+    row: [card.id, card.set, card.collector_number, card.rarity, card.released_at, pricesOf(card)],
     oracleId,
     name: card.name,
     illustrationId: card.illustration_id ?? front?.illustration_id ?? null,
     regular: !card.promo && !NOT_REGULAR.has(card.set_type),
   };
+}
+
+/** The printing's prices in `PRICE_COLUMNS` order: Cardmarket (EUR), then TCGplayer (USD). */
+function pricesOf({ prices: p }: ScryfallCard): PriceColumns {
+  if (p === undefined) return [null, null, null, null, null, null];
+  return [p.eur, p.eur_foil, p.eur_etched, p.usd, p.usd_foil, p.usd_etched];
 }
 
 const released = (p: Printing) => p.row[4];

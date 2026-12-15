@@ -1,6 +1,6 @@
-import { CatalogFileV2 } from "@mtg/protocol";
+import { CatalogFileV3 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import { buildCatalog } from "./index.ts";
+import { buildCatalog as buildAt } from "./index.ts";
 
 // Hand-made Scryfall records (rule Q3): ids are made up, names only for reading.
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -36,6 +36,11 @@ function card(n: number, overrides: Record<string, unknown> = {}) {
 
 const lines = (...records: object[]) => records.map((r) => JSON.stringify(r));
 
+/** When the bulk file was updated, as Scryfall's index says. */
+const PRICES_AT = "2026-12-14T22:06:57.193+00:00";
+const buildCatalog = (input: AsyncIterable<string> | Iterable<string>) => buildAt(input, PRICES_AT);
+const NO_PRICES = [null, null, null, null, null, null];
+
 describe("buildCatalog", () => {
   it("keeps paper printings, grouped by card and newest first, as a valid catalog", async () => {
     const { catalog, invalid } = await buildCatalog(
@@ -48,12 +53,34 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV2.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV3.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;
     expect([oracleId, name]).toEqual([BOLT, "Lightning Bolt"]);
     expect(printings.map((p) => p[1])).toEqual(["s3", "s2", "s1"]);
-    expect(printings[0]).toEqual([uuid(103), "s3", "3", "common", "2013-01-01"]);
+    expect(printings[0]).toEqual([uuid(103), "s3", "3", "common", "2013-01-01", NO_PRICES]);
+  });
+
+  it("keeps each printing's Cardmarket and TCGplayer prices in minor units, by finish", async () => {
+    const { catalog } = await buildCatalog(
+      lines(
+        card(1, {
+          prices: {
+            usd: "0.30",
+            usd_foil: "1.5",
+            usd_etched: null,
+            eur: "0.25",
+            eur_foil: null,
+            eur_etched: "12",
+            tix: "0.01",
+          },
+        }),
+        card(2, { prices: { usd: null, eur: "not a price" } }),
+      ),
+    );
+    const [, , , printings] = catalog.cards[0]!;
+    expect(printings.map((p) => p[5])).toEqual([NO_PRICES, [25, null, 1200, 30, 150, null]]);
   });
 
   it("defaults to the newest regular printing of the artwork with the most regular printings (mtg-i1y.45)", async () => {

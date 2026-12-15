@@ -11,9 +11,11 @@ export {
   CATALOG_SCHEMA_VERSION,
   CatalogCardRow,
   CatalogCardRowV2,
+  CatalogCardRowV3,
   CatalogFile,
-  CatalogFileV2,
+  CatalogFileV3,
   CatalogPrintingRow,
+  CatalogPrintingRowV3,
   rowRules,
 } from "./catalog.ts";
 export { ScryfallBulkIndex, ScryfallCard } from "./scryfall.ts";
@@ -58,6 +60,14 @@ export {
   Location,
 } from "./location.ts";
 export { Money } from "./money.ts";
+export {
+  PRICE_COLUMNS,
+  PriceColumns,
+  PriceSnapshot,
+  PriceMarket,
+  columnsOf,
+  snapshotsOf,
+} from "./price.ts";
 export {
   CopyGone,
   DeckLine,

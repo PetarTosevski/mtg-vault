@@ -16,14 +16,48 @@ const card = (n: number, name: string) =>
   });
 
 describe("MemoryCatalog", () => {
-  it("still searches a version 1 list, without deck-building facts (rule 7)", async () => {
-    const { cards } = catalogFileOf([card(1, "Bonfire")]);
-    const rows = cards.map(([id, name, chosen, printings]) => [id, name, chosen, printings]);
+  const priced = CardPrinting.parse({
+    ...card(1, "Bonfire"),
+    prices: [
+      {
+        amount: 35,
+        currency: "EUR",
+        source: "cardmarket",
+        finish: "nonfoil",
+        at: "2026-12-14T22:06:57.193+00:00",
+      },
+    ],
+  });
+  /** The fixture list's rows as an older version had them: printings without prices. */
+  const unpriced = () =>
+    catalogFileOf([priced]).cards.map(([id, name, chosen, printings, rules]) => ({
+      rules,
+      row: [id, name, chosen, printings.map((p) => p.slice(0, 5))] as const,
+    }));
+
+  it("still searches a version 1 list, without deck-building facts or prices (rule 7)", async () => {
+    const rows = unpriced().map(({ row }) => row);
     const old = CatalogFile.parse({ schemaVersion: 1, version: "old", cards: rows });
     const catalog = new MemoryCatalog(old);
     const [found] = await catalog.searchByName("bonfire");
     expect(found?.name).toBe("Bonfire");
+    expect(found?.prices).toBeUndefined();
     expect(await catalog.rulesOf(found!.id)).toBeUndefined();
+  });
+
+  it("still reads a version 2 list, with deck-building facts but no prices (rule 7)", async () => {
+    const rows = unpriced().map(({ row, rules }) => [...row, rules]);
+    const old = CatalogFile.parse({ schemaVersion: 2, version: "old", cards: rows });
+    const catalog = new MemoryCatalog(old);
+    const found = await catalog.getPrinting(priced.id);
+    expect(found).toEqual(card(1, "Bonfire"));
+    expect(await catalog.rulesOf(priced.id)).toBeDefined();
+  });
+
+  it("gives a version 3 list's printings their prices, dated when Scryfall took them", async () => {
+    const catalog = new MemoryCatalog(catalogFileOf([priced, card(2, "Firebolt")]));
+    expect(await catalog.getPrinting(priced.id)).toEqual(priced);
+    expect((await catalog.searchByName("firebolt"))[0]).not.toHaveProperty("prices");
   });
 
   it("ranks a word that starts with the query above a name that only contains it", async () => {
