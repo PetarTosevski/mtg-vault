@@ -32,8 +32,8 @@ test("new cards take the session's defaults, and a copy's edited details sync to
   await phone.getByLabel("Purchase date").fill("2026-12-01");
   await phone.getByRole("button", { name: "Altered" }).click();
   await phone.getByRole("button", { name: "Grading: CGC" }).click();
-  await phone.getByLabel("Grade").fill("8.5");
-  await phone.getByLabel("Note").fill("Painted border");
+  await phone.getByLabel("Grade", { exact: true }).fill("8.5");
+  await phone.getByLabel("Note", { exact: true }).fill("Painted border");
   const scan = await new AxeBuilder({ page: phone })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
