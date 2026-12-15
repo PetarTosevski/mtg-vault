@@ -11,6 +11,9 @@
       "path": "packages/catalog-scryfall"
     },
     {
+      "path": "packages/export-csv"
+    },
+    {
       "path": "packages/store-sqlite"
     },
     {

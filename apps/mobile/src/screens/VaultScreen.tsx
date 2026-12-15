@@ -9,6 +9,7 @@ import { CardImage } from "../card-image.tsx";
 import { useCardNames } from "../use-card-names.ts";
 import { CardSearch } from "./CardSearch.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
+import { ExportPanel } from "./ExportPanel.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { CardPanel } from "./places/CardPanel.tsx";
 import type { Removed } from "./places/LeavePanel.tsx";
@@ -239,6 +240,8 @@ export function VaultScreen() {
             onClose={() => setOpen(null)}
           />
         ) : null}
+
+        <ExportPanel />
       </ScrollView>
     </SafeAreaView>
   );

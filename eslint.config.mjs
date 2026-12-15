@@ -113,6 +113,11 @@ export default tseslint.config(
     rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
   },
   {
+    // Export formats are platform-free: the host saves the file (rule A1).
+    files: ["packages/export-csv/src/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: FRAMEWORK_IMPORTS }] },
+  },
+  {
     // Backend: every client-callable function goes through the signed-in
     // builders in convex/lib/functions.ts (which opt out with a comment).
     files: ["packages/backend/convex/**/*.ts"],
