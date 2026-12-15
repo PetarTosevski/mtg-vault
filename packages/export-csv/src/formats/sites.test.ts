@@ -1,4 +1,4 @@
-import { PrintingId } from "@mtg/protocol";
+import { NO_DETAILS, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { EXPORT_FORMATS } from "../index.ts";
 import { exportFileName } from "../format.ts";
@@ -12,6 +12,7 @@ const sol: ExportCopy = {
   set: "cmm",
   collectorNumber: "410",
   attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+  details: NO_DETAILS,
   place: "Unfiled",
 };
 const krenko: ExportCopy = {
@@ -20,6 +21,7 @@ const krenko: ExportCopy = {
   set: "fdn",
   collectorNumber: "204",
   attributes: { finish: "foil", condition: "LP", language: "ja" },
+  details: NO_DETAILS,
   place: "Goblins, commander",
 };
 const lines = (text: string) => text.split("\r\n");
@@ -50,24 +52,50 @@ describe("the Moxfield CSV", () => {
   });
 });
 
+const bought: ExportCopy = {
+  ...sol,
+  details: {
+    ...NO_DETAILS,
+    purchasePrice: { amount: 350, currency: "EUR" },
+    altered: true,
+    misprint: true,
+  },
+};
+
+describe("the details sites take", () => {
+  it("fills Moxfield's Alter and Purchase Price, keeping differing copies apart", () => {
+    expect(lines(moxfieldCsv.write([sol, bought])).slice(1, 3)).toEqual([
+      '"1","0","Sol Ring","cmm","Near Mint","English","","","","410","False","False",""',
+      '"1","0","Sol Ring","cmm","Near Mint","English","","","","410","True","False","3.50"',
+    ]);
+  });
+
+  it("fills ManaBox's Purchase price, Misprint, Altered and Purchase price currency", () => {
+    expect(lines(manaboxCsv.write([sol, bought])).slice(1, 3)).toEqual([
+      "Sol Ring,cmm,410,normal,1,46ca0b66-a000-4483-b916-f5b89e710244,,false,false,near_mint,en,",
+      "Sol Ring,cmm,410,normal,1,46ca0b66-a000-4483-b916-f5b89e710244,3.50,true,true,near_mint,en,EUR",
+    ]);
+  });
+});
+
 describe("the ManaBox CSV", () => {
   it("has ManaBox's columns with the Scryfall ID, identical copies counted", () => {
     expect(lines(manaboxCsv.write([krenko, sol, { ...sol, place: "Bulk, Blue" }]))).toEqual([
-      "Name,Set code,Collector number,Foil,Quantity,Scryfall ID,Condition,Language",
-      '"Krenko, Mob Boss",fdn,204,foil,1,824b2d73-2151-4e5e-9f05-8f63e2bdcaa9,excellent,ja',
-      "Sol Ring,cmm,410,normal,2,46ca0b66-a000-4483-b916-f5b89e710244,near_mint,en",
+      "Name,Set code,Collector number,Foil,Quantity,Scryfall ID,Purchase price,Misprint,Altered,Condition,Language,Purchase price currency",
+      '"Krenko, Mob Boss",fdn,204,foil,1,824b2d73-2151-4e5e-9f05-8f63e2bdcaa9,,false,false,excellent,ja,',
+      "Sol Ring,cmm,410,normal,2,46ca0b66-a000-4483-b916-f5b89e710244,,false,false,near_mint,en,",
       "",
     ]);
   });
 
   it("spells conditions, finishes and languages as ManaBox does", () => {
     const row = (copy: ExportCopy) => lines(manaboxCsv.write([copy]))[1]!.split(",");
-    expect(row(withAttributes({ condition: "MP" }))[6]).toBe("good");
-    expect(row(withAttributes({ condition: "HP" }))[6]).toBe("played");
-    expect(row(withAttributes({ condition: "DMG" }))[6]).toBe("poor");
+    expect(row(withAttributes({ condition: "MP" }))[9]).toBe("good");
+    expect(row(withAttributes({ condition: "HP" }))[9]).toBe("played");
+    expect(row(withAttributes({ condition: "DMG" }))[9]).toBe("poor");
     expect(row(withAttributes({ finish: "etched" }))[3]).toBe("etched");
-    expect(row(withAttributes({ language: "zhs" }))[7]).toBe("zh_CN");
-    expect(row(withAttributes({ language: "zht" }))[7]).toBe("zh_TW");
+    expect(row(withAttributes({ language: "zhs" }))[10]).toBe("zh_CN");
+    expect(row(withAttributes({ language: "zht" }))[10]).toBe("zh_TW");
   });
 });
 

@@ -119,10 +119,10 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
 }
 
 function toCopy(body: string): CopyState {
-  const { id, printingId, attributes, location, gone, receivedIn } = StoredCopy.parse(
+  const { id, printingId, attributes, location, gone, receivedIn, details } = StoredCopy.parse(
     JSON.parse(body),
   );
-  return { id, printingId, attributes, location, gone, receivedIn };
+  return { id, printingId, attributes, location, gone, receivedIn, details };
 }
 
 /** Writes new and changed copies and places (nothing is ever removed). */

@@ -1,4 +1,13 @@
-import { BinderId, BoxId, CopyId, DeckId, EventId, SectionId, VaultEvent } from "@mtg/protocol";
+import {
+  BinderId,
+  BoxId,
+  CopyChanges,
+  CopyId,
+  DeckId,
+  EventId,
+  SectionId,
+  VaultEvent,
+} from "@mtg/protocol";
 import type {
   BinderPocket,
   CopyAttributes,
@@ -278,6 +287,42 @@ export class Vault {
         })),
         received: received.map((copy) => copy.id),
       });
+    });
+  }
+
+  /**
+   * Corrects or completes a copy's details (tracer C1): a new event with only
+   * the fields that differ from what this device sees, none if nothing does.
+   * The printing may only change to another printing of the same card
+   * (PRINTING_NOT_SAME_CARD); the card list must know both (PRINTING_UNKNOWN).
+   */
+  editCopy(copyId: CopyId, edit: CopyChanges): Promise<void> {
+    return this.#serial(async () => {
+      const copy = this.#state.copies.get(copyId);
+      if (!copy) throw new VaultError("COPY_NOT_FOUND");
+      if (copy.gone) throw new VaultError("COPY_GONE");
+      const current: Record<string, unknown> = {
+        printingId: copy.printingId,
+        ...copy.attributes,
+        ...copy.details,
+      };
+      const changed = Object.fromEntries(
+        Object.entries(edit).filter(
+          ([field, value]) =>
+            value !== undefined && JSON.stringify(value) !== JSON.stringify(current[field]),
+        ),
+      );
+      if (Object.keys(changed).length === 0) return;
+      const changes = CopyChanges.parse(changed);
+      if (edit.printingId !== undefined && edit.printingId !== copy.printingId) {
+        const [was, now] = await Promise.all([
+          this.#deps.catalog.getPrinting(copy.printingId),
+          this.#deps.catalog.getPrinting(edit.printingId),
+        ]);
+        if (!was || !now) throw new VaultError("PRINTING_UNKNOWN");
+        if (was.oracleId !== now.oracleId) throw new VaultError("PRINTING_NOT_SAME_CARD");
+      }
+      await this.#commit({ ...this.#envelope(), type: "copy.edited", copyId, changes });
     });
   }
 

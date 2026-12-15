@@ -85,9 +85,9 @@ describe("ExportPanel", () => {
     expect(file.name).toMatch(/^mtg-vault-collection-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(file.mediaType).toBe("text/csv");
     expect(file.text.split("\r\n")).toEqual([
-      "Name,Set code,Collector number,Scryfall ID,Finish,Condition,Language,Place",
-      `"Krenko, Mob Boss",fdn,204,${krenko.id},foil,LP,ja,"Rares, page 3, row 1, column 2"`,
-      `Sol Ring,cmm,410,${sol.id},nonfoil,NM,en,Unfiled`,
+      "Name,Set code,Collector number,Scryfall ID,Finish,Condition,Language,Place,Purchase price,Purchase currency,Purchase date,Signed,Altered,Misprint,Grading company,Grade,Note",
+      `"Krenko, Mob Boss",fdn,204,${krenko.id},foil,LP,ja,"Rares, page 3, row 1, column 2",,,,false,false,false,,,`,
+      `Sol Ring,cmm,410,${sol.id},nonfoil,NM,en,Unfiled,,,,false,false,false,,,`,
       "",
     ]);
   });

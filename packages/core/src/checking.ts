@@ -85,6 +85,9 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         copies.add(event.copyId);
         place(event.to);
         break;
+      case "copy.edited":
+        copies.add(event.copyId);
+        break;
       case "trade.made":
         for (const given of event.gave) {
           copies.add(given.copyId);

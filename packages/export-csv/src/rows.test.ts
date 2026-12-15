@@ -6,7 +6,7 @@ import {
   SequentialIds,
   fixturePrintings,
 } from "@mtg/core/fakes";
-import { PrintingId } from "@mtg/protocol";
+import { NO_DETAILS, PrintingId } from "@mtg/protocol";
 import type { CopyAttributes, Location } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { countIdentical, exportCopies } from "./rows.ts";
@@ -49,6 +49,7 @@ describe("exportCopies", () => {
         set: "fdn",
         collectorNumber: "204",
         attributes: nm,
+        details: NO_DETAILS,
         place: "unfiled",
       },
       expect.objectContaining({ printingId: boltLea.id, set: "lea", place: "from-trade" }),
@@ -116,13 +117,15 @@ describe("exportCopies", () => {
 });
 
 describe("countIdentical", () => {
-  it("counts copies of the same printing, finish, condition and language as one row", async () => {
+  it("counts copies of the same printing, attributes and details as one row", async () => {
     const { vault, catalog } = await vaultWith();
     await vault.addCopy({ printingId: sol.id, attributes: nm });
     await vault.addCopy({ printingId: sol.id, attributes: nm, to: { kind: "from-trade" } });
     await vault.addCopy({ printingId: sol.id, attributes: { ...nm, finish: "foil" } });
     await vault.addCopy({ printingId: sol.id, attributes: { ...nm, condition: "LP" } });
     await vault.addCopy({ printingId: sol.id, attributes: { ...nm, language: "de" } });
+    const signed = await vault.addCopy({ printingId: sol.id, attributes: nm });
+    await vault.editCopy(signed, { signed: true });
 
     const counted = countIdentical(await exportCopies(vault.copies(), catalog, place));
 
@@ -131,6 +134,8 @@ describe("countIdentical", () => {
       [1, { ...nm, finish: "foil" }],
       [1, { ...nm, condition: "LP" }],
       [1, { ...nm, language: "de" }],
+      [1, nm],
     ]);
+    expect(counted.at(-1)?.copy.details.signed).toBe(true);
   });
 });

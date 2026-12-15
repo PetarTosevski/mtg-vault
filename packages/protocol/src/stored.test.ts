@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StoredCopy, StoredPlace } from "./index.ts";
+import { NO_DETAILS, StoredCopy, StoredPlace } from "./index.ts";
 
 const copy = {
   schemaVersion: 1,
@@ -26,11 +26,25 @@ const box = {
 describe("stored collection rows", () => {
   it("parses a copy, a binder and a box", () => {
     // A row written before tracer 7 has neither field: still owned, not from a trade.
-    expect(StoredCopy.parse(copy)).toEqual({ ...copy, gone: null, receivedIn: null });
+    // One written before tracer C1 has no details: none recorded.
+    expect(StoredCopy.parse(copy)).toEqual({
+      ...copy,
+      gone: null,
+      receivedIn: null,
+      details: NO_DETAILS,
+    });
     const traded = {
       ...copy,
       gone: { by: "00000000-0000-4000-8000-000000000009", why: { kind: "traded" } },
       receivedIn: "00000000-0000-4000-8000-000000000008",
+      details: {
+        ...NO_DETAILS,
+        purchasePrice: { amount: 1250, currency: "EUR" },
+        purchaseDate: "2026-12-01",
+        signed: true,
+        grading: { company: "PSA", grade: 9.5 },
+        note: "From the prerelease",
+      },
     };
     expect(StoredCopy.parse(traded)).toEqual(traded);
     expect(StoredPlace.parse(box)).toEqual(box);

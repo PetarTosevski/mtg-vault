@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CopyAttributes } from "./copy.ts";
+import { CopyAttributes, CopyDetails } from "./copy.ts";
 import {
   BinderId,
   BoxId,
@@ -227,6 +227,31 @@ export const TradeUndone = z.strictObject({
 });
 export type TradeUndone = z.infer<typeof TradeUndone>;
 
+/**
+ * What one edit of a copy changes (decisions mtg-i1y.47, .82): only the
+ * fields the user changed, each set to its new value, so edits of different
+ * fields from two devices both count. The printing may change to another
+ * printing of the same card (checked on the device, with the card list).
+ */
+export const CopyChanges = z
+  .strictObject({
+    printingId: PrintingId,
+    ...CopyAttributes.shape,
+    ...CopyDetails.shape,
+  })
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, "an edit changes something");
+export type CopyChanges = z.infer<typeof CopyChanges>;
+
+/** The user corrected or completed a copy's details. Earlier events stay as they were (rule 8). */
+export const CopyEdited = z.strictObject({
+  ...envelope,
+  type: z.literal("copy.edited"),
+  copyId: CopyId,
+  changes: CopyChanges,
+});
+export type CopyEdited = z.infer<typeof CopyEdited>;
+
 /** Every event in the collection log (rule 8). Readers dispatch on `type` and `schemaVersion` (rule 7). */
 export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
@@ -241,5 +266,6 @@ export const VaultEvent = z.discriminatedUnion("type", [
   CopyRestored,
   TradeMade,
   TradeUndone,
+  CopyEdited,
 ]);
 export type VaultEvent = z.infer<typeof VaultEvent>;

@@ -5,6 +5,7 @@ export const CollectionErrors = {
   COPY_NOT_FOUND: "That copy is not in the collection.",
   COPY_ALREADY_EXISTS: "That copy is already in the collection.",
   PRINTING_UNKNOWN: "That printing is not in the card catalog.",
+  PRINTING_NOT_SAME_CARD: "A copy can only change to another printing of the same card.",
   PLACE_UNKNOWN: "That binder, box, section or deck does not exist.",
   PLACE_ALREADY_EXISTS: "That binder, box or deck already exists.",
   POCKET_TAKEN: "That pocket already holds a card.",
