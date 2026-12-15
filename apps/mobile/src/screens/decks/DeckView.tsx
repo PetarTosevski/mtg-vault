@@ -1,5 +1,5 @@
 import { checkDeck, isVaultError } from "@mtg/core";
-import type { CopyState, DeckCard, DeckState } from "@mtg/core";
+import type { CopyState, DeckCard, DeckLayout, DeckState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -12,6 +12,8 @@ import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
+import { DeckExport } from "./DeckExport.tsx";
+import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { ListDeckView } from "./ListDeckView.tsx";
 import { Signs } from "./signs.tsx";
 
@@ -32,11 +34,15 @@ export interface DeckViewProps {
   nameOf: (id: PrintingId) => string;
   onOpen: (copy: CopyState) => void;
   onClose: () => void;
+  /** The view the deck is shown in (tracer 8g): kept by the screen while the app is open. */
+  layout: DeckLayout;
+  onLayout: (layout: DeckLayout) => void;
 }
 
 /**
  * One built deck: its face (the commander, mtg-i1y.33), its counter, its
- * cards with their signs (tracer 8b), and a search that brings in cards you own.
+ * cards with their signs (tracer 8b) in the chosen view and as text to
+ * export (tracer 8g), and a search that brings in cards you own.
  */
 function BuiltDeckView(props: DeckViewProps) {
   const { deck, nameOf } = props;
@@ -57,9 +63,14 @@ function BuiltDeckView(props: DeckViewProps) {
   const unchecked =
     rules !== null && [...commanders, ...cards].some((c) => !rules.has(c.printingId));
   const counter = deckCounter(deck.format, cards.length, commanders.length);
+  const entries = [
+    ...commanders.map((copy) => ({ part: "commander" as const, printingId: copy.printingId })),
+    ...cards.map((copy) => ({ part: "main" as const, printingId: copy.printingId })),
+  ];
   return (
     <Panel>
       <Heading>{deck.name}</Heading>
+      <DeckExport deck={deck} entries={entries} />
       {hasCommander(deck.format) ? (
         <View style={styles.face}>
           {commanders.length === 0 ? (
@@ -86,17 +97,27 @@ function BuiltDeckView(props: DeckViewProps) {
       {unchecked ? (
         <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
       ) : null}
-      {stacks.length === 0 ? <Muted>No cards in this deck yet.</Muted> : null}
-      {stacks.map(({ key, first, count }) => (
-        <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
-          <Signs signs={signsOf(first)} />
-          <Button
-            label="Open"
-            name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
-            onPress={() => props.onOpen(first)}
-          />
-        </CardRow>
-      ))}
+      {stacks.length === 0 ? (
+        <Muted>No cards in this deck yet.</Muted>
+      ) : (
+        <LayoutPicker layout={props.layout} onPick={props.onLayout} />
+      )}
+      <DeckCards
+        layout={props.layout}
+        items={stacks}
+        rulesOf={(stack) => rules?.get(stack.first.printingId)}
+        countOf={(stack) => stack.count}
+        render={({ key, first, count }) => (
+          <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
+            <Signs signs={signsOf(first)} />
+            <Button
+              label="Open"
+              name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
+              onPress={() => props.onOpen(first)}
+            />
+          </CardRow>
+        )}
+      />
       <OwnedSearch deck={deck} nameOf={nameOf} />
       <Row>
         <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />

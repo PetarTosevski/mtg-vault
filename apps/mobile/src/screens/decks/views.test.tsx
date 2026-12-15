@@ -1,0 +1,206 @@
+import { describe, expect, it, jest } from "@jest/globals";
+import { Vault } from "@mtg/core";
+import type { VaultDeps } from "@mtg/core";
+import {
+  FixtureCatalog,
+  InMemoryEventStore,
+  ManualClock,
+  SequentialIds,
+  fixturePrintings,
+} from "@mtg/core/fakes";
+import { render, screen, userEvent } from "@testing-library/react-native";
+import { Text } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AccountContext } from "../../account-context.tsx";
+import { VaultProvider } from "../../vault-context.tsx";
+import { VaultScreen } from "../VaultScreen.tsx";
+
+const mockSaveTextFile = jest.fn<(name: string, mediaType: string, text: string) => void>();
+
+// The web build's download; phones cannot save files yet (save-file.ts).
+jest.mock("../../save-file", () => ({
+  canSaveFiles: true,
+  saveTextFile: (name: string, mediaType: string, text: string) =>
+    mockSaveTextFile(name, mediaType, text),
+}));
+
+const [sol, leaBolt, counterspell, , krenko] = fixturePrintings;
+const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+
+/** The vault screen over a collection `seed` fills through the real domain first. */
+async function show(seed: (vault: Vault) => Promise<void>) {
+  mockSaveTextFile.mockClear();
+  const deps: VaultDeps = {
+    store: new InMemoryEventStore(),
+    catalog: new FixtureCatalog(fixturePrintings),
+    clock: new ManualClock(),
+    ids: new SequentialIds(),
+  };
+  await seed(await Vault.open({ ...deps, ids: new SequentialIds(500) }));
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <AccountContext
+        value={{ pendingChanges: () => Promise.resolve(0), signOut: () => Promise.resolve() }}
+      >
+        <VaultProvider
+          services={Promise.resolve({
+            deps,
+            onExternalChange: () => () => undefined,
+            onRefused: () => () => undefined,
+            catalogStatus: {
+              current: () => ({ state: "ready", version: "fixture" }) as const,
+              onChange: () => () => undefined,
+            },
+            device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
+            close: () => {},
+          })}
+          loading={<Text>Loading</Text>}
+          failed={<Text>Could not open</Text>}
+        >
+          <VaultScreen />
+        </VaultProvider>
+      </AccountContext>
+    </SafeAreaProvider>,
+  );
+}
+
+/** A commander deck "Krenko": Krenko leads two Sol Rings, a Lightning Bolt and a Counterspell. */
+async function krenkoDeck(vault: Vault) {
+  const deckId = await vault.createDeck("Krenko", "commander");
+  const main = { kind: "deck", deckId, part: "main" } as const;
+  await vault.addCopy({
+    printingId: krenko!.id,
+    attributes: nm,
+    to: { ...main, part: "commander" },
+  });
+  for (const printing of [sol!, sol!, leaBolt!, counterspell!])
+    await vault.addCopy({ printingId: printing.id, attributes: nm, to: main });
+}
+
+const savedFile = () => {
+  const [name, mediaType, text] = mockSaveTextFile.mock.calls.at(-1)!;
+  return { name, mediaType, text };
+};
+
+describe("deck views (tracer 8g)", () => {
+  it("shows a deck as stacks by type, by mana value or as a list, and remembers the choice", async () => {
+    const user = userEvent.setup();
+    await show(krenkoDeck);
+    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+
+    expect(await screen.findByRole("heading", { name: "Instants 2" })).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Artifacts 2" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Stacks by type" })).toBeSelected();
+    // The commander stays the deck's face, in no stack.
+    expect(screen.queryByRole("heading", { name: /^Creatures/ })).toBeNull();
+    // Spells by type in the deckbuilders' order: instants before artifacts.
+    const stacks = screen.getAllByRole("heading", { name: /^(Instants|Artifacts) / });
+    expect(stacks).toHaveLength(2);
+    expect(stacks[0]).toHaveTextContent("Instants 2");
+    expect(stacks[1]).toHaveTextContent("Artifacts 2");
+
+    await user.press(screen.getByRole("button", { name: "By mana value" }));
+    expect(await screen.findByRole("heading", { name: "Mana value 1 3" })).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Mana value 2 1" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "By mana value" })).toBeSelected();
+
+    await user.press(screen.getByRole("button", { name: "List" }));
+    expect(await screen.findByText("Sol Ring ×2")).toBeOnTheScreen();
+    expect(screen.queryByRole("heading", { name: /^Mana value/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Counterspell in Krenko" })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Close deck Krenko" }));
+    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+    expect(await screen.findByRole("button", { name: "List" })).toBeSelected();
+  });
+
+  it("keeps a list deck's missing cards, and bringing one in, in every view", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      await vault.addCopy({ printingId: sol!.id, attributes: nm });
+      const deckId = await vault.createDeck("Goblins", "casual", "list");
+      await vault.listCard(deckId, sol!.id);
+      await vault.listCard(deckId, leaBolt!.id);
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "By mana value" }));
+
+    expect(await screen.findByRole("heading", { name: "Mana value 1 2" })).toBeOnTheScreen();
+    expect(screen.getAllByText("○ Missing")).toHaveLength(2);
+    await user.press(
+      screen.getByRole("button", { name: "Bring Sol Ring from Unfiled into Goblins" }),
+    );
+    expect(await screen.findByText("Casual · 2 cards · 1 missing")).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Mana value 1 2" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open Sol Ring in Goblins" })).toBeOnTheScreen();
+  });
+});
+
+describe("deck export (tracer 8g)", () => {
+  it("downloads a deck as text, for Moxfield and Archidekt, or for Arena", async () => {
+    const user = userEvent.setup();
+    await show(krenkoDeck);
+    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+
+    await user.press(await screen.findByRole("button", { name: "Download Krenko as Text" }));
+    expect(savedFile().name).toMatch(/^mtg-vault-krenko-text-\d{4}-\d{2}-\d{2}\.txt$/);
+    expect(savedFile().mediaType).toBe("text/plain");
+    expect(savedFile().text).toBe(
+      "// Commander\n1 Krenko, Mob Boss\n\n// Deck\n1 Counterspell\n1 Lightning Bolt\n2 Sol Ring\n",
+    );
+
+    await user.press(screen.getByRole("button", { name: "Download Krenko as Moxfield/Archidekt" }));
+    expect(savedFile().name).toMatch(/^mtg-vault-krenko-moxfield-archidekt-/);
+    expect(savedFile().text).toBe(
+      [
+        "1x Krenko, Mob Boss (fdn) 204 [Commander{top}]",
+        "1x Counterspell (mh2) 267",
+        "1x Lightning Bolt (lea) 161",
+        "2x Sol Ring (cmm) 410",
+        "",
+      ].join("\n"),
+    );
+
+    await user.press(screen.getByRole("button", { name: "Download Krenko as Arena" }));
+    expect(savedFile().text).toBe(
+      "Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Counterspell\n1 Lightning Bolt\n2 Sol Ring\n",
+    );
+  });
+
+  it("lists a list deck's missing cards without a printing", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      const deckId = await vault.createDeck("Burn", "modern", "list");
+      await vault.addCopy({
+        printingId: leaBolt!.id,
+        attributes: nm,
+        to: { kind: "deck", deckId, part: "main" },
+      });
+      for (let n = 0; n < 3; n++) await vault.listCard(deckId, leaBolt!.id);
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+
+    await user.press(
+      await screen.findByRole("button", { name: "Download Burn as Moxfield/Archidekt" }),
+    );
+    expect(savedFile().text).toBe("2x Lightning Bolt\n1x Lightning Bolt (lea) 161\n");
+    await user.press(screen.getByRole("button", { name: "Download Burn as Arena" }));
+    expect(savedFile().text).toBe("Deck\n3 Lightning Bolt\n");
+  });
+
+  it("offers no export for an empty deck", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      await vault.createDeck("Empty", "modern");
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Empty" }));
+    expect(await screen.findByText("No cards in this deck yet.")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Download Empty as Text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stacks by type" })).toBeNull();
+  });
+});

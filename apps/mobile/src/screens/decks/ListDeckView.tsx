@@ -1,10 +1,12 @@
 import { checkDeck, isVaultError } from "@mtg/core";
 import type { CopyState, DeckCard, DeckSign, DeckState, FilledLine, Vault } from "@mtg/core";
+import type { DeckEntry } from "@mtg/export-deck";
 import type { CardPrinting, DeckPart } from "@mtg/protocol";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CardImage } from "../../card-image.tsx";
 import { stacksOf } from "../../stacks.ts";
+import type { Stack } from "../../stacks.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useVault } from "../../vault-context.tsx";
@@ -12,8 +14,10 @@ import { CardSearch } from "../CardSearch.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
+import { DeckExport } from "./DeckExport.tsx";
 import type { DeckViewProps } from "./DeckView.tsx";
 import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
+import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { Signs } from "./signs.tsx";
 import { partOf, useListDeck } from "./use-list-deck.ts";
 
@@ -25,6 +29,7 @@ const missingKey = (line: FilledLine, n: number) => `missing:${line.part}:${line
  * the whole card list, each filled by a real copy in the deck or missing,
  * with where the user's other copies are. The commander slot, counter and
  * signs work as in a built deck, counting missing cards as cards of the deck.
+ * Its views and export (tracer 8g) show and list the missing cards too.
  */
 export function ListDeckView(props: DeckViewProps) {
   const { deck, nameOf } = props;
@@ -80,6 +85,18 @@ export function ListDeckView(props: DeckViewProps) {
   const listCard = (printing: CardPrinting, part: DeckPart) =>
     void attempt((v) => v.listCard(deck.id, printing.id, part));
 
+  // The deck's cards in every view: real copies, then the cards it misses.
+  const items: Item[] = [
+    ...stacks.map((stack) => ({ stack })),
+    ...missingLines.filter((line) => line.part === "main").map((line) => ({ line })),
+  ];
+  const printingOf = (item: Item) =>
+    "stack" in item ? item.stack.first.printingId : list.cardOf(item.line.oracleId)?.id;
+  const entries: DeckEntry[] = [
+    ...real.map((copy) => ({ part: partOf(copy), printingId: copy.printingId })),
+    ...missingLines.map(({ part, oracleId, missing }) => ({ part, oracleId, count: missing })),
+  ];
+
   const missingCard = (line: FilledLine) => (
     <MissingCard
       key={`${line.part}:${line.oracleId}`}
@@ -99,10 +116,28 @@ export function ListDeckView(props: DeckViewProps) {
     />
   );
 
+  const realCard = ({ key, first, count }: Stack) => (
+    <CardRow
+      key={key}
+      id={first.printingId}
+      name={nameOf(first.printingId)}
+      count={count}
+      {...(listed.has(first.id) ? {} : { detail: "In this deck, not on the list" })}
+    >
+      <Signs signs={signsOf(first.id)} />
+      <Button
+        label="Open"
+        name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
+        onPress={() => props.onOpen(first)}
+      />
+    </CardRow>
+  );
+
   return (
     <Panel>
       <Heading>{deck.name}</Heading>
       <Muted>List deck: cards you don't have in it show as missing.</Muted>
+      <DeckExport deck={deck} entries={entries} />
       {hasCommander(deck.format) ? (
         <View style={styles.face}>
           {commanders.length === 0 ? (
@@ -131,24 +166,21 @@ export function ListDeckView(props: DeckViewProps) {
       {unchecked ? (
         <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
       ) : null}
-      {cards.length === 0 ? <Muted>No cards on this list yet.</Muted> : null}
-      {stacks.map(({ key, first, count }) => (
-        <CardRow
-          key={key}
-          id={first.printingId}
-          name={nameOf(first.printingId)}
-          count={count}
-          {...(listed.has(first.id) ? {} : { detail: "In this deck, not on the list" })}
-        >
-          <Signs signs={signsOf(first.id)} />
-          <Button
-            label="Open"
-            name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
-            onPress={() => props.onOpen(first)}
-          />
-        </CardRow>
-      ))}
-      {missingLines.filter((line) => line.part === "main").map(missingCard)}
+      {cards.length === 0 ? (
+        <Muted>No cards on this list yet.</Muted>
+      ) : (
+        <LayoutPicker layout={props.layout} onPick={props.onLayout} />
+      )}
+      <DeckCards
+        layout={props.layout}
+        items={items}
+        rulesOf={(item) => {
+          const printing = printingOf(item);
+          return printing ? rules?.get(printing) : undefined;
+        }}
+        countOf={(item) => ("stack" in item ? item.stack.count : item.line.missing)}
+        render={(item) => ("line" in item ? missingCard(item.line) : realCard(item.stack))}
+      />
       <ErrorText>{error}</ErrorText>
       <CardSearch
         label={`Search all cards to list in ${deck.name}`}
@@ -169,6 +201,9 @@ export function ListDeckView(props: DeckViewProps) {
     </Panel>
   );
 }
+
+/** A row of the deck: alike real copies, or a card the list names that the deck misses. */
+type Item = { readonly stack: Stack } | { readonly line: FilledLine };
 
 const inDeck = (copy: CopyState, deck: DeckState) =>
   copy.location.kind === "deck" && copy.location.deckId === deck.id;

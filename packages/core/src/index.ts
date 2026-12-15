@@ -16,6 +16,18 @@ export {
   type DeckSign,
 } from "./deck-check.ts";
 export { DECK_SIZES, type DeckSize } from "./decks.ts";
+export {
+  DECK_LAYOUTS,
+  MANA_GROUPS,
+  TYPE_GROUPS,
+  groupCards,
+  manaGroupOf,
+  typeGroupOf,
+  type DeckLayout,
+  type Group,
+  type ManaGroup,
+  type TypeGroup,
+} from "./deck-groups.ts";
 export { fillList, type FilledLine, type FilledList } from "./deck-list.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { priceSourceFor, shownPrice } from "./prices.ts";

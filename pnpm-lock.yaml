@@ -242,6 +242,9 @@ importers:
       '@mtg/export-csv':
         specifier: workspace:*
         version: link:../../packages/export-csv
+      '@mtg/export-deck':
+        specifier: workspace:*
+        version: link:../../packages/export-deck
       '@mtg/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -395,6 +398,19 @@ importers:
         version: 5.1.0(@edge-runtime/vm@5.0.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.1.0)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
   packages/export-csv:
+    dependencies:
+      '@mtg/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mtg/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@edge-runtime/vm@5.0.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.1.0)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+
+  packages/export-deck:
     dependencies:
       '@mtg/core':
         specifier: workspace:*
@@ -970,6 +986,7 @@ packages:
 
   '@convex-dev/auth@0.0.98':
     resolution: {integrity: sha512-lcgZ0V7z6bcvqTFsXjFa/ZsZclanmltGBaJMJtcdp+x7VeFv7h3+CWE+JGv402C+71itMBkQXONZxBaMe/7ocQ==}
+    deprecated: 'This version of Convex Auth has known security vulnerabilities: GHSA-jrf4-9rqv-jq54, GHSA-8294-qrgq-r2pw, GHSA-v5f6-vr9p-5pr6, GHSA-2rvq-qw9x-f762, GHSA-m367-7cq4-92jj. Upgrade to 0.0.100 or later. Details: https://github.com/convex/convex-auth/security/advisories'
     hasBin: true
     peerDependencies:
       '@auth/core': ^0.41.1

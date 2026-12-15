@@ -1,0 +1,27 @@
+import type { DeckExportFormat } from "../format.ts";
+import { mergeBy, text } from "../format.ts";
+
+/*
+ * A plain deck list: "4 Lightning Bolt", one card per line, by name only
+ * (printings of one card add up). Most deck sites and apps read it
+ * (ManaBox's guide, https://manabox.app/guides/decks/import-export/:
+ * "4 Tarmogoyf", set and number optional). A deck with a commander starts
+ * with it under "// Commander", then "// Deck": comment headings as ManaBox
+ * writes them, which readers that do not know them skip as comments.
+ * Missing cards of a list deck are listed like the others: the text is the
+ * deck as planned.
+ */
+export const plainText: DeckExportFormat = {
+  id: "text",
+  label: "Text",
+  fileStem: "text",
+  mediaType: "text/plain",
+  write(lines) {
+    const merged = mergeBy(lines, (line) => JSON.stringify([line.part, line.name]));
+    const card = (line: (typeof merged)[number]) => `${line.count} ${line.name}`;
+    const commanders = merged.filter((line) => line.part === "commander");
+    const deck = merged.filter((line) => line.part === "main");
+    if (commanders.length === 0) return text(deck.map(card));
+    return text(["// Commander", ...commanders.map(card), "", "// Deck", ...deck.map(card)]);
+  },
+};
