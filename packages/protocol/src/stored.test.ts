@@ -37,7 +37,17 @@ describe("stored collection rows", () => {
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     expect(StoredPlace.parse(binder)).toEqual(binder);
     const deck = { schemaVersion: 1, kind: "deck", id: box.id, name: "Azula", format: "modern" };
-    expect(StoredPlace.parse(deck)).toEqual(deck);
+    // A deck row written before list decks (tracer 8c) is a built deck with no lines.
+    expect(StoredPlace.parse(deck)).toEqual({ ...deck, deckKind: "built", lines: [] });
+    const list = {
+      ...deck,
+      deckKind: "list",
+      lines: [{ oracleId: copy.printingId, part: "main", count: 2 }],
+    };
+    expect(StoredPlace.parse(list)).toEqual(list);
+    expect(
+      StoredPlace.safeParse({ ...list, lines: [{ ...list.lines[0], count: 0 }] }).success,
+    ).toBe(false);
   });
 
   it("rejects other versions, extra fields and bad places", () => {

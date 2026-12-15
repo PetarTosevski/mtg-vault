@@ -1,5 +1,4 @@
 import { CardRules } from "@mtg/protocol";
-import type { CopyId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { checkDeck, deckTarget } from "./index.ts";
 import type { DeckCard } from "./index.ts";
@@ -16,7 +15,7 @@ function card(facts: Partial<Record<keyof CardRules, unknown>> = {}): DeckCard {
     commander: "legal",
     ...facts,
   });
-  return { id: uuid() as CopyId, rules };
+  return { id: uuid(), rules };
 }
 const leader = (facts: Parameters<typeof card>[0] = {}) =>
   card({ typeLine: "Legendary Creature — Goblin", canCommand: true, ...facts });
@@ -30,8 +29,8 @@ describe("Commander checks (mtg-i1y.31)", () => {
   it("marks every copy beyond one, counting the commander", () => {
     const krenko = leader({ identity: "R" });
     const twice = card();
-    const again = { ...twice, id: uuid() as CopyId };
-    const copyOfKrenko = { ...krenko, id: uuid() as CopyId };
+    const again = { ...twice, id: uuid() };
+    const copyOfKrenko = { ...krenko, id: uuid() };
     const { signs } = checkDeck("commander", [krenko], [twice, again, copyOfKrenko, card()]);
     expect(signs.get(twice.id)).toEqual(["TOO_MANY_COPIES"]);
     expect(signs.get(again.id)).toEqual(["TOO_MANY_COPIES"]);
@@ -83,7 +82,7 @@ describe("Commander checks (mtg-i1y.31)", () => {
   });
 
   it("gives no signs where the card list has no facts yet", () => {
-    const unknown: DeckCard = { id: uuid() as CopyId, rules: undefined };
+    const unknown: DeckCard = { id: uuid(), rules: undefined };
     expect(checkDeck("commander", [unknown], [card({ identity: "G" }), unknown])).toEqual({
       signs: new Map(),
       tooLarge: false,

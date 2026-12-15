@@ -1,7 +1,16 @@
 import { z } from "zod";
 import { CopyAttributes } from "./copy.ts";
-import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, SectionId } from "./ids.ts";
-import { Location } from "./location.ts";
+import {
+  BinderId,
+  BoxId,
+  CopyId,
+  DeckId,
+  EventId,
+  OracleId,
+  PrintingId,
+  SectionId,
+} from "./ids.ts";
+import { DeckPart, Location } from "./location.ts";
 import { Money } from "./money.ts";
 
 const envelope = {
@@ -63,15 +72,50 @@ export const DeckFormat = z.enum([
 ]);
 export type DeckFormat = z.infer<typeof DeckFormat>;
 
-/** The user created a built deck: a place for real copies (mtg-i1y.28), in a format (mtg-i1y.29). */
+/**
+ * What a deck is (decision mtg-i1y.28): "built" holds real copies; "list" is
+ * a list of cards (by oracle id), each line filled by a real copy in the deck
+ * or missing.
+ */
+export const DeckKind = z.enum(["built", "list"]);
+export type DeckKind = z.infer<typeof DeckKind>;
+
+/**
+ * The user created a deck in a format (mtg-i1y.29). Decks created before list
+ * decks (tracer 8c) have no `deckKind` and are built decks (rule 7: widened).
+ */
 export const DeckCreated = z.strictObject({
   ...envelope,
   type: z.literal("deck.created"),
   deckId: DeckId,
   name: PlaceName,
   format: DeckFormat,
+  deckKind: DeckKind.optional(),
 });
 export type DeckCreated = z.infer<typeof DeckCreated>;
+
+/**
+ * One more of a card on a list deck's list, in its cards or its commander slot
+ * (tracer 8c). The card may be one the user does not own.
+ */
+export const DeckLineAdded = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.line.added"),
+  deckId: DeckId,
+  oracleId: OracleId,
+  part: DeckPart,
+});
+export type DeckLineAdded = z.infer<typeof DeckLineAdded>;
+
+/** One fewer of a card on a list deck's list (tracer 8c). Real copies in the deck stay where they are. */
+export const DeckLineRemoved = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.line.removed"),
+  deckId: DeckId,
+  oracleId: OracleId,
+  part: DeckPart,
+});
+export type DeckLineRemoved = z.infer<typeof DeckLineRemoved>;
 
 /**
  * A copy moved from one place to another. `from` records where the device saw
@@ -189,6 +233,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   BinderCreated,
   BoxCreated,
   DeckCreated,
+  DeckLineAdded,
+  DeckLineRemoved,
   CopyMoved,
   CopiesSwapped,
   CopyRemoved,

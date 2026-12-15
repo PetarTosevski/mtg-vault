@@ -26,14 +26,18 @@ export const BoxSection = z.strictObject({
 });
 export type BoxSection = z.infer<typeof BoxSection>;
 
+/** A deck's parts: its cards, and the commander slot for formats that have one (mtg-i1y.29). */
+export const DeckPart = z.enum(["main", "commander"]);
+export type DeckPart = z.infer<typeof DeckPart>;
+
 /**
- * In a built deck, which holds real copies (mtg-i1y.28): among its cards, or
+ * In a deck (built or list, mtg-i1y.28), which holds real copies (mtg-i1y.28): among its cards, or
  * in the commander slot, for formats that have one (mtg-i1y.29).
  */
 export const DeckSlot = z.strictObject({
   kind: z.literal("deck"),
   deckId: DeckId,
-  part: z.enum(["main", "commander"]),
+  part: DeckPart,
 });
 export type DeckSlot = z.infer<typeof DeckSlot>;
 

@@ -1,4 +1,4 @@
-import type { CardMatch, CardRules, CommanderAllowance, CopyId, DeckFormat } from "@mtg/protocol";
+import type { CardMatch, CardRules, CommanderAllowance, DeckFormat } from "@mtg/protocol";
 import { DECK_SIZES } from "./decks.ts";
 
 /*
@@ -20,13 +20,14 @@ export const DECK_SIGNS = {
 export type DeckSign = keyof typeof DECK_SIGNS;
 
 export interface DeckCard {
-  readonly id: CopyId;
+  /** The card's key in `DeckCheck.signs`: a copy's id, or one a list deck gives a missing card. */
+  readonly id: string;
   /** Missing while the card list on the device does not have it: such a card gets no signs. */
   readonly rules: CardRules | undefined;
 }
 
 export interface DeckCheck {
-  readonly signs: ReadonlyMap<CopyId, readonly DeckSign[]>;
+  readonly signs: ReadonlyMap<string, readonly DeckSign[]>;
   /** More cards than the format allows (the counter turns red). */
   readonly tooLarge: boolean;
 }
@@ -46,7 +47,7 @@ export function checkDeck(
   commanders: readonly DeckCard[],
   main: readonly DeckCard[],
 ): DeckCheck {
-  const signs = new Map<CopyId, DeckSign[]>();
+  const signs = new Map<string, DeckSign[]>();
   if (DECK_SIZES[format].besides !== "commander") return { signs, tooLarge: false };
   const sign = (card: DeckCard, code: DeckSign) =>
     signs.set(card.id, [...(signs.get(card.id) ?? []), code]);

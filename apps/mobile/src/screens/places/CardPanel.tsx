@@ -202,7 +202,8 @@ export function CardPanel(props: {
 /**
  * In a deck with a commander slot (tracer 8b): make this card the commander,
  * replace the commander with it (the two swap), add it as a second
- * commander, or move a commander back among the deck's cards. Nothing is
+ * commander, or move a commander back among the deck's cards (built decks
+ * only: a list deck lists its commander). Nothing is
  * refused here: the deck's signs say what is not legal (mtg-i1y.31).
  */
 function CommanderChoices(props: {
@@ -215,6 +216,8 @@ function CommanderChoices(props: {
   const place = copy.location;
   const deck = place.kind === "deck" ? vault.decks().find((d) => d.id === place.deckId) : undefined;
   if (place.kind !== "deck" || !deck || !hasCommander(deck.format)) return null;
+  // A list deck's commander is a line on its list (tracer 8c), chosen from the deck.
+  if (deck.deckKind === "list") return null;
   const slot: Location = { kind: "deck", deckId: deck.id, part: "commander" };
   const name = nameOf(copy.printingId);
   if (place.part === "commander") {

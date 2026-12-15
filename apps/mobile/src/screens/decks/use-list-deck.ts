@@ -1,0 +1,41 @@
+import { fillList } from "@mtg/core";
+import type { CopyState, DeckState, FilledList } from "@mtg/core";
+import type { CardPrinting, DeckPart, OracleId, PrintingId } from "@mtg/protocol";
+import { useCards, usePrintings } from "../../use-printings.ts";
+import { useVault } from "../../vault-context.tsx";
+
+/** A list deck as shown: its lines filled by real copies (tracer 8c), and how to name its cards. */
+export interface ListDeck {
+  readonly filled: FilledList;
+  /** A card's oracle id, for every copy in the collection the card list knows. */
+  readonly oracleOf: (id: PrintingId) => OracleId | undefined;
+  /** A printing of a listed card (its newest), to show one the user may not own. */
+  readonly cardOf: (id: OracleId) => CardPrinting | undefined;
+  /** False until the card list has answered for every copy and listed card. */
+  readonly ready: boolean;
+  /** Cards of the deck in a part: real copies (listed or not) and missing ones. */
+  readonly count: (part: DeckPart) => number;
+}
+
+export const partOf = (copy: CopyState): DeckPart =>
+  copy.location.kind === "deck" ? copy.location.part : "main";
+
+export function useListDeck(deck: DeckState): ListDeck {
+  const { vault } = useVault();
+  const copies = vault.copies();
+  const printings = usePrintings(deck.deckKind === "list" ? copies.map((c) => c.printingId) : []);
+  const cards = useCards(deck.lines.map((line) => line.oracleId));
+  const oracleOf = (id: PrintingId) => printings?.get(id)?.oracleId;
+  const filled = fillList(deck, copies, oracleOf);
+  return {
+    filled,
+    oracleOf,
+    cardOf: (id) => cards?.get(id),
+    ready: printings !== null && cards !== null,
+    count: (part) =>
+      filled.unlisted.filter((copy) => partOf(copy) === part).length +
+      filled.lines
+        .filter((line) => line.part === part)
+        .reduce((sum, line) => sum + line.copies.length + line.missing, 0),
+  };
+}

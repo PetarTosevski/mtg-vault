@@ -6,6 +6,9 @@ import type {
   CopyId,
   DeckFormat,
   DeckId,
+  DeckKind,
+  DeckLine,
+  DeckPart,
   EventId,
   Location,
   PrintingId,
@@ -49,6 +52,10 @@ export interface DeckState {
   readonly id: DeckId;
   readonly name: string;
   readonly format: DeckFormat;
+  /** Built decks hold real copies; list decks also list cards (tracer 8c). */
+  readonly deckKind: DeckKind;
+  /** A list deck's lines, in the order first listed; always empty for a built deck. */
+  readonly lines: readonly DeckLine[];
 }
 
 /** Where every copy is, derived from the event log (rule 8, D4). */
@@ -122,6 +129,17 @@ function requirePlace(state: CollectionState, location: Location): void {
     }
   }
 }
+
+/** A list deck that has `part` (a commander slot only in formats with one). */
+function listDeck(state: CollectionState, deckId: DeckId, part: DeckPart): DeckState {
+  requirePlace(state, { kind: "deck", deckId, part });
+  const deck = state.decks.get(deckId) ?? fail("PLACE_UNKNOWN");
+  if (deck.deckKind !== "list") fail("NOT_A_LIST_DECK");
+  return deck;
+}
+
+const sameLine = (line: DeckLine, other: { oracleId: string; part: DeckPart }) =>
+  line.oracleId === other.oracleId && line.part === other.part;
 
 /** The copy, if it is where the event says it was (else a stale view: COPY_NOT_THERE). */
 function copyAt(state: CollectionState, copyId: CopyId, from: Location): CopyState {
@@ -210,9 +228,29 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           id: event.deckId,
           name: event.name,
           format: event.format,
+          // Decks created before list decks have no kind: they are built decks (rule 7).
+          deckKind: event.deckKind ?? "built",
+          lines: [],
         }),
         applied,
       };
+    case "deck.line.added": {
+      const deck = listDeck(state, event.deckId, event.part);
+      const line = deck.lines.find((l) => sameLine(l, event));
+      const lines = line
+        ? deck.lines.map((l) => (l === line ? { ...l, count: l.count + 1 } : l))
+        : [...deck.lines, { oracleId: event.oracleId, part: event.part, count: 1 }];
+      return { ...state, decks: new Map(state.decks).set(deck.id, { ...deck, lines }), applied };
+    }
+    case "deck.line.removed": {
+      const deck = listDeck(state, event.deckId, event.part);
+      const line = deck.lines.find((l) => sameLine(l, event)) ?? fail("NOT_ON_THE_LIST");
+      const lines =
+        line.count === 1
+          ? deck.lines.filter((l) => l !== line)
+          : deck.lines.map((l) => (l === line ? { ...l, count: l.count - 1 } : l));
+      return { ...state, decks: new Map(state.decks).set(deck.id, { ...deck, lines }), applied };
+    }
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);
       if (sameLocation(event.from, event.to)) fail("SAME_PLACE");

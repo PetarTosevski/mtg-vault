@@ -1,5 +1,5 @@
 import type { RefusedChange, Vault } from "@mtg/core";
-import type { CopyId, PrintingId } from "@mtg/protocol";
+import type { CopyId, DeckId, PrintingId } from "@mtg/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "../theme.ts";
 import { useCardNames } from "../use-card-names.ts";
@@ -21,6 +21,7 @@ export function RefusedNotice() {
     const printing = printingOf(vault, id);
     return printing ? nameOf(printing) : "a card";
   };
+  const deckName = (id: DeckId) => vault.decks().find((deck) => deck.id === id)?.name ?? "a deck";
   return (
     <View style={styles.notice}>
       {/* One alert text (title and lines), so a screen reader reads it whole; the button stays its own control. */}
@@ -30,7 +31,7 @@ export function RefusedNotice() {
             ? "A change on this device was undone"
             : `${refused.length} changes on this device were undone`}
         </Text>
-        {refused.map((change) => `\n${describeRefusal(change, cardName)}`).join("")}
+        {refused.map((change) => `\n${describeRefusal(change, cardName, deckName)}`).join("")}
       </Text>
       <View style={styles.actions}>
         <Button label="OK" name="Dismiss the undone changes notice" onPress={dismissRefused} />
@@ -55,6 +56,8 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "binder.created":
     case "box.created":
     case "deck.created":
+    case "deck.line.added":
+    case "deck.line.removed":
       return [];
   }
 }
@@ -65,9 +68,13 @@ function printingOf(vault: Vault, id: CopyId): PrintingId | undefined {
 }
 
 /** One line per refused change, chosen by its error code (E3), never by message text. */
-function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string): string {
+function describeRefusal(
+  change: RefusedChange,
+  cardName: (id: CopyId) => string,
+  deckName: (id: DeckId) => string,
+): string {
   const { event, code } = change;
-  const what = changeOf(event, cardName);
+  const what = changeOf(event, cardName, deckName);
   if (what === null) return "A change clashed with one from another device.";
   switch (code) {
     case "COPY_NOT_THERE":
@@ -80,6 +87,9 @@ function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string
       return `${what}: another device had already taken it out of the collection.`;
     case "UNDO_NOT_POSSIBLE":
       return `${what}: another device had already changed it.`;
+    case "NOT_ON_THE_LIST":
+      return `${what}: another device had already taken it off the list.`;
+    case "NOT_A_LIST_DECK":
     case "COPY_NOT_FOUND":
     case "COPY_ALREADY_EXISTS":
     case "PRINTING_UNKNOWN":
@@ -91,7 +101,11 @@ function describeRefusal(change: RefusedChange, cardName: (id: CopyId) => string
 }
 
 /** The change as the notice names it; null for one that names no card. */
-function changeOf(event: RefusedChange["event"], cardName: (id: CopyId) => string): string | null {
+function changeOf(
+  event: RefusedChange["event"],
+  cardName: (id: CopyId) => string,
+  deckName: (id: DeckId) => string,
+): string | null {
   switch (event.type) {
     case "copy.moved":
       return `Moving ${cardName(event.copyId)}`;
@@ -105,6 +119,10 @@ function changeOf(event: RefusedChange["event"], cardName: (id: CopyId) => strin
       return `Trading ${event.gave.map((given) => cardName(given.copyId)).join(", ")}`;
     case "trade.undone":
       return `Undoing the trade of ${event.gave.map((given) => cardName(given.copyId)).join(", ")}`;
+    case "deck.line.added":
+      return `Listing a card in ${deckName(event.deckId)}`;
+    case "deck.line.removed":
+      return `Taking a card off the list of ${deckName(event.deckId)}`;
     case "copy.added":
     case "binder.created":
     case "box.created":
