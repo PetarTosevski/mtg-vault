@@ -48,6 +48,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
       return [event.a, event.b];
     case "copy.removed":
     case "copy.restored":
+    case "copy.edited":
       return [event.copyId];
     case "trade.made":
     case "trade.undone":
@@ -93,6 +94,7 @@ function describeRefusal(
     case "COPY_NOT_FOUND":
     case "COPY_ALREADY_EXISTS":
     case "PRINTING_UNKNOWN":
+    case "PRINTING_NOT_SAME_CARD":
     case "PLACE_ALREADY_EXISTS":
     case "SAME_PLACE":
     case "SWAP_WITH_ITSELF":
@@ -119,6 +121,8 @@ function changeOf(
       return `Trading ${event.gave.map((given) => cardName(given.copyId)).join(", ")}`;
     case "trade.undone":
       return `Undoing the trade of ${event.gave.map((given) => cardName(given.copyId)).join(", ")}`;
+    case "copy.edited":
+      return `Editing the details of ${cardName(event.copyId)}`;
     case "deck.line.added":
       return `Listing a card in ${deckName(event.deckId)}`;
     case "deck.line.removed":

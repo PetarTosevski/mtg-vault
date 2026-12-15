@@ -1,7 +1,10 @@
+import { NO_DETAILS } from "@mtg/protocol";
 import type {
   BinderId,
   BoxId,
   CopyAttributes,
+  CopyChanges,
+  CopyDetails,
   CopyGone,
   CopyId,
   DeckFormat,
@@ -29,6 +32,8 @@ export interface CopyState {
   readonly gone: CopyGone | null;
   /** The trade (its event id) that brought the copy in; null for any other way in. */
   readonly receivedIn: EventId | null;
+  /** Purchase, flags, grading and note (tracer C1); `NO_DETAILS` until edited. */
+  readonly details: CopyDetails;
 }
 
 /** The pocket a copy holds: none once it left the collection (its pocket stays empty, mtg-i1y.39). */
@@ -190,6 +195,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         location: { kind: "unfiled" },
         gone: null,
         receivedIn: null,
+        details: NO_DETAILS,
       };
       return {
         ...state,
@@ -299,9 +305,19 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           location: { kind: "from-trade" },
           gone: null,
           receivedIn: event.id,
+          details: NO_DETAILS,
         });
       }
       return { ...state, ...next, applied };
+    }
+    case "copy.edited": {
+      const copy = state.copies.get(event.copyId) ?? fail("COPY_NOT_FOUND");
+      if (copy.gone) fail("COPY_GONE");
+      return {
+        ...state,
+        copies: new Map(state.copies).set(copy.id, edit(copy, event.changes)),
+        applied,
+      };
     }
     case "trade.undone": {
       const next = editable(state);
@@ -320,6 +336,36 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     }
   }
 }
+
+/**
+ * The copy with the edit's fields set (tracer C1). Only the fields the edit
+ * names change, so two devices' edits of different fields both count, and of
+ * the same field, the later one wins.
+ */
+function edit(copy: CopyState, changes: CopyChanges): CopyState {
+  const { attributes, details } = copy;
+  return {
+    ...copy,
+    printingId: changes.printingId ?? copy.printingId,
+    attributes: {
+      finish: changes.finish ?? attributes.finish,
+      condition: changes.condition ?? attributes.condition,
+      language: changes.language ?? attributes.language,
+    },
+    // `null` clears a price, date, grading or note; a missing field stays as it was.
+    details: {
+      purchasePrice: or(changes.purchasePrice, details.purchasePrice),
+      purchaseDate: or(changes.purchaseDate, details.purchaseDate),
+      signed: changes.signed ?? details.signed,
+      altered: changes.altered ?? details.altered,
+      misprint: changes.misprint ?? details.misprint,
+      grading: or(changes.grading, details.grading),
+      note: or(changes.note, details.note),
+    },
+  };
+}
+
+const or = <T>(change: T | undefined, current: T): T => (change === undefined ? current : change);
 
 /** Copies of the maps an event changes, to edit before they become the new state. */
 function editable(state: CollectionState): {

@@ -35,11 +35,11 @@ test("the whole collection downloads as a CSV, a Moxfield CSV and a ManaBox CSV 
   expect(plain.name).toMatch(/^mtg-vault-collection-\d{4}-\d{2}-\d{2}\.csv$/);
   const plainLines = plain.text.split("\r\n");
   expect(plainLines[0]).toBe(
-    "Name,Set code,Collector number,Scryfall ID,Finish,Condition,Language,Place",
+    "Name,Set code,Collector number,Scryfall ID,Finish,Condition,Language,Place,Purchase price,Purchase currency,Purchase date,Signed,Altered,Misprint,Grading company,Grade,Note",
   );
   expect(plainLines.filter((line) => line.startsWith("Sol Ring,cmm,410,"))).toHaveLength(2);
   expect(plain.text).toContain('"Rares, page 1, row 1, column 1"');
-  expect(plain.text).toContain(",Unfiled\r\n");
+  expect(plain.text).toContain(",Unfiled,,,,false,false,false,,,\r\n");
 
   const moxfield = await download(page, "Download Moxfield CSV");
   expect(moxfield.name).toMatch(/^mtg-vault-moxfield-\d{4}-\d{2}-\d{2}\.csv$/);

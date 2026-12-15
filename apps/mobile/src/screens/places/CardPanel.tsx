@@ -2,9 +2,12 @@ import { isVaultError } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
 import type { BinderId, BinderPocket, BoxId, Location, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
+import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { hasCommander } from "../decks/formats.ts";
+import { describeAttributes, describeDetails } from "./copy-details.tsx";
 import { describeLocation } from "./describe.ts";
+import { DetailsForm, edition } from "./DetailsForm.tsx";
 import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
 import type { Removed, WayOut } from "./LeavePanel.tsx";
 import { PocketGrid } from "./PocketGrid.tsx";
@@ -14,6 +17,7 @@ import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
  * One card (decision mtg-i1y.80): move it to a binder pocket (page by page)
  * a box section or a deck, or take it out of the collection. A taken pocket offers a
  * swap (mtg-i1y.70); taking out asks first, then the notice offers Undo.
+ * It shows the copy's details, and every one of them can be edited (tracer C1).
  */
 export function CardPanel(props: {
   copy: CopyState;
@@ -21,8 +25,10 @@ export function CardPanel(props: {
   onDone: () => void;
   onRemoved: (removed: Removed) => void;
 }) {
-  const { copy, nameOf, onDone, onRemoved } = props;
+  const { nameOf, onDone, onRemoved } = props;
   const { vault, run } = useVault();
+  // The copy as it is now: an edit changes it while the panel stays open.
+  const copy = vault.copy(props.copy.id) ?? props.copy;
   const binders = vault.binders();
   const boxes = vault.boxes();
   const decks = vault
@@ -33,6 +39,8 @@ export function CardPanel(props: {
   const [page, setPage] = useState(1);
   const [swap, setSwap] = useState<{ pocket: BinderPocket; with: CopyState } | null>(null);
   const [leaving, setLeaving] = useState<WayOut | null>(null);
+  const [editing, setEditing] = useState(false);
+  const printing = usePrintings([copy.printingId])?.get(copy.printingId);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
 
@@ -69,6 +77,10 @@ export function CardPanel(props: {
     );
   }
 
+  if (editing) {
+    return <DetailsForm copy={copy} name={name} onBack={() => setEditing(false)} />;
+  }
+
   if (swap) {
     const other = nameOf(swap.with.printingId);
     return (
@@ -96,6 +108,19 @@ export function CardPanel(props: {
     <Panel>
       <Heading>{name}</Heading>
       <Muted>{`Now: ${describeLocation(vault, copy.location)}`}</Muted>
+      <Muted>
+        {`${printing ? `${edition(printing)} · ` : ""}${describeAttributes(copy.attributes)}`}
+      </Muted>
+      {describeDetails(copy.details).map((line) => (
+        <Muted key={line}>{line}</Muted>
+      ))}
+      <Row>
+        <Button
+          label="Edit details"
+          name={`Edit details of ${name}`}
+          onPress={() => setEditing(true)}
+        />
+      </Row>
       <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (
         <Muted>Create a binder, a box or a deck first.</Muted>

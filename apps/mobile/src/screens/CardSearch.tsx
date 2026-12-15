@@ -1,6 +1,6 @@
 import { isVaultError, priceSourceFor, shownPrice } from "@mtg/core";
 import type { CatalogStatus } from "@mtg/core";
-import type { CardPrinting, OracleId, PriceMarket } from "@mtg/protocol";
+import type { CardPrinting, CopyAttributes, OracleId, PriceMarket } from "@mtg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
@@ -8,10 +8,14 @@ import { formatMoney } from "../money.ts";
 import { deviceRegion } from "../region";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
-import { Button } from "./places/ui.tsx";
+import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
+import { Button, Muted, Row } from "./places/ui.tsx";
 
-/** The details a new copy gets until they can be chosen: near mint, non-foil, English. */
-export const NEW_COPY = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+/**
+ * The details a new copy gets unless the user chose others for this session:
+ * near mint, non-foil, English. Cards received in a trade always get these.
+ */
+export const NEW_COPY: CopyAttributes = { finish: "nonfoil", condition: "NM", language: "en" };
 
 /** Where a found card goes instead of Unfiled: e.g. the list of cards received in a trade. */
 export interface SearchTarget {
@@ -25,6 +29,8 @@ export interface SearchTarget {
  * `into`: each card shows once, as its default printing; "More printings"
  * lists the others, and any of them can be added. Each printing shows its
  * price from the source the device's region picks (mtg-i1y.51, .78, .82).
+ * Adding to Unfiled shows the finish, condition and language new cards get;
+ * they can be changed and hold until the page reloads (tracer C1, mtg-i1y.82).
  */
 export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const label = props.label ?? "Search cards";
@@ -36,6 +42,8 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const [error, setError] = useState<string | null>(null);
   const latestQuery = useRef("");
   const [source] = useState(() => priceSourceFor(deviceRegion()));
+  // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
+  const [defaults, setDefaults] = useState<CopyAttributes>(NEW_COPY);
 
   async function search(text: string) {
     setQuery(text);
@@ -70,7 +78,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
     setError(null);
     if (props.into) return props.into.pick(printing);
     try {
-      await run((v) => v.addCopy({ printingId: printing.id, attributes: NEW_COPY }));
+      await run((v) => v.addCopy({ printingId: printing.id, attributes: defaults }));
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
@@ -79,6 +87,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
 
   return (
     <View style={styles.search}>
+      {props.into ? null : <NewCardDefaults value={defaults} onChange={setDefaults} />}
       <TextInput
         accessibilityLabel={label}
         placeholder={label}
@@ -151,6 +160,34 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   );
 }
 
+/** What new cards are added as, and the choices to change it for this session. */
+function NewCardDefaults(props: {
+  value: CopyAttributes;
+  onChange: (value: CopyAttributes) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.defaults}>
+      <Row>
+        <Muted>{`New cards: ${describeAttributes(props.value)}`}</Muted>
+        <Button
+          label={open ? "Done" : "Change"}
+          name={open ? "Done choosing what new cards are" : "Change what new cards are"}
+          selected={open}
+          onPress={() => setOpen((shown) => !shown)}
+        />
+      </Row>
+      {open ? (
+        <AttributeChoices
+          value={props.value}
+          onChange={props.onChange}
+          name={(_, label) => `New cards: ${label}`}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const edition = (p: CardPrinting) => `${p.set.toUpperCase()} · #${p.collectorNumber}`;
 
 /**
@@ -180,6 +217,7 @@ function CatalogNotice({ status }: { status: CatalogStatus }) {
 
 const styles = StyleSheet.create({
   search: { gap: 8 },
+  defaults: { gap: 6 },
   input: {
     height: 44,
     paddingHorizontal: 14,

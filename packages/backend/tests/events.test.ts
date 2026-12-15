@@ -385,6 +385,52 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(copies.map((row) => row.pocket)).toEqual([`${id(100)}:3:2:2`]);
   });
 
+  it("keeps a copy's edited details, checks edits like other events, and reads older rows (tracer C1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const edited = (n: number, copy: number, changes: Record<string, unknown>) => ({
+      ...envelope(n),
+      type: "copy.edited",
+      copyId: event(copy).copyId,
+      changes,
+    });
+    await as.mutation(api.events.push, { events: [binder, event(1), event(2)] });
+    // A row written before tracer C1 has no details.
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query("copies").collect())[0]!;
+      const old = JSON.parse(row.body) as Record<string, unknown>;
+      delete old.details;
+      await ctx.db.patch(row._id, { body: JSON.stringify(old) });
+    });
+    const result = await as.mutation(api.events.push, {
+      events: [
+        edited(30, 1, { condition: "LP", grading: { company: "BGS", grade: 9.5 } }),
+        edited(31, 1, { purchasePrice: { amount: 1250, currency: "EUR" }, note: "LGS" }),
+        removed(32, 2, unfiled),
+        // Another device still edits the card that left.
+        edited(33, 2, { signed: true }),
+      ],
+    });
+    expect(result).toEqual({ stored: 3, refused: [{ eventId: id(33), code: "COPY_GONE" }] });
+    const rows = await t.run((ctx) => ctx.db.query("copies").collect());
+    const first = rows.find((row) => row.copyId === event(1).copyId)!;
+    expect(JSON.parse(first.body)).toMatchObject({
+      attributes: { finish: "nonfoil", condition: "LP", language: "en" },
+      details: {
+        purchasePrice: { amount: 1250, currency: "EUR" },
+        purchaseDate: null,
+        signed: false,
+        grading: { company: "BGS", grade: 9.5 },
+        note: "LGS",
+      },
+    });
+    await expect(
+      as.mutation(api.events.push, {
+        events: [edited(34, 1, { purchasePrice: { amount: 100, currency: "USD" } })],
+      }),
+    ).rejects.toSatisfy((e) => code(e) === "EVENT_INVALID");
+  });
+
   it("refuses a pocket outside the 3×3 page", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

@@ -2,7 +2,7 @@ import type { Condition, Finish, Language } from "@mtg/protocol";
 import { toCsv } from "../csv.ts";
 import type { Column } from "../csv.ts";
 import type { ExportFormat } from "../format.ts";
-import { countIdentical } from "../rows.ts";
+import { countIdentical, decimal } from "../rows.ts";
 import type { CountedCopy } from "../rows.ts";
 
 /*
@@ -16,7 +16,10 @@ import type { CountedCopy } from "../rows.ts";
  * - https://github.com/StepKie/MtgCsvHelper/blob/HEAD/MtgCsvHelper/Resources/SampleCsvs/Reference/manabox.csv
  * - https://github.com/BenRoe/listing-assistant-for-cardmarket/blob/HEAD/.docs/manabox-csv.md
  * Column names and order are those of ManaBox's export, keeping the columns
- * the vault has. Identical copies are one row with a Quantity.
+ * the vault has. Identical copies are one row with a Quantity. Its export
+ * writes Purchase price, Misprint and Altered after the Scryfall ID and
+ * Purchase price currency last; flags are "true" or "false", the price a
+ * plain decimal ("12.50"), both price columns empty when none is recorded.
  */
 
 /**
@@ -44,10 +47,20 @@ const COLUMNS: readonly Column<CountedCopy>[] = [
   { header: "Foil", value: ({ copy }) => FINISHES[copy.attributes.finish] },
   { header: "Quantity", value: ({ count }) => count },
   { header: "Scryfall ID", value: ({ copy }) => copy.printingId },
+  {
+    header: "Purchase price",
+    value: ({ copy }) => (copy.details.purchasePrice ? decimal(copy.details.purchasePrice) : ""),
+  },
+  { header: "Misprint", value: ({ copy }) => String(copy.details.misprint) },
+  { header: "Altered", value: ({ copy }) => String(copy.details.altered) },
   { header: "Condition", value: ({ copy }) => CONDITIONS[copy.attributes.condition] },
   {
     header: "Language",
     value: ({ copy }) => LANGUAGES[copy.attributes.language] ?? copy.attributes.language,
+  },
+  {
+    header: "Purchase price currency",
+    value: ({ copy }) => copy.details.purchasePrice?.currency ?? "",
   },
 ];
 

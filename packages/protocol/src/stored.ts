@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CopyAttributes } from "./copy.ts";
+import { CopyAttributes, CopyDetails, NO_DETAILS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
 import { BinderId, BoxId, CopyId, DeckId, EventId, OracleId, PrintingId } from "./ids.ts";
 import { DeckPart, Location } from "./location.ts";
@@ -30,7 +30,8 @@ export type CopyGone = z.infer<typeof CopyGone>;
 /**
  * One copy and where it is. A copy that left the collection keeps the place
  * it left from (`location`) and says how it left (`gone`); rows written
- * before tracer 7 have neither `gone` nor `receivedIn` and read as null.
+ * before tracer 7 have neither `gone` nor `receivedIn` and read as null;
+ * rows written before tracer C1 have no `details` and read as `NO_DETAILS`.
  */
 export const StoredCopy = z.strictObject({
   schemaVersion: z.literal(1),
@@ -41,6 +42,8 @@ export const StoredCopy = z.strictObject({
   gone: CopyGone.nullable().default(null),
   /** The trade (its event id) that brought the copy in; null for any other way in. */
   receivedIn: EventId.nullable().default(null),
+  /** Purchase, flags, grading and note (tracer C1). */
+  details: CopyDetails.default(() => ({ ...NO_DETAILS })),
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 

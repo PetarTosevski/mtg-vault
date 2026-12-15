@@ -19,7 +19,21 @@ export {
   rowRules,
 } from "./catalog.ts";
 export { ScryfallBulkIndex, ScryfallCard } from "./scryfall.ts";
-export { Condition, CopyAttributes, Finish, Language } from "./copy.ts";
+export {
+  Condition,
+  CopyAttributes,
+  CopyDetails,
+  CopyNote,
+  Finish,
+  Grade,
+  Grading,
+  GradingCompany,
+  Language,
+  MAX_NOTE_LENGTH,
+  NO_DETAILS,
+  PurchaseDate,
+  PurchasePrice,
+} from "./copy.ts";
 export {
   BinderCreated,
   BoxCreated,
@@ -27,6 +41,8 @@ export {
   MAX_TRADE_CARDS,
   CopiesSwapped,
   CopyAdded,
+  CopyChanges,
+  CopyEdited,
   CopyMoved,
   CopyRemoved,
   CopyRestored,

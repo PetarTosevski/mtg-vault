@@ -2,7 +2,7 @@ import type { Condition, Finish, Language } from "@mtg/protocol";
 import { toCsv } from "../csv.ts";
 import type { Column } from "../csv.ts";
 import type { ExportFormat } from "../format.ts";
-import { countIdentical } from "../rows.ts";
+import { countIdentical, decimal } from "../rows.ts";
 import type { CountedCopy } from "../rows.ts";
 
 /*
@@ -17,6 +17,9 @@ import type { CountedCopy } from "../rows.ts";
  * The same 13 columns in the same order, every field quoted. Moxfield finds
  * the printing by Edition (the lowercase Scryfall set code) and Collector
  * Number; it has no Scryfall ID column. Identical copies are one row with a Count.
+ * Alter is "True" or "False"; Purchase Price is a plain decimal ("12.50"),
+ * in the euros the vault records (Moxfield reads it in the account's
+ * currency). Moxfield has no column for signed, misprinted or graded cards.
  */
 
 const CONDITIONS: Record<Condition, string> = {
@@ -60,9 +63,12 @@ const COLUMNS: readonly Column<CountedCopy>[] = [
   { header: "Tags", value: () => "" },
   { header: "Last Modified", value: () => "" },
   { header: "Collector Number", value: ({ copy }) => copy.collectorNumber },
-  { header: "Alter", value: () => "False" },
+  { header: "Alter", value: ({ copy }) => (copy.details.altered ? "True" : "False") },
   { header: "Proxy", value: () => "False" },
-  { header: "Purchase Price", value: () => "" },
+  {
+    header: "Purchase Price",
+    value: ({ copy }) => (copy.details.purchasePrice ? decimal(copy.details.purchasePrice) : ""),
+  },
 ];
 
 export const moxfieldCsv: ExportFormat = {
