@@ -31,3 +31,6 @@ playwright-report/
 
 # Local Convex backend state (packages/backend)
 .convex/
+
+# Agent worktrees (parallel tracers)
+.claude/worktrees/

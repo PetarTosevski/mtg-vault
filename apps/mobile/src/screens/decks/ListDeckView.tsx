@@ -204,11 +204,6 @@ function MissingCard(props: {
           <Signs signs={props.signs} />
           {others.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
         </View>
-        <Button
-          label="Take off the list"
-          name={`Take ${name} off the list of ${deck.name}`}
-          onPress={() => void attempt((v) => v.unlistCard(deck.id, line.oracleId, line.part))}
-        />
       </View>
       {stacksOf(others).map(({ key, first, count }) => (
         <View key={key} style={styles.other}>
@@ -221,6 +216,14 @@ function MissingCard(props: {
           />
         </View>
       ))}
+      {/* Its own line: beside the card's text it is squeezed on a phone-wide screen. */}
+      <View style={styles.other}>
+        <Button
+          label="Take off the list"
+          name={`Take ${name} off the list of ${deck.name}`}
+          onPress={() => void attempt((v) => v.unlistCard(deck.id, line.oracleId, line.part))}
+        />
+      </View>
     </View>
   );
 }
