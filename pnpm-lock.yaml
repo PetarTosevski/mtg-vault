@@ -239,6 +239,9 @@ importers:
       '@mtg/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@mtg/export-csv':
+        specifier: workspace:*
+        version: link:../../packages/export-csv
       '@mtg/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -383,6 +386,19 @@ importers:
 
   packages/core:
     dependencies:
+      '@mtg/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@edge-runtime/vm@5.0.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.1.0)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+
+  packages/export-csv:
+    dependencies:
+      '@mtg/core':
+        specifier: workspace:*
+        version: link:../core
       '@mtg/protocol':
         specifier: workspace:*
         version: link:../protocol
