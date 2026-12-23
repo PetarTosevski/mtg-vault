@@ -6,6 +6,7 @@ export interface Stack {
   /** Any of them will do; the first stands for the rest. */
   readonly first: CopyState;
   readonly count: number;
+  readonly copies: readonly CopyState[];
 }
 
 /** `apart` keeps copies apart that are alike but differ in something else (their deck signs). */
@@ -25,8 +26,8 @@ export function stacksOf(
       Object.entries(copy.location).sort(),
       apart(copy),
     ]);
-    const stack = stacks.get(key);
-    stacks.set(key, { key, first: stack?.first ?? copy, count: (stack?.count ?? 0) + 1 });
+    const alike = [...(stacks.get(key)?.copies ?? []), copy];
+    stacks.set(key, { key, first: alike[0] ?? copy, count: alike.length, copies: alike });
   }
   return [...stacks.values()];
 }

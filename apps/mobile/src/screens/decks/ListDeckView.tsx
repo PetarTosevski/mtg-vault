@@ -1,8 +1,9 @@
-import { checkDeck, isVaultError } from "@mtg/core";
-import type { CopyState, DeckCard, DeckSign, DeckState, FilledLine, Vault } from "@mtg/core";
+import { NO_CHOICES, checkDeck, choosePull, isVaultError, pullList } from "@mtg/core";
+import type { CopyState, DeckCard, FilledLine, PullLine, Vault } from "@mtg/core";
 import type { DeckEntry } from "@mtg/export-deck";
-import type { CardPrinting, DeckPart } from "@mtg/protocol";
+import type { CardPrinting, CopyId, DeckPart } from "@mtg/protocol";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CardImage } from "../../card-image.tsx";
 import { stacksOf } from "../../stacks.ts";
@@ -11,13 +12,15 @@ import { colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
-import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
+import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import type { DeckViewProps } from "./DeckView.tsx";
 import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
+import { MissingCard } from "./MissingCard.tsx";
+import { PullList } from "./PullList.tsx";
 import { Signs } from "./signs.tsx";
 import { partOf, useListDeck } from "./use-list-deck.ts";
 
@@ -29,7 +32,9 @@ const missingKey = (line: FilledLine, n: number) => `missing:${line.part}:${line
  * the whole card list, each filled by a real copy in the deck or missing,
  * with where the user's other copies are. The commander slot, counter and
  * signs work as in a built deck, counting missing cards as cards of the deck.
- * Its views and export (tracer 8g) show and list the missing cards too.
+ * Its views and export (tracer 8g) show and list the missing cards too. The
+ * pull list (tracer 8d) says which copies to fetch for them; any card's copy
+ * can be changed on the card itself.
  */
 export function ListDeckView(props: DeckViewProps) {
   const { deck, nameOf } = props;
@@ -37,9 +42,15 @@ export function ListDeckView(props: DeckViewProps) {
   const list = useListDeck(deck);
   const { lines, unlisted } = list.filled;
   const [error, setError] = useState<string | null>(null);
+  const [choices, setChoices] = useState(NO_CHOICES);
+  const [pulling, setPulling] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<CopyId>>(new Set());
+  const pulls = pullList(deck, list.filled, vault.copies(), list.oracleOf, choices);
+  const toFetch = pulls.reduce((sum, pull) => sum + pull.picks.length, 0);
 
   const real = [...lines.flatMap((line) => line.copies), ...unlisted];
-  const missingLines = lines.filter((line) => line.missing > 0);
+  const missingPulls = pulls.filter((pull) => pull.line.missing > 0);
+  const missingLines = missingPulls.map((pull) => pull.line);
   const rules = useCardRules([
     ...real.map((copy) => copy.printingId),
     ...missingLines.flatMap((line) => list.cardOf(line.oracleId)?.id ?? []),
@@ -63,10 +74,14 @@ export function ListDeckView(props: DeckViewProps) {
   const cards = cardsIn("main");
   const check = checkDeck(deck.format, commanders, cards);
   const signsOf = (key: string) => check.signs.get(key) ?? [];
-  const listed = new Set(lines.flatMap((line) => line.copies.map((copy) => copy.id)));
+  /** The line each listed copy in the deck fills, with the copies that could take its place. */
+  const pullOf = new Map(
+    pulls.flatMap((pull) => pull.line.copies.map((copy) => [copy.id, pull] as const)),
+  );
+  const listed = (copy: CopyState) => pullOf.has(copy.id);
   const stacks = stacksOf(
     real.filter((copy) => partOf(copy) === "main"),
-    (copy) => `${signsOf(copy.id).join()}|${listed.has(copy.id)}`,
+    (copy) => `${signsOf(copy.id).join()}|${listed(copy)}`,
   ).sort((a, b) => nameOf(a.first.printingId).localeCompare(nameOf(b.first.printingId)));
   const unchecked =
     rules !== null && list.ready && [...commanders, ...cards].some((card) => !card.rules);
@@ -88,50 +103,67 @@ export function ListDeckView(props: DeckViewProps) {
   // The deck's cards in every view: real copies, then the cards it misses.
   const items: Item[] = [
     ...stacks.map((stack) => ({ stack })),
-    ...missingLines.filter((line) => line.part === "main").map((line) => ({ line })),
+    ...missingPulls.filter((pull) => pull.line.part === "main").map((pull) => ({ pull })),
   ];
   const printingOf = (item: Item) =>
-    "stack" in item ? item.stack.first.printingId : list.cardOf(item.line.oracleId)?.id;
+    "stack" in item ? item.stack.first.printingId : list.cardOf(item.pull.line.oracleId)?.id;
   const entries: DeckEntry[] = [
     ...real.map((copy) => ({ part: partOf(copy), printingId: copy.printingId })),
     ...missingLines.map(({ part, oracleId, missing }) => ({ part, oracleId, count: missing })),
   ];
 
-  const missingCard = (line: FilledLine) => (
+  const choose = (pull: PullLine, copy: CopyState, instead: CopyState) => {
+    setChoices(choosePull(choices, pull.line.part, copy.id, instead.id));
+    // The copy passed over is no longer fetched, whatever its tick said.
+    setTicked(new Set([...ticked].filter((id) => id !== instead.id)));
+  };
+
+  const missingCard = (pull: PullLine) => (
     <MissingCard
-      key={`${line.part}:${line.oracleId}`}
+      key={`${pull.line.part}:${pull.line.oracleId}`}
       deck={deck}
-      line={line}
-      printing={list.cardOf(line.oracleId)}
-      signs={signsOf(missingKey(line, 0))}
-      others={vault
-        .copies()
-        .filter(
-          (copy) =>
-            list.oracleOf(copy.printingId) === line.oracleId &&
-            !listed.has(copy.id) &&
-            !(inDeck(copy, deck) && partOf(copy) === line.part),
-        )}
+      pull={pull}
+      printing={list.cardOf(pull.line.oracleId)}
+      printingOf={list.printingOf}
+      signs={signsOf(missingKey(pull.line, 0))}
+      onChoose={(copy, instead) => choose(pull, copy, instead)}
       attempt={attempt}
     />
   );
 
-  const realCard = ({ key, first, count }: Stack) => (
-    <CardRow
-      key={key}
-      id={first.printingId}
-      name={nameOf(first.printingId)}
-      count={count}
-      {...(listed.has(first.id) ? {} : { detail: "In this deck, not on the list" })}
+  /** A copy in the deck, whose place another of the user's copies can take. */
+  const changeable = (copy: CopyState, children: (button: ReactNode) => ReactNode) => (
+    <CopyMenu
+      key={copy.id}
+      what={`${nameOf(copy.printingId)} in ${deck.name}`}
+      options={pullOf.get(copy.id)?.options ?? []}
+      printingOf={list.printingOf}
+      onChoose={(by) => void attempt((v) => v.replaceInDeck(copy.id, by.id))}
     >
-      <Signs signs={signsOf(first.id)} />
-      <Button
-        label="Open"
-        name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
-        onPress={() => props.onOpen(first)}
-      />
-    </CardRow>
+      {children}
+    </CopyMenu>
   );
+
+  const realCard = ({ first, count }: Stack) =>
+    changeable(first, (change) => (
+      <CardRow
+        id={first.printingId}
+        name={nameOf(first.printingId)}
+        count={count}
+        {...(listed(first) ? {} : { detail: "In this deck, not on the list" })}
+      >
+        <Muted>{describeCopy(first, list.printingOf(first))}</Muted>
+        <Signs signs={signsOf(first.id)} />
+        <View style={styles.actions}>
+          {change}
+          <Button
+            label="Open"
+            name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
+            onPress={() => props.onOpen(first)}
+          />
+        </View>
+      </CardRow>
+    ));
 
   return (
     <Panel>
@@ -145,19 +177,24 @@ export function ListDeckView(props: DeckViewProps) {
           ) : null}
           {real
             .filter((copy) => partOf(copy) === "commander")
-            .map((copy) => (
-              <View key={copy.id} style={styles.commander}>
-                <CardImage id={copy.printingId} width={120} />
-                <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                <Signs signs={signsOf(copy.id)} />
-                <Button
-                  label="Open"
-                  name={`Open ${nameOf(copy.printingId)}, commander of ${deck.name}`}
-                  onPress={() => props.onOpen(copy)}
-                />
-              </View>
-            ))}
-          {missingLines.filter((line) => line.part === "commander").map(missingCard)}
+            .map((copy) =>
+              changeable(copy, (change) => (
+                <View style={styles.commander}>
+                  <CardImage id={copy.printingId} width={120} />
+                  <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+                  <Signs signs={signsOf(copy.id)} />
+                  <View style={styles.actions}>
+                    <Button
+                      label="Open"
+                      name={`Open ${nameOf(copy.printingId)}, commander of ${deck.name}`}
+                      onPress={() => props.onOpen(copy)}
+                    />
+                    {change}
+                  </View>
+                </View>
+              )),
+            )}
+          {missingPulls.filter((pull) => pull.line.part === "commander").map(missingCard)}
         </View>
       ) : null}
       <Text style={[styles.counter, check.tooLarge && styles.tooLarge]}>
@@ -165,6 +202,33 @@ export function ListDeckView(props: DeckViewProps) {
       </Text>
       {unchecked ? (
         <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
+      ) : null}
+      {toFetch > 0 || pulling ? (
+        <Row>
+          <Button
+            label={pulling ? "Close the pull list" : `Build this deck · ${toFetch} to fetch`}
+            kind={pulling ? "plain" : "primary"}
+            expanded={pulling}
+            onPress={() => setPulling(!pulling)}
+          />
+        </Row>
+      ) : null}
+      {pulling ? (
+        <PullList
+          deck={deck}
+          pulls={pulls}
+          ticked={ticked}
+          onTick={setTicked}
+          nameOf={nameOf}
+          printingOf={list.printingOf}
+          onChoose={choose}
+          onMove={(moves) =>
+            void attempt(async (v) => {
+              await v.pullInto(deck.id, moves);
+              setTicked(new Set());
+            })
+          }
+        />
       ) : null}
       {cards.length === 0 ? (
         <Muted>No cards on this list yet.</Muted>
@@ -178,8 +242,8 @@ export function ListDeckView(props: DeckViewProps) {
           const printing = printingOf(item);
           return printing ? rules?.get(printing) : undefined;
         }}
-        countOf={(item) => ("stack" in item ? item.stack.count : item.line.missing)}
-        render={(item) => ("line" in item ? missingCard(item.line) : realCard(item.stack))}
+        countOf={(item) => ("stack" in item ? item.stack.count : item.pull.line.missing)}
+        render={(item) => ("pull" in item ? missingCard(item.pull) : realCard(item.stack))}
       />
       <ErrorText>{error}</ErrorText>
       <CardSearch
@@ -203,75 +267,13 @@ export function ListDeckView(props: DeckViewProps) {
 }
 
 /** A row of the deck: alike real copies, or a card the list names that the deck misses. */
-type Item = { readonly stack: Stack } | { readonly line: FilledLine };
-
-const inDeck = (copy: CopyState, deck: DeckState) =>
-  copy.location.kind === "deck" && copy.location.deckId === deck.id;
-
-/**
- * A card the deck lists but has no real copy of: where the user's other
- * copies are, one tap to bring one in, and a way to take it off the list.
- */
-function MissingCard(props: {
-  deck: DeckState;
-  line: FilledLine;
-  printing: CardPrinting | undefined;
-  signs: readonly DeckSign[];
-  others: readonly CopyState[];
-  attempt: (work: (v: Vault) => Promise<void>) => Promise<void>;
-}) {
-  const { deck, line, printing, others, attempt } = props;
-  const { vault } = useVault();
-  const name = printing?.name ?? "…";
-  const to = { kind: "deck", deckId: deck.id, part: line.part } as const;
-  const where = (copy: CopyState) => {
-    const place = describeLocation(vault, copy.location);
-    return copy.location.kind === "deck" ? `deck ${place}` : place;
-  };
-  const what = line.part === "commander" ? "Missing commander" : "Missing";
-  return (
-    <View style={styles.missing}>
-      <View style={styles.row}>
-        {printing ? <CardImage id={printing.id} /> : null}
-        <View style={styles.text}>
-          <Text style={styles.name}>{line.missing > 1 ? `${name} ×${line.missing}` : name}</Text>
-          <Text style={styles.missingText}>{`○ ${what}`}</Text>
-          <Signs signs={props.signs} />
-          {others.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
-        </View>
-      </View>
-      {stacksOf(others).map(({ key, first, count }) => (
-        <View key={key} style={styles.other}>
-          <Muted>{`${count > 1 ? `${count} in` : "In"} ${where(first)}`}</Muted>
-          <Button
-            label="Bring here"
-            kind="primary"
-            name={`Bring ${name} from ${where(first)} into ${deck.name}`}
-            onPress={() => void attempt((v) => v.moveCopy(first.id, to))}
-          />
-        </View>
-      ))}
-      {/* Its own line: beside the card's text it is squeezed on a phone-wide screen. */}
-      <View style={styles.other}>
-        <Button
-          label="Take off the list"
-          name={`Take ${name} off the list of ${deck.name}`}
-          onPress={() => void attempt((v) => v.unlistCard(deck.id, line.oracleId, line.part))}
-        />
-      </View>
-    </View>
-  );
-}
+type Item = { readonly stack: Stack } | { readonly pull: PullLine };
 
 const styles = StyleSheet.create({
   face: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   commander: { gap: 6, alignItems: "flex-start", maxWidth: 160 },
   counter: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   tooLarge: { color: colors.danger, fontFamily: fonts.bodyMedium },
-  missing: { gap: 6 },
-  row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10 },
-  text: { flex: 1, gap: 2 },
-  other: { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
-  missingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
 });

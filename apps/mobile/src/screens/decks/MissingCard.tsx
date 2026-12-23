@@ -1,0 +1,90 @@
+import type { CopyState, DeckSign, DeckState, PullLine, Vault } from "@mtg/core";
+import type { CardPrinting } from "@mtg/protocol";
+import { StyleSheet, Text, View } from "react-native";
+import { CardImage } from "../../card-image.tsx";
+import { stacksOf } from "../../stacks.ts";
+import { colors, fonts } from "../../theme.ts";
+import { Button, Muted } from "../places/ui.tsx";
+import { CopyMenu, describeCopy, useWhere } from "./CopyMenu.tsx";
+import { Signs } from "./signs.tsx";
+
+/**
+ * A card the deck lists but has no real copy of: the copy to fetch for it and
+ * where that is (tracer 8d), one tap to bring it in, and a way to take the
+ * card off the list. Copies that are all in other decks are listed instead:
+ * none is picked, but any can be brought in.
+ */
+export function MissingCard(props: {
+  deck: DeckState;
+  pull: PullLine;
+  printing: CardPrinting | undefined;
+  printingOf: (copy: CopyState) => CardPrinting | undefined;
+  signs: readonly DeckSign[];
+  onChoose: (copy: CopyState, instead: CopyState) => void;
+  attempt: (work: (v: Vault) => Promise<void>) => Promise<void>;
+}) {
+  const { deck, printing, attempt } = props;
+  const { line, picks, options } = props.pull;
+  const where = useWhere();
+  const name = printing?.name ?? "…";
+  const to = { kind: "deck", deckId: deck.id, part: line.part } as const;
+  const what = line.part === "commander" ? "Missing commander" : "Missing";
+  const picked = picks.length > 0;
+  return (
+    <View style={styles.missing}>
+      <View style={styles.row}>
+        {printing ? <CardImage id={printing.id} /> : null}
+        <View style={styles.text}>
+          <Text style={styles.name}>{line.missing > 1 ? `${name} ×${line.missing}` : name}</Text>
+          <Text style={styles.missingText}>{`○ ${what}`}</Text>
+          <Signs signs={props.signs} />
+          {!picked && options.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
+        </View>
+      </View>
+      {stacksOf(picked ? picks : options).map(({ key, first, count }) => (
+        <CopyMenu
+          key={key}
+          what={`${name} from ${where(first)} for ${deck.name}`}
+          options={picked ? options : []}
+          printingOf={props.printingOf}
+          onChoose={(copy) => props.onChoose(copy, first)}
+        >
+          {(change) => (
+            <View style={styles.copy}>
+              <View style={styles.place}>
+                <Muted>{`${count > 1 ? `${count} in` : "In"} ${where(first)}`}</Muted>
+                <Muted>{describeCopy(first, props.printingOf(first))}</Muted>
+              </View>
+              {change}
+              <Button
+                label="Bring here"
+                kind="primary"
+                name={`Bring ${name} from ${where(first)} into ${deck.name}`}
+                onPress={() => void attempt((v) => v.moveCopy(first.id, to))}
+              />
+            </View>
+          )}
+        </CopyMenu>
+      ))}
+      {/* Its own line: beside the card's text it is squeezed on a phone-wide screen. */}
+      <View style={styles.copy}>
+        <Button
+          label="Take off the list"
+          name={`Take ${name} off the list of ${deck.name}`}
+          onPress={() => void attempt((v) => v.unlistCard(deck.id, line.oracleId, line.part))}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: { gap: 6 },
+  row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10 },
+  text: { flex: 1, gap: 2 },
+  copy: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, paddingLeft: 12 },
+  // Wide enough for "page 3, row 1, column 2": on a phone the buttons go below it instead.
+  place: { flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 },
+  name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  missingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
+});

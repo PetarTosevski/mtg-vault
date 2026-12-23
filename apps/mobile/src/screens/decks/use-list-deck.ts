@@ -9,6 +9,8 @@ export interface ListDeck {
   readonly filled: FilledList;
   /** A card's oracle id, for every copy in the collection the card list knows. */
   readonly oracleOf: (id: PrintingId) => OracleId | undefined;
+  /** The printing of a copy in the collection; undefined while the card list lacks it. */
+  readonly printingOf: (copy: CopyState) => CardPrinting | undefined;
   /** A printing of a listed card (its newest), to show one the user may not own. */
   readonly cardOf: (id: OracleId) => CardPrinting | undefined;
   /** False until the card list has answered for every copy and listed card. */
@@ -30,6 +32,7 @@ export function useListDeck(deck: DeckState): ListDeck {
   return {
     filled,
     oracleOf,
+    printingOf: (copy) => printings?.get(copy.printingId),
     cardOf: (id) => cards?.get(id),
     ready: printings !== null && cards !== null,
     count: (part) =>

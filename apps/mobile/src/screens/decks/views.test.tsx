@@ -141,6 +141,102 @@ describe("deck views (tracer 8g)", () => {
   });
 });
 
+describe("the pull list (tracer 8d)", () => {
+  /** "Goblins" lists a Sol Ring, two Bolts and a Krenko; the user owns copies in Unfiled, a binder and a deck. */
+  async function goblins(vault: Vault) {
+    const binderId = await vault.createBinder("Rares");
+    const azula = await vault.createDeck("Azula", "modern");
+    const pocket = { kind: "binder", binderId, page: 3, row: 1, column: 2 } as const;
+    await vault.addCopy({ printingId: sol!.id, attributes: nm });
+    await vault.addCopy({
+      printingId: sol!.id,
+      attributes: { ...nm, finish: "foil" },
+      to: pocket,
+    });
+    await vault.addCopy({ printingId: leaBolt!.id, attributes: nm });
+    await vault.addCopy({
+      printingId: krenko!.id,
+      attributes: nm,
+      to: { kind: "deck", deckId: azula, part: "main" },
+    });
+    const deckId = await vault.createDeck("Goblins", "casual", "list");
+    for (const printing of [sol!, leaBolt!, leaBolt!, krenko!])
+      await vault.listCard(deckId, printing.id);
+  }
+  const foilSol = "Use the copy in Rares, page 3, row 1, column 2, CMM #410 · Foil · NM · English";
+
+  it("moves only the ticked copies into the deck, never one from another deck by itself", async () => {
+    const user = userEvent.setup();
+    await show(goblins);
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "Build this deck · 2 to fetch" }));
+
+    expect(
+      screen.getByText("2 missing cards have no copy to fetch outside your decks."),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Move 0 ticked into the deck" })).toBeDisabled();
+    await user.press(screen.getByRole("checkbox", { name: "Fetched Sol Ring from Unfiled" }));
+    expect(screen.getByRole("checkbox", { name: "Fetched Sol Ring from Unfiled" })).toBeChecked();
+    await user.press(screen.getByRole("button", { name: "Move 1 ticked into the deck" }));
+    expect(await screen.findByText("Casual · 4 cards · 3 missing")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Tick all" }));
+    await user.press(screen.getByRole("button", { name: "Move 1 ticked into the deck" }));
+    expect(await screen.findByText("Casual · 4 cards · 2 missing")).toBeOnTheScreen();
+    expect(screen.getByText("Nothing left to fetch.")).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "Bring Krenko, Mob Boss from deck Azula into Goblins" }),
+    ).toBeOnTheScreen();
+  });
+
+  it("changes the copy to fetch on the card itself, on the pull list too, and drops its tick", async () => {
+    const user = userEvent.setup();
+    await show(goblins);
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "Build this deck · 2 to fetch" }));
+    await user.press(screen.getByRole("button", { name: "Tick all" }));
+
+    await user.press(
+      screen.getByRole("button", {
+        name: "Change the copy of Sol Ring from Unfiled for Goblins",
+      }),
+    );
+    await user.press(
+      screen.getByRole("button", { name: `${foilSol}, for Sol Ring from Unfiled for Goblins` }),
+    );
+    expect(
+      await screen.findByRole("checkbox", {
+        name: "Fetched Sol Ring from Rares, page 3, row 1, column 2",
+      }),
+    ).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Fetched Sol Ring from Unfiled" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Move 1 ticked into the deck" })).toBeOnTheScreen();
+  });
+
+  it("changes a copy already in the deck: the old one goes to Unfiled", async () => {
+    const user = userEvent.setup();
+    await show(goblins);
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Bring Sol Ring from Unfiled into Goblins" }),
+    );
+    await user.press(
+      await screen.findByRole("button", { name: "Change the copy of Sol Ring in Goblins" }),
+    );
+    await user.press(screen.getByRole("button", { name: `${foilSol}, for Sol Ring in Goblins` }));
+    await user.press(
+      await screen.findByRole("button", { name: "Change the copy of Sol Ring in Goblins" }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Use the copy in Unfiled, CMM #410 · Non-foil · NM · English, for Sol Ring in Goblins",
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("Casual · 4 cards · 3 missing")).toBeOnTheScreen();
+  });
+});
+
 describe("deck export (tracer 8g)", () => {
   it("downloads a deck as text, for Moxfield and Archidekt, or for Arena", async () => {
     const user = userEvent.setup();

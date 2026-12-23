@@ -51,6 +51,12 @@ export interface ReceivedCard {
   attributes: CopyAttributes;
 }
 
+/** A copy to fetch for a deck, and the part of the deck it goes in (tracer 8d). */
+export interface Pull {
+  readonly copyId: CopyId;
+  readonly part: DeckPart;
+}
+
 /** The colour sections a box can be created with (decision mtg-i1y.71), in divider order. */
 export const COLOUR_SECTIONS = [
   "White",
@@ -190,6 +196,43 @@ export class Vault {
     return this.#serial(async () => {
       const from = this.whereIs(copyId);
       await this.#commit({ ...this.#envelope(), type: "copy.moved", copyId, from, to });
+    });
+  }
+
+  /**
+   * Moves the copies fetched for a deck into it (tracer 8d, decision
+   * mtg-i1y.83), one move each, all or none. A copy already there stays, so
+   * confirming twice does nothing more.
+   */
+  pullInto(deckId: DeckId, pulls: readonly Pull[]): Promise<void> {
+    return this.#serial(async () => {
+      const moves = pulls.map(({ copyId, part }) => ({
+        copyId,
+        from: this.whereIs(copyId),
+        to: { kind: "deck", deckId, part } as const,
+      }));
+      await this.#commitAll(
+        moves
+          .filter(({ from, to }) => !sameLocation(from, to))
+          .map((move) => ({ ...this.#envelope(), type: "copy.moved" as const, ...move })),
+      );
+    });
+  }
+
+  /**
+   * Another copy takes a copy's place in a deck; the one it replaces goes to
+   * Unfiled (mtg-i1y.83). COPY_NOT_THERE when that one is no longer in a deck.
+   */
+  replaceInDeck(copyId: CopyId, by: CopyId): Promise<void> {
+    return this.#serial(async () => {
+      const place = this.whereIs(copyId);
+      if (place.kind !== "deck") throw new VaultError("COPY_NOT_THERE");
+      if (copyId === by) throw new VaultError("SAME_PLACE");
+      const type = "copy.moved" as const;
+      await this.#commitAll([
+        { ...this.#envelope(), type, copyId, from: place, to: { kind: "unfiled" } },
+        { ...this.#envelope(), type, copyId: by, from: this.whereIs(by), to: place },
+      ]);
     });
   }
 
@@ -397,11 +440,19 @@ export class Vault {
     };
   }
 
-  /** Validates against the projection first, so a rejected event is never stored (D5). */
-  async #commit(candidate: VaultEvent): Promise<void> {
-    const event = VaultEvent.parse(candidate);
-    const next = applyEvent(this.#state, event);
-    await this.#deps.store.append([event]);
+  #commit(candidate: VaultEvent): Promise<void> {
+    return this.#commitAll([candidate]);
+  }
+
+  /**
+   * Validates against the projection first, so a rejected event is never
+   * stored (D5); of several events, either all are stored or none.
+   */
+  async #commitAll(candidates: readonly VaultEvent[]): Promise<void> {
+    if (candidates.length === 0) return;
+    const events = candidates.map((candidate) => VaultEvent.parse(candidate));
+    const next = events.reduce(applyEvent, this.#state);
+    await this.#deps.store.append(events);
     this.#state = next;
   }
 }

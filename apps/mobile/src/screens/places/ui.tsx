@@ -27,6 +27,8 @@ export function Button(props: {
   kind?: "primary" | "plain" | "danger";
   selected?: boolean;
   disabled?: boolean;
+  /** For a button that opens something in place: whether it is open. */
+  expanded?: boolean;
 }) {
   const kind = props.kind ?? "plain";
   return (
@@ -34,6 +36,7 @@ export function Button(props: {
       role="button"
       accessibilityLabel={props.name ?? props.label}
       accessibilityState={{ selected: !!props.selected, disabled: !!props.disabled }}
+      {...(props.expanded === undefined ? {} : { "aria-expanded": props.expanded })}
       disabled={props.disabled}
       onPress={props.onPress}
       style={[
