@@ -13,7 +13,7 @@ export function describeLocation(vault: Vault, location: Location): string {
       const deck = vault.decks().find((d) => d.id === location.deckId);
       const name = deck?.name ?? "A deck";
       if (location.part === "main") return name;
-      const side = deck ? sideOf(deck.format) : "extra";
+      const side = deck ? sideOf(deck.format).place : "beside it";
       return `${name}, ${location.part === "side" ? side : location.part}`;
     }
     case "binder": {

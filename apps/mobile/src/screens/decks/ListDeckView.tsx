@@ -17,7 +17,7 @@ import { CardRow } from "./CardRow.tsx";
 import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import type { DeckViewProps } from "./DeckView.tsx";
-import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
+import { FORMAT_NAMES, deckCounter, hasCommander, sideOf } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
 import { PullList } from "./PullList.tsx";
@@ -74,7 +74,8 @@ export function ListDeckView(props: DeckViewProps) {
   ];
   const commanders = cardsIn("commander");
   const cards = cardsIn("main");
-  const check = checkDeck(deck.format, commanders, cards);
+  const sideCards = cardsIn("side");
+  const check = checkDeck(deck.format, commanders, cards, sideCards);
   const signsOf = (key: string) => check.signs.get(key) ?? [];
   /** The line each listed copy in the deck fills, with the copies that could take its place. */
   const pullOf = new Map(
@@ -85,16 +86,16 @@ export function ListDeckView(props: DeckViewProps) {
     real.filter((copy) => partOf(copy) === "main"),
     (copy) => `${signsOf(copy.id).join()}|${listed(copy)}`,
   ).sort((a, b) => nameOf(a.first.printingId).localeCompare(nameOf(b.first.printingId)));
-  const unchecked =
-    rules !== null && list.ready && [...commanders, ...cards].some((card) => !card.rules);
+  const unchecked = rules !== null && list.ready && check.unchecked;
   const missing = missingLines
     .filter((line) => line.part !== "side")
     .reduce((sum, line) => sum + line.missing, 0);
   const side = stacksOf(
     real.filter((copy) => partOf(copy) === "side"),
-    (copy) => String(listed(copy)),
+    (copy) => `${signsOf(copy.id).join()}|${listed(copy)}`,
   );
   const missingSide = missingPulls.filter((pull) => pull.line.part === "side");
+  const beside = sideOf(deck.format).place;
   const counter = deckCounter(deck.format, cards.length, commanders.length);
 
   async function attempt(work: (v: Vault) => Promise<void>) {
@@ -162,7 +163,7 @@ export function ListDeckView(props: DeckViewProps) {
         {...(listed(first) ? {} : { detail: "In this deck, not on the list" })}
       >
         <Muted>{describeCopy(first, list.printingOf(first))}</Muted>
-        <Signs signs={signsOf(first.id)} />
+        <Signs signs={signsOf(first.id)} format={deck.format} />
         <View style={styles.actions}>
           {change}
           <Button
@@ -191,7 +192,7 @@ export function ListDeckView(props: DeckViewProps) {
                 <View style={styles.commander}>
                   <CardImage id={copy.printingId} width={120} />
                   <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                  <Signs signs={signsOf(copy.id)} />
+                  <Signs signs={signsOf(copy.id)} format={deck.format} />
                   <View style={styles.actions}>
                     <Button
                       label="Open"
@@ -254,7 +255,7 @@ export function ListDeckView(props: DeckViewProps) {
         countOf={(item) => ("stack" in item ? item.stack.count : item.pull.line.missing)}
         render={(item) => ("pull" in item ? missingCard(item.pull) : realCard(item.stack))}
       />
-      <SideCards deck={deck} count={cardsIn("side").length}>
+      <SideCards deck={deck} count={sideCards.length} tooLarge={check.sideTooLarge}>
         {side.map(realCard)}
         {missingSide.map(missingCard)}
       </SideCards>
@@ -272,6 +273,13 @@ export function ListDeckView(props: DeckViewProps) {
           }}
         />
       ) : null}
+      <CardSearch
+        label={`Search all cards for the ${beside} of ${deck.name}`}
+        into={{
+          name: `the ${beside} of ${deck.name}`,
+          pick: (printing) => listCard(printing, "side"),
+        }}
+      />
       <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onClose} />
       <Row>
         <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />

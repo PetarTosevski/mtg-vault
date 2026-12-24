@@ -18,7 +18,7 @@ import type {
   SectionId,
   VaultEvent,
 } from "@mtg/protocol";
-import { DECK_SIZES } from "./decks.ts";
+import { DECK_RULES } from "./decks.ts";
 import { VaultError, isCollectionErrorCode } from "./errors.ts";
 import type { CollectionErrorCode } from "./errors.ts";
 
@@ -143,7 +143,7 @@ function requirePlace(state: CollectionState, location: Location): void {
       return;
     case "deck": {
       const deck = liveDeck(state, location.deckId);
-      if (location.part === "commander" && DECK_SIZES[deck.format].besides !== "commander")
+      if (location.part === "commander" && DECK_RULES[deck.format].besides !== "commander")
         fail("PLACE_UNKNOWN");
       return;
     }

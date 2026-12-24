@@ -59,11 +59,13 @@ export const BoxCreated = z.strictObject({
 });
 export type BoxCreated = z.infer<typeof BoxCreated>;
 
-/** The formats a deck can be created in (decision mtg-i1y.81); casual has no rules. */
+/** The formats a deck can be created in (decisions mtg-i1y.81, .85); casual has no rules. */
 export const DeckFormat = z.enum([
   "commander",
   "standard",
+  "pioneer",
   "modern",
+  "legacy",
   "pauper",
   "vintage",
   "oathbreaker",

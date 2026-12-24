@@ -15,7 +15,7 @@ export {
   type DeckCheck,
   type DeckSign,
 } from "./deck-check.ts";
-export { DECK_SIZES, type DeckSize } from "./decks.ts";
+export { DECK_RULES, type DeckRules } from "./decks.ts";
 export {
   DECK_LAYOUTS,
   MANA_GROUPS,

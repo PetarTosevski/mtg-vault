@@ -37,7 +37,7 @@ export function MissingCard(props: {
         <View style={styles.text}>
           <Text style={styles.name}>{line.missing > 1 ? `${name} ×${line.missing}` : name}</Text>
           <Text style={styles.missingText}>{`○ ${what}`}</Text>
-          <Signs signs={props.signs} />
+          <Signs signs={props.signs} format={deck.format} />
           {!picked && options.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
         </View>
       </View>

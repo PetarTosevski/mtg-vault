@@ -225,7 +225,7 @@ export function CardPanel(props: {
   );
 }
 
-/** In a deck: keep the card beside it, in its sideboard or extras, or bring it back in (tracer 8e). */
+/** In a deck: keep the card beside it, in its sideboard or Maybe, or bring it back in (tracer 8e). */
 function SideChoice(props: { copy: CopyState; name: string; moveTo: (to: Location) => void }) {
   const { copy, name, moveTo } = props;
   const { vault } = useVault();
@@ -233,7 +233,7 @@ function SideChoice(props: { copy: CopyState; name: string; moveTo: (to: Locatio
   const deck = place.kind === "deck" ? vault.decks().find((d) => d.id === place.deckId) : undefined;
   if (place.kind !== "deck" || !deck || place.part === "commander") return null;
   const beside = place.part === "side";
-  const label = beside ? "Move to the deck's cards" : `Move to ${sideOf(deck.format)}`;
+  const label = beside ? "Move to the deck's cards" : `Move to ${sideOf(deck.format).place}`;
   return (
     <Row>
       <Button

@@ -1,6 +1,6 @@
 import {
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV3,
+  CatalogFileV4,
   VaultEvent,
   columnsOf,
   rowRules,
@@ -110,7 +110,13 @@ export class FixtureCatalog extends MemoryCatalog {
 }
 
 /** Facts for a made-up card: a colourless artifact. */
-const PLAIN_RULES = { identity: "", typeLine: "Artifact", manaValue: 1, commander: "legal" };
+const PLAIN_RULES = {
+  identity: "",
+  typeLine: "Artifact",
+  manaValue: 1,
+  commander: "legal",
+  legalities: "lllllll",
+};
 
 /**
  * A catalog file from printings (tests and the local test backend), with the
@@ -120,7 +126,7 @@ const PLAIN_RULES = { identity: "", typeLine: "Artifact", manaValue: 1, commande
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
-): CatalogFileV3 {
+): CatalogFileV4 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     return found ? rowRules(found) : PLAIN_RULES;
@@ -129,7 +135,7 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV3.parse({
+  return CatalogFileV4.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     pricesAt: FIXTURE_PRICES_AT,

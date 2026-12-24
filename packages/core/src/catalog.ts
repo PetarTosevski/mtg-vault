@@ -10,7 +10,7 @@ export const SEARCH_LIMIT = 50;
  * catalog file, searched by name. Search shows each card once, as its default
  * printing (mtg-i1y.75); names that start with the query come first, then
  * names with a word that does, then the rest, each group by name. Printings
- * carry their prices when the list has them (version 3).
+ * carry their prices when the list has them (from version 3).
  * Passes `describeCardCatalogContract`.
  */
 export class MemoryCatalog implements CardCatalog {
@@ -87,7 +87,7 @@ export class MemoryCatalog implements CardCatalog {
   /** A printing's price snapshots; none from a list older than version 3 (rule 7). */
   #pricesOf(card: number, printing: number): PriceSnapshot[] {
     const file = this.#file;
-    if (file.schemaVersion !== 3) return [];
+    if (file.schemaVersion === 1 || file.schemaVersion === 2) return [];
     return snapshotsOf(file.cards[card]![3][printing]![5], file.pricesAt);
   }
 }

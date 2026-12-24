@@ -13,6 +13,35 @@ export const ColourIdentity = z.string().regex(/^W?U?B?R?G?$/);
 export const Legality = z.enum(["legal", "banned", "not_legal"]);
 export type Legality = z.infer<typeof Legality>;
 
+/** The formats besides Commander whose card pool a card can be in, in `FormatLegalities` order. */
+export const POOL_FORMATS = [
+  "standard",
+  "pioneer",
+  "modern",
+  "legacy",
+  "vintage",
+  "pauper",
+  "oathbreaker",
+] as const;
+export type PoolFormat = (typeof POOL_FORMATS)[number];
+
+/** A card's standing in a format; "restricted" allows one copy (Vintage). */
+export const PoolLegality = z.enum(["legal", "banned", "not_legal", "restricted"]);
+export type PoolLegality = z.infer<typeof PoolLegality>;
+
+const LEGALITY_LETTERS = { legal: "l", banned: "b", not_legal: "n", restricted: "r" } as const;
+
+/**
+ * A card's legality in each of `POOL_FORMATS`, one letter each: "nnnbrnb" is
+ * Sol Ring, restricted in Vintage. Kept this short because every card of the
+ * downloaded list has one (tracer 8f).
+ */
+export const FormatLegalities = z.string().regex(/^[lbnr]{7}$/);
+
+export function writeLegalities(of: Readonly<Record<PoolFormat, PoolLegality>>): string {
+  return POOL_FORMATS.map((format) => LEGALITY_LETTERS[of[format]]).join("");
+}
+
 /** Cards with all of `types` on their type line, and at least `minManaValue` if given. */
 export const CardMatch = z.strictObject({
   types: z.array(z.string().min(1)),
@@ -43,6 +72,8 @@ export const CardRules = z.strictObject({
   manaValue: z.number().nonnegative(),
   /** Its legality in Commander. */
   commander: Legality,
+  /** Its legality in the other formats; missing on card lists from before tracer 8f. */
+  legalities: FormatLegalities.optional(),
   /** How many copies a deck may have: null for any number; missing when the format decides. */
   maxCopies: z.int().positive().nullable().optional(),
   canCommand: z.literal(true).optional(),
@@ -53,3 +84,9 @@ export const CardRules = z.strictObject({
   allows: z.array(CommanderAllowance).min(1).optional(),
 });
 export type CardRules = z.infer<typeof CardRules>;
+
+/** The card's legality in a format; undefined when the card list does not say. */
+export function legalityIn(rules: CardRules, format: PoolFormat): PoolLegality | undefined {
+  const letter = rules.legalities?.[POOL_FORMATS.indexOf(format)];
+  return PoolLegality.options.find((legality) => LEGALITY_LETTERS[legality] === letter);
+}

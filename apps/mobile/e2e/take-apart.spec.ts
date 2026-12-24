@@ -53,7 +53,7 @@ test("a deck is taken apart, its cards going back, and then deleted, on every de
   await expect(phone.getByText("In deck Azula, sideboard")).toBeVisible();
 
   await laptop.getByRole("button", { name: "Open deck Azula" }).click({ timeout: 15_000 });
-  await expect(laptop.getByRole("heading", { name: "Sideboard 1" })).toBeVisible({
+  await expect(laptop.getByRole("heading", { name: "Sideboard 1/15" })).toBeVisible({
     timeout: 15_000,
   });
 

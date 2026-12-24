@@ -280,7 +280,7 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
     // Azula has it beside the deck, not in it, until the user moves it in.
     await user.press(screen.getByRole("button", { name: "Open deck Azula" }));
     expect(await screen.findByText("Modern · 0/60")).toBeOnTheScreen();
-    expect(screen.getByRole("heading", { name: "Sideboard 1" })).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Sideboard 1/15" })).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Open Lightning Bolt beside Azula" }));
     await user.press(
       await screen.findByRole("button", { name: "Move to the deck's cards: Lightning Bolt" }),
@@ -316,6 +316,62 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/Its list of 1 card is lost/);
     await user.press(screen.getByRole("button", { name: "Keep the deck" }));
     expect(screen.getByRole("button", { name: "Delete deck Burn" })).toBeOnTheScreen();
+  });
+});
+
+describe("the other formats' checks (tracer 8f)", () => {
+  it("counts copies over a built deck and its sideboard, and warns by the deck's own format", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      const deckId = await vault.createDeck("Burn", "vintage");
+      await vault.addCopy({
+        printingId: sol!.id,
+        attributes: nm,
+        to: { kind: "deck", deckId, part: "main" },
+      });
+      await vault.addCopy({ printingId: sol!.id, attributes: nm });
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    await user.type(await screen.findByLabelText("Search cards you own"), "Sol");
+    await user.press(screen.getByRole("button", { name: "Add to the sideboard" }));
+    expect(screen.queryByText(/● Illegal/)).toBeNull();
+    await user.press(
+      screen.getByRole("button", { name: "Add Sol Ring from Unfiled to the sideboard of Burn" }),
+    );
+    expect(await screen.findByRole("heading", { name: "Sideboard 1/15" })).toBeOnTheScreen();
+    // Restricted in Vintage: one copy, wherever the two are.
+    expect(
+      await screen.findAllByText("● Illegal: more copies than the format allows"),
+    ).toHaveLength(2);
+    expect(screen.getByText("Vintage · 1/60")).toBeOnTheScreen();
+  });
+
+  it("lists Maybe cards from the whole card list, outside the count and the checks", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      const deckId = await vault.createDeck("Goblins", "commander", "list");
+      await vault.listCard(deckId, sol!.id);
+      await vault.listCard(deckId, sol!.id, "side");
+      const burn = await vault.createDeck("Old", "legacy", "list");
+      await vault.listCard(burn, sol!.id);
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    expect(await screen.findByRole("heading", { name: "Maybe 1" })).toBeOnTheScreen();
+    expect(screen.getByText("Commander · 1/99 · 1 missing")).toBeOnTheScreen();
+    expect(screen.queryByText(/● Illegal/)).toBeNull();
+    await user.type(
+      screen.getByLabelText("Search all cards for the maybe section of Goblins"),
+      "Counterspell",
+    );
+    await user.press(
+      await screen.findByRole("button", {
+        name: "Add Counterspell (MH2) to the maybe section of Goblins",
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Maybe 2" })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Open deck Old" }));
+    expect(await screen.findByText("▲ Warning: banned in Legacy")).toBeOnTheScreen();
   });
 });
 

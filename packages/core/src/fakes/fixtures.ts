@@ -82,6 +82,7 @@ export const fixtureRules: readonly CardRules[] = [
     typeLine: "Artifact",
     manaValue: 1,
     commander: "legal",
+    legalities: "nnnbrnb",
   },
   {
     oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",
@@ -89,6 +90,7 @@ export const fixtureRules: readonly CardRules[] = [
     typeLine: "Instant",
     manaValue: 1,
     commander: "legal",
+    legalities: "nnlllll",
   },
   {
     oracleId: "cc187110-1148-4090-bbb8-e205694a39f5",
@@ -96,6 +98,7 @@ export const fixtureRules: readonly CardRules[] = [
     typeLine: "Instant",
     manaValue: 2,
     commander: "legal",
+    legalities: "nnlllll",
   },
   {
     oracleId: "68418069-f615-40ef-ae0d-764192acae00",
@@ -103,6 +106,7 @@ export const fixtureRules: readonly CardRules[] = [
     typeLine: "Legendary Creature — Goblin Warrior",
     manaValue: 4,
     commander: "legal",
+    legalities: "lllllnl",
     canCommand: true,
   },
 ].map((rules) => CardRules.parse(rules));

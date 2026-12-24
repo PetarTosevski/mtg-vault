@@ -10,7 +10,7 @@ import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
-import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
+import { FORMAT_NAMES, deckCounter, hasCommander, sideOf } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
@@ -52,19 +52,23 @@ function BuiltDeckView(props: DeckViewProps) {
   const commanders = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "commander" });
   const cards = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "main" });
   const side = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "side" });
-  const rules = useCardRules([...commanders, ...cards].map((copy) => copy.printingId));
+  const rules = useCardRules([...commanders, ...cards, ...side].map((copy) => copy.printingId));
   const asChecked = (copy: CopyState): DeckCard => ({
     id: copy.id,
     rules: rules?.get(copy.printingId),
   });
-  const check = checkDeck(deck.format, commanders.map(asChecked), cards.map(asChecked));
+  const check = checkDeck(
+    deck.format,
+    commanders.map(asChecked),
+    cards.map(asChecked),
+    side.map(asChecked),
+  );
   const signsOf = (copy: CopyState) => check.signs.get(copy.id) ?? [];
   // Alike copies share a row only when they also share their signs.
   const stacks = stacksOf(cards, (copy) => signsOf(copy).join()).sort((a, b) =>
     nameOf(a.first.printingId).localeCompare(nameOf(b.first.printingId)),
   );
-  const unchecked =
-    rules !== null && [...commanders, ...cards].some((c) => !rules.has(c.printingId));
+  const unchecked = rules !== null && check.unchecked;
   const counter = deckCounter(deck.format, cards.length, commanders.length);
   const entries = [
     ...commanders.map((copy) => ({ part: "commander" as const, printingId: copy.printingId })),
@@ -84,7 +88,7 @@ function BuiltDeckView(props: DeckViewProps) {
               <View key={copy.id} style={styles.commander}>
                 <CardImage id={copy.printingId} width={120} />
                 <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                <Signs signs={signsOf(copy)} />
+                <Signs signs={signsOf(copy)} format={deck.format} />
                 <Button
                   label="Open"
                   name={`Open ${nameOf(copy.printingId)}, commander of ${deck.name}`}
@@ -113,7 +117,7 @@ function BuiltDeckView(props: DeckViewProps) {
         countOf={(stack) => stack.count}
         render={({ key, first, count }) => (
           <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
-            <Signs signs={signsOf(first)} />
+            <Signs signs={signsOf(first)} format={deck.format} />
             <Button
               label="Open"
               name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
@@ -122,9 +126,10 @@ function BuiltDeckView(props: DeckViewProps) {
           </CardRow>
         )}
       />
-      <SideCards deck={deck} count={side.length}>
-        {stacksOf(side).map(({ key, first, count }) => (
+      <SideCards deck={deck} count={side.length} tooLarge={check.sideTooLarge}>
+        {stacksOf(side, (copy) => signsOf(copy).join()).map(({ key, first, count }) => (
           <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
+            <Signs signs={signsOf(first)} format={deck.format} />
             <Button
               label="Open"
               name={`Open ${nameOf(first.printingId)} beside ${deck.name}`}
@@ -147,6 +152,8 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
   const { vault, run } = useVault();
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [part, setPart] = useState<"main" | "side">("main");
+  const into = part === "main" ? deck.name : `the ${sideOf(deck.format).place} of ${deck.name}`;
   const wanted = query.trim().toLowerCase();
   const found =
     wanted === ""
@@ -164,7 +171,7 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
   async function bringIn(copy: CopyState) {
     setError(null);
     try {
-      await run((v) => v.moveCopy(copy.id, { kind: "deck", deckId: deck.id, part: "main" }));
+      await run((v) => v.moveCopy(copy.id, { kind: "deck", deckId: deck.id, part }));
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
@@ -174,6 +181,23 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
   return (
     <>
       <Field label="Search cards you own" value={query} onChange={setQuery} />
+      {wanted === "" ? null : (
+        <Row>
+          <Muted>Add to</Muted>
+          <Button
+            label="Deck"
+            name="Add to the deck"
+            selected={part === "main"}
+            onPress={() => setPart("main")}
+          />
+          <Button
+            label={sideOf(deck.format).title}
+            name={`Add to the ${sideOf(deck.format).place}`}
+            selected={part === "side"}
+            onPress={() => setPart("side")}
+          />
+        </Row>
+      )}
       <ErrorText>{error}</ErrorText>
       {wanted !== "" && found.length === 0 ? (
         <Muted>{`You own no other cards matching “${query.trim()}”.`}</Muted>
@@ -186,7 +210,7 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
             <Button
               label="Add"
               kind="primary"
-              name={`Add ${name} from ${place} to ${deck.name}`}
+              name={`Add ${name} from ${place} to ${into}`}
               onPress={() => void bringIn(first)}
             />
           </CardRow>

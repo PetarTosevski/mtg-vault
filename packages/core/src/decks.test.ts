@@ -3,7 +3,7 @@ import type { DeckId, Location, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { changedSince, collectionOf, footprint } from "./checking.ts";
 import { emptyCollection, replay } from "./collection.ts";
-import { DECK_SIZES, Vault, fillList, isVaultError } from "./index.ts";
+import { DECK_RULES, Vault, fillList, isVaultError } from "./index.ts";
 import {
   FixtureCatalog,
   InMemoryEventStore,
@@ -103,14 +103,11 @@ describe("built decks (tracer 8)", () => {
     expect([...footprint(events.slice(-1)).decks]).toEqual([deck]);
   });
 
-  it("knows every format's size", () => {
-    expect(Object.keys(DECK_SIZES).sort()).toEqual([...DeckFormat.options].sort());
-    expect(DECK_SIZES.commander).toEqual({
-      cards: 99,
-      besides: "commander",
-      side: "extra",
-    });
-    expect(DECK_SIZES.casual.cards).toBeNull();
+  it("knows every format's rules", () => {
+    expect(Object.keys(DECK_RULES).sort()).toEqual([...DeckFormat.options].sort());
+    expect(DECK_RULES.commander).toMatchObject({ cards: 99, copies: 1, side: "maybe" });
+    expect(DECK_RULES.vintage).toMatchObject({ cards: 60, sideCards: 15, pool: "vintage" });
+    expect(DECK_RULES.casual.cards).toBeNull();
   });
 });
 

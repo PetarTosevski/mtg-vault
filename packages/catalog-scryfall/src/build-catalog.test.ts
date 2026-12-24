@@ -1,4 +1,4 @@
-import { CatalogFileV3 } from "@mtg/protocol";
+import { CatalogFileV4 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
 
@@ -28,11 +28,23 @@ function card(n: number, overrides: Record<string, unknown> = {}) {
     type_line: "Instant",
     cmc: 1,
     color_identity: ["R"],
-    legalities: { commander: "legal" },
+    legalities: LEGALITIES,
     oracle_text: "Lightning Bolt deals 3 damage to any target.",
     ...overrides,
   };
 }
+
+/** Lightning Bolt's, near enough. */
+const LEGALITIES = {
+  commander: "legal",
+  standard: "not_legal",
+  pioneer: "not_legal",
+  modern: "legal",
+  legacy: "legal",
+  vintage: "legal",
+  pauper: "legal",
+  oathbreaker: "legal",
+};
 
 const lines = (...records: object[]) => records.map((r) => JSON.stringify(r));
 
@@ -53,7 +65,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV3.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV4.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;
@@ -176,12 +188,12 @@ describe("deck-building facts (tracer 8b)", () => {
   };
   const one = async (o: Record<string, unknown>) => (await rulesOf(o))[0]!;
 
-  it("keeps colours in WUBRG order, types, mana value and Commander legality, never rules text", async () => {
+  it("keeps colours in WUBRG order, types, mana value and legality in each format, never rules text", async () => {
     const rules = await one({
       color_identity: ["R", "U", "W"],
       type_line: "Sorcery",
       cmc: 3,
-      legalities: { commander: "banned" },
+      legalities: { ...LEGALITIES, commander: "banned", vintage: "restricted" },
       oracle_text: "Draw two cards.",
     });
     expect(rules).toEqual({
@@ -189,6 +201,7 @@ describe("deck-building facts (tracer 8b)", () => {
       typeLine: "Sorcery",
       manaValue: 3,
       commander: "banned",
+      legalities: "nnllrll",
     });
   });
 

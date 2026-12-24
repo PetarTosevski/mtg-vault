@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PoolLegality } from "./card-rules.ts";
 import { Rarity } from "./card.ts";
 
 /*
@@ -65,7 +66,16 @@ export const ScryfallCard = z.object({
   cmc: z.number().nonnegative().optional(),
   power: z.string().optional(),
   color_identity: z.array(z.string()),
-  legalities: z.object({ commander: z.enum(["legal", "not_legal", "banned", "restricted"]) }),
+  legalities: z.object({
+    commander: PoolLegality,
+    standard: PoolLegality,
+    pioneer: PoolLegality,
+    modern: PoolLegality,
+    legacy: PoolLegality,
+    vintage: PoolLegality,
+    pauper: PoolLegality,
+    oathbreaker: PoolLegality,
+  }),
   /** Missing only on records that predate prices: then the printing has none. */
   prices: Prices.optional(),
 });

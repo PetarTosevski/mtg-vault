@@ -1,11 +1,19 @@
-import type { CardMatch, CardRules, CommanderAllowance, DeckFormat } from "@mtg/protocol";
-import { DECK_SIZES } from "./decks.ts";
+import { legalityIn } from "@mtg/protocol";
+import type {
+  CardMatch,
+  CardRules,
+  CommanderAllowance,
+  DeckFormat,
+  PoolLegality,
+} from "@mtg/protocol";
+import { DECK_RULES } from "./decks.ts";
+import type { DeckRules } from "./decks.ts";
 
 /*
- * The Commander checks (decisions mtg-i1y.31, .34). They only put signs on
- * cards; nothing is ever prevented. Exceptions come from the card's own data
- * (`CardRules`), never from a card named here. Formats without a commander
- * have no checks yet.
+ * The deck checks (decisions mtg-i1y.31, .32, .34, .85). They only put signs
+ * on cards; nothing is ever prevented. What a format asks is data
+ * (`DECK_RULES`), and exceptions come from the card's own data (`CardRules`),
+ * never from a card named here.
  */
 
 /** How serious each sign is: "illegal" is the red circle, "warning" the yellow triangle. */
@@ -30,52 +38,74 @@ export interface DeckCheck {
   readonly signs: ReadonlyMap<string, readonly DeckSign[]>;
   /** More cards than the format allows (the counter turns red). */
   readonly tooLarge: boolean;
+  /** More cards in the sideboard than the format allows. */
+  readonly sideTooLarge: boolean;
+  /** Some card has no signs only because this device's card list cannot tell yet. */
+  readonly unchecked: boolean;
 }
-
-/** How many copies of a card a deck with a commander may have, unless the card says otherwise. */
-const SINGLETON = 1;
 
 /** Cards the counter counts to: a second commander takes one of the 99. */
 export function deckTarget(format: DeckFormat, commanders: number): number | null {
-  const { cards, besides } = DECK_SIZES[format];
+  const { cards, besides } = DECK_RULES[format];
   if (cards === null || besides !== "commander") return cards;
   return cards - Math.max(0, commanders - 1);
 }
 
+/**
+ * The deck's signs. `side` is what is kept beside it: a sideboard is checked
+ * with the deck, cards the user may add (Commander's Maybe) are not.
+ */
 export function checkDeck(
   format: DeckFormat,
   commanders: readonly DeckCard[],
   main: readonly DeckCard[],
+  side: readonly DeckCard[] = [],
 ): DeckCheck {
+  const rulesOfFormat = DECK_RULES[format];
   const signs = new Map<string, DeckSign[]>();
-  if (DECK_SIZES[format].besides !== "commander") return { signs, tooLarge: false };
   const sign = (card: DeckCard, code: DeckSign) =>
     signs.set(card.id, [...(signs.get(card.id) ?? []), code]);
 
+  const played = [...commanders, ...main, ...(rulesOfFormat.side === "sideboard" ? side : [])];
   const copies = new Map<string, number>();
-  const all = [...commanders, ...main];
-  for (const { rules } of all)
+  for (const { rules } of played)
     if (rules) copies.set(rules.oracleId, (copies.get(rules.oracleId) ?? 0) + 1);
-  for (const card of all) {
+  for (const card of played) {
     if (!card.rules) continue;
-    const { oracleId, maxCopies = SINGLETON, commander } = card.rules;
-    if (maxCopies !== null && (copies.get(oracleId) ?? 0) > maxCopies)
+    const legality = legalityFor(rulesOfFormat, card.rules);
+    const { oracleId, maxCopies = rulesOfFormat.copies } = card.rules;
+    const most = legality === "restricted" ? 1 : maxCopies;
+    if (rulesOfFormat.copies !== null && most !== null && (copies.get(oracleId) ?? 0) > most)
       sign(card, "TOO_MANY_COPIES");
-    if (commander === "banned") sign(card, "BANNED");
-    if (commander === "not_legal") sign(card, "NOT_LEGAL");
+    if (legality === "banned") sign(card, "BANNED");
+    if (legality === "not_legal") sign(card, "NOT_LEGAL");
   }
 
   const leaders = commanders.flatMap((card) => card.rules ?? []);
   const known = leaders.length === commanders.length;
-  if (known) {
+  if (known && rulesOfFormat.besides === "commander") {
     checkCommanders(commanders, leaders, sign);
     // Without a commander there is no colour identity to check against.
     if (leaders.length > 0)
       for (const card of outsideIdentity(leaders, main)) sign(card, "OUTSIDE_IDENTITY");
   }
   const target = deckTarget(format, commanders.length);
-  const unlimited = !known || leaders.some((rules) => rules.anyDeckSize);
-  return { signs, tooLarge: target !== null && !unlimited && main.length > target };
+  const anySize = !rulesOfFormat.maximum || !known || leaders.some((rules) => rules.anyDeckSize);
+  const { sideCards } = rulesOfFormat;
+  return {
+    signs,
+    tooLarge: target !== null && !anySize && main.length > target,
+    sideTooLarge: sideCards !== null && side.length > sideCards,
+    unchecked: played.some(
+      ({ rules }) => !rules || (rulesOfFormat.pool !== null && !legalityFor(rulesOfFormat, rules)),
+    ),
+  };
+}
+
+/** The card's standing in the format's card pool; undefined without a pool, or when not known here. */
+function legalityFor({ pool }: DeckRules, rules: CardRules): PoolLegality | undefined {
+  if (pool === null) return undefined;
+  return pool === "commander" ? rules.commander : legalityIn(rules, pool);
 }
 
 function checkCommanders(

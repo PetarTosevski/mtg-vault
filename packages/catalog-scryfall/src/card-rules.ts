@@ -1,3 +1,4 @@
+import { writeLegalities } from "@mtg/protocol";
 import type { CardRules, CommanderAllowance, CommanderPairing, ScryfallCard } from "@mtg/protocol";
 
 /*
@@ -85,6 +86,7 @@ export function readRules(card: ScryfallCard, oracleId: string): ReadRules {
       typeLine,
       manaValue: card.cmc ?? front?.cmc ?? 0,
       commander: card.legalities.commander === "restricted" ? "legal" : card.legalities.commander,
+      legalities: writeLegalities(card.legalities),
       ...(maxCopies === undefined ? {} : { maxCopies }),
       ...(canCommand ? { canCommand: true } : {}),
       ...(pairings.length > 0 ? { pairings } : {}),

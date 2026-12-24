@@ -1,4 +1,5 @@
 import { CardRules } from "@mtg/protocol";
+import type { DeckFormat } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { checkDeck, deckTarget } from "./index.ts";
 import type { DeckCard } from "./index.ts";
@@ -81,17 +82,81 @@ describe("Commander checks (mtg-i1y.31)", () => {
     expect(signs(chooser, background, leader()).flat()).toContain("COMMANDERS_DO_NOT_PAIR");
   });
 
-  it("gives no signs where the card list has no facts yet", () => {
+  it("gives no signs where the card list has no facts yet, and says so", () => {
     const unknown: DeckCard = { id: uuid(), rules: undefined };
     expect(checkDeck("commander", [unknown], [card({ identity: "G" }), unknown])).toEqual({
       signs: new Map(),
       tooLarge: false,
+      sideTooLarge: false,
+      unchecked: true,
     });
   });
 
-  it("checks nothing in other formats yet", () => {
-    const check = checkDeck("modern", [], [card({ commander: "banned" }), ...many(70)]);
-    expect(check).toEqual({ signs: new Map(), tooLarge: false });
+  it("leaves the Maybe cards out", () => {
+    const sol = card();
+    const maybe = [{ ...sol, id: uuid() }, card({ commander: "banned" }), ...many(20)];
+    expect(checkDeck("commander", [leader()], [sol], maybe)).toEqual({
+      signs: new Map(),
+      tooLarge: false,
+      sideTooLarge: false,
+      unchecked: false,
+    });
+  });
+});
+
+describe("the other formats' checks (tracer 8f, mtg-i1y.85)", () => {
+  // Letters in POOL_FORMATS order: standard, pioneer, modern, legacy, vintage, pauper, oathbreaker.
+  const of = (count: number, facts: Parameters<typeof card>[0] = {}) => {
+    const oracleId = uuid();
+    return Array.from({ length: count }, () => card({ legalities: "lllllll", oracleId, ...facts }));
+  };
+  const signs = (format: DeckFormat, main: DeckCard[], side: DeckCard[] = []) => {
+    const check = checkDeck(format, [], main, side);
+    return [...main, ...side].map((c) => check.signs.get(c.id) ?? []);
+  };
+
+  it("allows four copies, counting deck and sideboard together", () => {
+    const bolts = of(5);
+    expect(signs("modern", bolts.slice(0, 4)).flat()).toEqual([]);
+    expect(signs("modern", bolts.slice(0, 3), bolts.slice(3))).toEqual(
+      bolts.map(() => ["TOO_MANY_COPIES"]),
+    );
+    expect(signs("modern", of(30, { maxCopies: null })).flat()).toEqual([]);
+    expect(signs("oathbreaker", of(2)).flat()).toHaveLength(2);
+    expect(signs("limited", of(9)).flat()).toEqual([]);
+    expect(signs("casual", of(9)).flat()).toEqual([]);
+  });
+
+  it("allows one copy of a card restricted in Vintage", () => {
+    const sol = { legalities: "nnnbrnb" };
+    expect(signs("vintage", of(1, sol))).toEqual([[]]);
+    expect(signs("vintage", of(2, sol)).flat()).toEqual(["TOO_MANY_COPIES", "TOO_MANY_COPIES"]);
+  });
+
+  it("warns about cards banned or not legal in the deck's own format, sideboard too", () => {
+    const sol = () => of(1, { legalities: "nnnbrnb", commander: "legal" });
+    expect(signs("legacy", sol(), sol())).toEqual([["BANNED"], ["BANNED"]]);
+    expect(signs("standard", sol())).toEqual([["NOT_LEGAL"]]);
+    expect(signs("oathbreaker", sol())).toEqual([["BANNED"]]);
+    expect(signs("limited", sol())).toEqual([[]]);
+  });
+
+  it("takes 60 as a minimum and 15 as the most in a sideboard, except in Limited", () => {
+    const check = (format: DeckFormat, side: number) =>
+      checkDeck(format, [], many(70), many(side)).sideTooLarge;
+    expect(checkDeck("modern", [], many(70)).tooLarge).toBe(false);
+    expect([check("modern", 15), check("modern", 16), check("limited", 40)]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("says when a card list from before cannot tell a format's legality", () => {
+    const old = [card()];
+    expect(checkDeck("modern", [], old)).toMatchObject({ signs: new Map(), unchecked: true });
+    expect(checkDeck("commander", [], old).unchecked).toBe(false);
+    expect(checkDeck("limited", [], old).unchecked).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { CATALOG_SCHEMA_VERSION, CatalogFileV3, ScryfallCard, rowRules } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV4, ScryfallCard, rowRules } from "@mtg/protocol";
 import type { PriceColumns, Rarity } from "@mtg/protocol";
 import { readRules, unknownRulebreaker, withPartner } from "./card-rules.ts";
 import type { ReadRules } from "./card-rules.ts";
@@ -27,7 +27,7 @@ const NOT_REGULAR = new Set(["promo", "memorabilia", "token", "funny"]);
 
 export interface BuildResult {
   /** The card list without its version (the caller derives it from the content). */
-  catalog: Omit<CatalogFileV3, "version">;
+  catalog: Omit<CatalogFileV4, "version">;
   /** Lines that did not parse as a Scryfall card: a few are tolerated, many mean Scryfall changed. */
   invalid: number;
   /** Rulebreaker commanders the build does not know: their decks get wrong signs until added. */
@@ -84,7 +84,7 @@ export async function buildCatalog(
   }
   cards.sort((a, b) => a[1].localeCompare(b[1], "en") || a[0].localeCompare(b[0]));
   // Every row is checked against the protocol before anything leaves the build (rule 6).
-  const catalog = CatalogFileV3.omit({ version: true }).parse({
+  const catalog = CatalogFileV4.omit({ version: true }).parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     pricesAt,
     cards,

@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { CatalogFile, ScryfallBulkIndex, ScryfallCard } from "./index.ts";
+import {
+  CardRules,
+  CatalogFile,
+  ScryfallBulkIndex,
+  ScryfallCard,
+  legalityIn,
+  writeLegalities,
+} from "./index.ts";
 
+const LEGALITIES = {
+  commander: "legal",
+  standard: "not_legal",
+  pioneer: "not_legal",
+  modern: "legal",
+  legacy: "legal",
+  vintage: "restricted",
+  pauper: "legal",
+  oathbreaker: "banned",
+};
 const printing = ["46ca0b66-a000-4483-b916-f5b89e710244", "cmm", "410", "uncommon", "2023-08-04"];
 const file = {
   schemaVersion: 1,
@@ -58,8 +75,46 @@ describe("CatalogFile", () => {
     expect(CatalogFile.safeParse(withPrinting([...printing, [1, null]])).success).toBe(false);
   });
 
+  it("parses a version 4 list, whose cards say where they are legal", () => {
+    const rules = {
+      identity: "",
+      typeLine: "Artifact",
+      manaValue: 1,
+      commander: "legal",
+      legalities: "nnnbrnb",
+    };
+    const row = [...printing, [null, null, null, null, null, null]];
+    const listOf = (facts: object) => ({
+      schemaVersion: 4,
+      version: "abc",
+      pricesAt: "2026-12-14T22:06:57.193+00:00",
+      cards: [[file.cards[0]![0], "Sol Ring", 0, [row], facts]],
+    });
+    expect(CatalogFile.parse(listOf(rules))).toEqual(listOf(rules));
+    for (const legalities of [undefined, "nnnbrn", "nnnbrnx"])
+      expect(CatalogFile.safeParse(listOf({ ...rules, legalities })).success).toBe(false);
+  });
+
+  it("writes and reads a card's legality in each format", () => {
+    const legalities = writeLegalities({
+      standard: "not_legal",
+      pioneer: "not_legal",
+      modern: "not_legal",
+      legacy: "banned",
+      vintage: "restricted",
+      pauper: "legal",
+      oathbreaker: "banned",
+    });
+    expect(legalities).toBe("nnnbrlb");
+    const facts = { oracleId: file.cards[0]![0], identity: "", typeLine: "Artifact" };
+    const rules = CardRules.parse({ ...facts, manaValue: 1, commander: "legal", legalities });
+    expect(legalityIn(rules, "vintage")).toBe("restricted");
+    expect(legalityIn(rules, "pauper")).toBe("legal");
+    expect(legalityIn({ ...rules, legalities: undefined }, "pauper")).toBeUndefined();
+  });
+
   it("rejects other versions, a default outside the printings and malformed printings", () => {
-    expect(CatalogFile.safeParse({ ...file, schemaVersion: 4 }).success).toBe(false);
+    expect(CatalogFile.safeParse({ ...file, schemaVersion: 5 }).success).toBe(false);
     const card = file.cards[0]!;
     expect(
       CatalogFile.safeParse({ ...file, cards: [[card[0], card[1], 1, card[3]]] }).success,
@@ -91,14 +146,20 @@ describe("Scryfall records", () => {
     type_line: "Artifact",
     cmc: 1,
     color_identity: [],
-    legalities: { commander: "legal", modern: "not_legal" },
+    legalities: {
+      ...LEGALITIES,
+      gladiator: "legal",
+    },
     prices: { eur: "1.00", usd: "1.5", usd_foil: null, tix: "0.02" },
   };
 
   it("keeps the fields the catalog needs and drops the rest", () => {
     const parsed = ScryfallCard.parse(record);
     expect(parsed.name).toBe("Sol Ring");
-    expect("modern" in parsed.legalities).toBe(false);
+    expect(parsed.legalities).toEqual(LEGALITIES);
+    expect(ScryfallCard.safeParse({ ...record, legalities: { commander: "legal" } }).success).toBe(
+      false,
+    );
     expect(parsed.prices && "tix" in parsed.prices).toBe(false);
   });
 
