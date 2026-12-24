@@ -1,5 +1,5 @@
-import { VaultError } from "@mtg/core";
-import type { DeviceCopy, EventStore } from "@mtg/core";
+import { VaultError, isCollectionErrorCode } from "@mtg/core";
+import type { DeviceCopy, EventStore, RefusedChange } from "@mtg/core";
 import { TabMessage, VaultEvent } from "@mtg/protocol";
 import type { TabChannel, TabLock, TabLockHandle } from "./ports.ts";
 
@@ -60,6 +60,7 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
   readonly #stopListening: () => void;
   readonly #pending = new Map<string, Pending>();
   readonly #listeners = new Set<() => void>();
+  readonly #refusedListeners = new Set<(refused: readonly RefusedChange[]) => void>();
   /** Set once this tab holds the lock: the real store, opening or open. */
   #owned: Promise<EventStore & DeviceCopy> | null = null;
   #nextRequest = 0;
@@ -110,6 +111,19 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
   announceExternalChange(): void {
     this.#options.channel.post({ kind: "appended", origin: SYNC_ORIGIN });
     this.#notify();
+  }
+
+  /** Calls `listener` with changes the server refused, in every tab. Returns an unsubscribe function. */
+  onRefused(listener: (refused: readonly RefusedChange[]) => void): () => void {
+    this.#refusedListeners.add(listener);
+    return () => this.#refusedListeners.delete(listener);
+  }
+
+  /** The server refused changes from this browser: every tab tells the user. Called by the owning tab. */
+  announceRefused(refused: readonly RefusedChange[]): void {
+    if (refused.length === 0) return;
+    this.#options.channel.post({ kind: "refused", changes: [...refused] });
+    this.#tellRefused(refused);
   }
 
   /** Leaves the tabs; the next tab in the queue takes over the store. */
@@ -227,7 +241,19 @@ export class TabSharedEventStore implements EventStore, DeviceCopy {
         if (message.origin !== this.#options.tabId) this.#notify();
         return;
       }
+      case "refused": {
+        this.#tellRefused(
+          message.changes.flatMap(({ event, code }) =>
+            isCollectionErrorCode(code) ? [{ event, code }] : [],
+          ),
+        );
+        return;
+      }
     }
+  }
+
+  #tellRefused(refused: readonly RefusedChange[]): void {
+    for (const listener of this.#refusedListeners) listener(refused);
   }
 
   #notify(): void {

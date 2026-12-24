@@ -63,6 +63,25 @@ describeEventStoreContract("TabSharedEventStore, other tab", () => {
 });
 
 describe("TabSharedEventStore", () => {
+  it("tells every tab, once, which changes the server refused (mtg-e3t.12)", async () => {
+    const b = browser();
+    const tabs = [b.open(), b.open(), b.open()];
+    const vault = await vaultOn(tabs[0]!, 0);
+    await vault.addCopy({ printingId: solRing.id, attributes: nm });
+    const [event] = await tabs[0]!.readAll();
+    const heard = tabs.map((tab) => {
+      const listener = vi.fn();
+      tab.onRefused(listener);
+      return listener;
+    });
+    const refused = [{ event: event!, code: "COPY_NOT_THERE" as const }];
+    tabs[0]!.announceRefused(refused);
+    tabs[0]!.announceRefused([]);
+    await vi.waitFor(() => {
+      for (const listener of heard) expect(listener.mock.calls).toEqual([[refused]]);
+    });
+  });
+
   it("shows a card added in one tab in the other, both ways", async () => {
     const b = browser();
     const first = b.open();

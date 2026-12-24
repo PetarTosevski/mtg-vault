@@ -14,6 +14,21 @@ describe("TabMessage", () => {
       { kind: "response", id: "r3", to: "a", result: { ok: false, message: "boom" } },
       { kind: "owner-ready", from: "b" },
       { kind: "appended", origin: "b" },
+      {
+        kind: "refused",
+        changes: [
+          {
+            code: "PLACE_UNKNOWN",
+            event: {
+              schemaVersion: 1,
+              id: "00000000-0000-4000-8000-000000000001",
+              at: "2026-12-24T12:00:00.000Z",
+              type: "deck.deleted",
+              deckId: "00000000-0000-4000-8000-000000000002",
+            },
+          },
+        ],
+      },
     ];
     for (const message of messages) expect(TabMessage.parse(message)).toEqual(message);
   });

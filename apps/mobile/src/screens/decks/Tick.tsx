@@ -1,10 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSteadyPress } from "../../steady-press";
 import { colors, fonts } from "../../theme.ts";
 
 /** A box to tick, at least 44 px to press; `label` shows beside it, `name` is what it is called. */
 export function Tick(props: { on: boolean; name: string; label?: string; onPress: () => void }) {
+  const steady = useSteadyPress(props.onPress, false);
   return (
     <Pressable
+      ref={steady}
       role="checkbox"
       aria-checked={props.on}
       aria-label={props.name}

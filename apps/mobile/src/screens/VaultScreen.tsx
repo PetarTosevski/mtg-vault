@@ -29,6 +29,9 @@ type Open =
   | { kind: "deck"; id: DeckId }
   | null;
 
+/** Unfiled cards drawn at a time: an import can leave thousands there (mtg-e3t.37). */
+const UNFILED_STEP = 50;
+
 /**
  * Collection home (canvas "Mobile · Collection home"). Unfiled and its cards,
  * add by search (tracer 6: the real card list), binders and boxes, and each
@@ -45,6 +48,7 @@ export function VaultScreen() {
   const [removed, setRemoved] = useState<Removed | null>(null);
   // Folded only until the page reloads (mtg-e3t.18).
   const [unfiledOpen, setUnfiledOpen] = useState(true);
+  const [unfiledShown, setUnfiledShown] = useState(UNFILED_STEP);
   // Each deck's view, kept only until the page reloads: no event (tracer 8g).
   const [layouts, setLayouts] = useState<ReadonlyMap<DeckId, DeckLayout>>(new Map());
   const nameOf = useCardNames(vault.copies().map((copy) => copy.printingId));
@@ -109,7 +113,7 @@ export function VaultScreen() {
 
         {unfiledOpen && unfiledCards.length > 0 ? (
           <View style={styles.list}>
-            {unfiledCards.map((copy) => (
+            {unfiledCards.slice(0, unfiledShown).map((copy) => (
               <View key={copy.id} style={styles.row}>
                 <CardImage id={copy.printingId} />
                 <Text style={[styles.name, styles.rowText]}>{nameOf(copy.printingId)}</Text>
@@ -120,6 +124,16 @@ export function VaultScreen() {
                 />
               </View>
             ))}
+            {unfiled > unfiledShown ? (
+              <Row>
+                <Muted>{`${unfiledShown} of ${unfiled} shown`}</Muted>
+                <Button
+                  label={`Show ${Math.min(UNFILED_STEP, unfiled - unfiledShown)} more`}
+                  name={`Show ${Math.min(UNFILED_STEP, unfiled - unfiledShown)} more unfiled cards`}
+                  onPress={() => setUnfiledShown((shown) => shown + UNFILED_STEP)}
+                />
+              </Row>
+            ) : null}
           </View>
         ) : null}
 

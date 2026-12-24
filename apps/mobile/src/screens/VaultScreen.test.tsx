@@ -112,6 +112,24 @@ describe("VaultScreen", () => {
     expect(screen.getByRole("button", { name: "Open Sol Ring in Unfiled" })).toBeOnTheScreen();
   });
 
+  it("draws a full Unfiled fifty cards at a time (mtg-e3t.37)", async () => {
+    const user = userEvent.setup();
+    const d = deps();
+    const vault = await Vault.open({ ...d, ids: new SequentialIds(500) });
+    const copy = {
+      printingId: fixturePrintings[0]!.id,
+      attributes: { finish: "nonfoil", condition: "NM", language: "en" },
+    } as const;
+    await vault.importCopies(Array(70).fill(copy), { kind: "unfiled" });
+    await renderScreen(d);
+    expect(await screen.findByText("50 of 70 shown")).toBeOnTheScreen();
+    const rows = () => screen.getAllByRole("button", { name: "Open Sol Ring in Unfiled" });
+    expect(rows()).toHaveLength(50);
+    await user.press(screen.getByRole("button", { name: "Show 20 more unfiled cards" }));
+    expect(rows()).toHaveLength(70);
+    expect(screen.queryByText(/ shown$/)).toBeNull();
+  });
+
   it("shows the failure state when storage cannot open", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
     await renderScreen(deps(), Promise.reject(new Error("no OPFS")));

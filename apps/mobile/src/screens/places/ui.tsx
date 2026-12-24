@@ -1,6 +1,7 @@
 // Small building blocks shared by the places screens (Night Vault look).
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSteadyPress } from "../../steady-press";
 import { colors, fonts } from "../../theme.ts";
 
 export function Panel({ children }: { children: ReactNode }) {
@@ -31,8 +32,10 @@ export function Button(props: {
   expanded?: boolean;
 }) {
   const kind = props.kind ?? "plain";
+  const steady = useSteadyPress(props.onPress, !!props.disabled);
   return (
     <Pressable
+      ref={steady}
       role="button"
       accessibilityLabel={props.name ?? props.label}
       accessibilityState={{ selected: !!props.selected, disabled: !!props.disabled }}

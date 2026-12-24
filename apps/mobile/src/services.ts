@@ -16,7 +16,7 @@ export interface AppServices {
   /**
    * Calls `listener` with changes from this device the server refused
    * (tracer 5b): they are already gone from the log, and the app tells the
-   * user. On the web only the tab that runs sync hears of them.
+   * user, on the web in every open tab.
    */
   onRefused: (listener: (refused: readonly RefusedChange[]) => void) => () => void;
   /** This device's copy of the account: unsent changes, and erasing it when signing out. */

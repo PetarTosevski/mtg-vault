@@ -43,10 +43,17 @@ const TabOwnerReady = z.strictObject({ kind: z.literal("owner-ready"), from: Tab
 /** The log changed because of `origin`; every other tab refreshes. */
 const TabAppended = z.strictObject({ kind: z.literal("appended"), origin: TabId });
 
+/** Changes the server refused, told by the tab that runs sync: every tab shows them (mtg-e3t.12). */
+const TabRefused = z.strictObject({
+  kind: z.literal("refused"),
+  changes: z.array(z.strictObject({ event: VaultEvent, code: z.string().min(1) })).min(1),
+});
+
 export const TabMessage = z.discriminatedUnion("kind", [
   TabRequest,
   TabResponse,
   TabOwnerReady,
   TabAppended,
+  TabRefused,
 ]);
 export type TabMessage = z.infer<typeof TabMessage>;

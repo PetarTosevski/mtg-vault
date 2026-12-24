@@ -45,6 +45,10 @@ test("when two devices move one card while apart, the later move is undone with 
   const laptop = await (await browser.newContext()).newPage();
   await signIn(phone, email);
   await signIn(laptop, email);
+  // A second tab on the phone: the first one holds the database and syncs.
+  const otherTab = await phoneContext.newPage();
+  await otherTab.goto("/");
+  await expect(unfiled(otherTab)).toBeVisible({ timeout: 15_000 });
 
   await phone.getByRole("button", { name: "New binder or box" }).click();
   await phone.getByLabel("Name").fill("Rares");
@@ -77,6 +81,10 @@ test("when two devices move one card while apart, the later move is undone with 
   await expect(phone.getByRole("alert")).toContainText(
     "Moving Sol Ring: another device had already moved it.",
     { timeout: 30_000 },
+  );
+  // The tab that does not sync says so too (mtg-e3t.12).
+  await expect(otherTab.getByRole("alert")).toContainText(
+    "Moving Sol Ring: another device had already moved it.",
   );
   await phone.getByRole("button", { name: "Open binder Rares" }).click();
   await expect(
