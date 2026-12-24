@@ -1,0 +1,18 @@
+{
+  "name": "@mtg/import-cards",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mtg/core": "workspace:*",
+    "@mtg/export-csv": "workspace:*",
+    "@mtg/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@mtg/export-deck": "workspace:*",
+    "vitest": "5.1.0"
+  }
+}

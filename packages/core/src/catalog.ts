@@ -5,6 +5,15 @@ import type { CardCatalog } from "./ports.ts";
 /** How many cards a search returns at most: enough to scroll, few enough to draw at once. */
 export const SEARCH_LIMIT = 50;
 
+const FACES = " // ";
+/** A name as names are compared: lowercase, one kind of apostrophe, faces apart as Scryfall writes them. */
+const spelled = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replace(/\s*\/{1,2}\s*/g, FACES);
+
 /**
  * The card list in memory (decision mtg-i1y.76): built from the downloaded
  * catalog file, searched by name. Search shows each card once, as its default
@@ -18,6 +27,8 @@ export class MemoryCatalog implements CardCatalog {
   readonly #names: readonly string[];
   readonly #byPrinting = new Map<PrintingId, readonly [card: number, printing: number]>();
   readonly #byOracle = new Map<OracleId, number>();
+  /** Built on the first `findByName`: only an import needs it. */
+  #byName: ReadonlyMap<string, number> | null = null;
 
   /** `file` must already be parsed (rule 6): the catalog trusts its shape. */
   constructor(file: CatalogFile) {
@@ -51,6 +62,31 @@ export class MemoryCatalog implements CardCatalog {
     });
     const found = groups.flat().slice(0, SEARCH_LIMIT);
     return Promise.resolve(found.map((card) => this.#printing(card, this.#file.cards[card]![2])));
+  }
+
+  findByName(name: string): Promise<CardPrinting | undefined> {
+    this.#byName ??= this.#namesIndex();
+    const card = this.#byName.get(spelled(name));
+    return Promise.resolve(
+      card === undefined ? undefined : this.#printing(card, this.#file.cards[card]![2]),
+    );
+  }
+
+  /** Cards by name: a card before a token of the same name, a whole name before a first face. */
+  #namesIndex(): ReadonlyMap<string, number> {
+    const cards = this.#names.map((name, card) => ({ name: spelled(name), card }));
+    const isToken = ({ card }: { card: number }) => {
+      const rules = this.#file.cards[card]![4];
+      return !!rules && /\bToken\b/.test(rules.typeLine);
+    };
+    const inOrder = [...cards.filter((c) => !isToken(c)), ...cards.filter(isToken)];
+    const index = new Map<string, number>();
+    const add = (name: string, card: number) => {
+      if (!index.has(name)) index.set(name, card);
+    };
+    for (const { name, card } of inOrder) add(name, card);
+    for (const { name, card } of inOrder) add(name.split(FACES)[0]!, card);
+    return index;
   }
 
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]> {

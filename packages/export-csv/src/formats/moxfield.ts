@@ -47,6 +47,13 @@ const LANGUAGES: Readonly<Record<Language, string>> = {
   zht: "Traditional Chinese",
 };
 
+/** Moxfield's words by the vault's codes, for reading its files back too (rule A7). */
+export const MOXFIELD_WORDS = {
+  conditions: CONDITIONS,
+  finishes: FINISHES,
+  languages: LANGUAGES,
+};
+
 const COLUMNS: readonly Column<CountedCopy>[] = [
   { header: "Count", value: ({ count }) => count },
   // Not marked for trade: the vault has no trade list yet.

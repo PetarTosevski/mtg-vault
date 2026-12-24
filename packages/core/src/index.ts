@@ -15,7 +15,7 @@ export {
   type DeckCheck,
   type DeckSign,
 } from "./deck-check.ts";
-export { DECK_RULES, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
+export { DECK_RULES, hasPart, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
 export {
   DECK_LAYOUTS,
   MANA_GROUPS,
@@ -33,6 +33,7 @@ export {
   NO_CHOICES,
   byPlace,
   comparePlaces,
+  looseCopies,
   choosePull,
   pullList,
   type PullChoices,
@@ -81,6 +82,8 @@ export {
   Vault,
   type AddCopyIntent,
   type CopyDestination,
+  type DeckImport,
+  type ImportedCopy,
   type Pull,
   type ReceivedCard,
   type VaultDeps,

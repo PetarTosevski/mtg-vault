@@ -56,6 +56,10 @@ export const byPlace = (a: CopyState, b: CopyState) => comparePlaces(a.location,
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The copies not in any deck, in fetching order. */
+export const looseCopies = (copies: readonly CopyState[]): CopyState[] =>
+  copies.filter(isLoose).sort(byPlace);
+
 /** What to fetch for each of the deck's lines, in their order; no copy is ever picked twice. */
 export function pullList(
   deck: Pick<DeckState, "id">,

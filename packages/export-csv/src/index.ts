@@ -4,6 +4,8 @@ import { manaboxCsv } from "./formats/manabox.ts";
 import { moxfieldCsv } from "./formats/moxfield.ts";
 import { plainCsv } from "./formats/plain.ts";
 
+export { MANABOX_WORDS } from "./formats/manabox.ts";
+export { MOXFIELD_WORDS } from "./formats/moxfield.ts";
 export { exportFileName, type ExportFormat } from "./format.ts";
 export { exportCopies, type ExportCopy } from "./rows.ts";
 

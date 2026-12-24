@@ -100,3 +100,4 @@ export {
 export { CopyGone, STORED_COLLECTION_VERSION, StoredCopy, StoredPlace } from "./stored.ts";
 export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";
+export { ImportPart, ImportRow, MAX_IMPORT_COUNT } from "./import.ts";

@@ -5,12 +5,14 @@ import {
   CopyId,
   DeckId,
   EventId,
+  NO_DETAILS,
   SectionId,
   VaultEvent,
 } from "@mtg/protocol";
 import type {
   BinderPocket,
   CopyAttributes,
+  CopyDetails,
   DeckFace,
   DeckFormat,
   DeckKind,
@@ -60,6 +62,26 @@ export interface ReceivedCard {
 export interface Pull {
   readonly copyId: CopyId;
   readonly part: DeckPart;
+}
+
+/** A copy to add from an imported file, with the details the file gives (tracer I2). */
+export interface ImportedCopy {
+  readonly printingId: PrintingId;
+  readonly attributes: CopyAttributes;
+  readonly details?: Partial<CopyDetails>;
+}
+
+/** An imported deck (tracer I2, decision mtg-i1y.86): a new one, or more cards for one. */
+export interface DeckImport {
+  readonly into:
+    DeckId | { readonly name: string; readonly format: DeckFormat; readonly deckKind: DeckKind };
+  /** One entry per card. */
+  readonly cards: readonly {
+    readonly part: DeckPart;
+    readonly printingId: PrintingId;
+    /** A new copy, one the user owns (it moves into the deck), or null: only listed. */
+    readonly copy: { readonly add: ImportedCopy } | { readonly take: CopyId } | null;
+  }[];
 }
 
 /** Where one copy goes when its deck is taken apart (tracer 8e). */
@@ -128,6 +150,71 @@ export class Vault {
     });
     await this.#commit(event);
     return copyId;
+  }
+
+  /** Adds every card of an imported file at `to`, or none (tracer I2). */
+  importCopies(copies: readonly ImportedCopy[], to: Location): Promise<void> {
+    return this.#serial(async () => {
+      const events: VaultEvent[] = [];
+      for (const copy of copies) events.push(...(await this.#added(copy, to)));
+      await this.#commitAll(events);
+    });
+  }
+
+  /**
+   * Imports a deck, all of it or none (tracer I2): a list deck lists every
+   * card; new copies are added in the deck and owned ones move there.
+   */
+  importDeck({ into, cards }: DeckImport): Promise<DeckId> {
+    return this.#serial(async () => {
+      const events: VaultEvent[] = [];
+      const deckId = typeof into === "string" ? into : DeckId.parse(this.#deps.ids.next());
+      if (typeof into !== "string") {
+        const { name, format, deckKind } = into;
+        events.push({ ...this.#envelope(), type: "deck.created", deckId, name, format, deckKind });
+      }
+      const deckKind =
+        typeof into === "string" ? this.#state.decks.get(into)?.deckKind : into.deckKind;
+      for (const { part, printingId, copy } of cards) {
+        const to: Location = { kind: "deck", deckId, part };
+        if (deckKind === "list") {
+          const printing = await this.#deps.catalog.getPrinting(printingId);
+          if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+          const { oracleId } = printing;
+          events.push({ ...this.#envelope(), type: "deck.line.added", deckId, oracleId, part });
+        }
+        if (copy && "add" in copy) events.push(...(await this.#added(copy.add, to)));
+        if (copy && "take" in copy) {
+          const copyId = copy.take;
+          const from = this.whereIs(copyId);
+          events.push({ ...this.#envelope(), type: "copy.moved", copyId, from, to });
+        }
+      }
+      await this.#commitAll(events);
+      return deckId;
+    });
+  }
+
+  /** The events that add an imported copy: with details, a second one records them. */
+  async #added(copy: ImportedCopy, to: Location): Promise<VaultEvent[]> {
+    const { printingId, attributes, details = {} } = copy;
+    if (!(await this.#deps.catalog.getPrinting(printingId)))
+      throw new VaultError("PRINTING_UNKNOWN");
+    const copyId = CopyId.parse(this.#deps.ids.next());
+    const added: VaultEvent = {
+      ...this.#envelope(),
+      type: "copy.added",
+      copyId,
+      printingId,
+      attributes,
+      to,
+    };
+    const changes = Object.fromEntries(
+      Object.entries(details).filter(([field, value]) => value !== NO_DETAILS[field as "note"]),
+    );
+    return Object.keys(changes).length === 0
+      ? [added]
+      : [added, { ...this.#envelope(), type: "copy.edited", copyId, changes }];
   }
 
   createBinder(name: string): Promise<BinderId> {

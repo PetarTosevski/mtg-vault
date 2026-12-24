@@ -17,6 +17,9 @@
       "path": "packages/export-deck"
     },
     {
+      "path": "packages/import-cards"
+    },
+    {
       "path": "packages/store-sqlite"
     },
     {

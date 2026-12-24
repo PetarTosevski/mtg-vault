@@ -40,6 +40,13 @@ const FINISHES: Record<Finish, string> = { nonfoil: "normal", foil: "foil", etch
 /** ManaBox writes Scryfall's codes, except for Chinese. */
 const LANGUAGES: Readonly<Record<Language, string>> = { zhs: "zh_CN", zht: "zh_TW" };
 
+/** ManaBox's words by the vault's codes, for reading its files back too (rule A7). */
+export const MANABOX_WORDS = {
+  conditions: CONDITIONS,
+  finishes: FINISHES,
+  languages: LANGUAGES,
+};
+
 const COLUMNS: readonly Column<CountedCopy>[] = [
   { header: "Name", value: ({ copy }) => copy.name },
   { header: "Set code", value: ({ copy }) => copy.set },

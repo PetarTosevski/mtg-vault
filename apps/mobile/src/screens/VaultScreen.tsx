@@ -12,6 +12,7 @@ import { DeckButton } from "./decks/DeckButton.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { ExportPanel } from "./ExportPanel.tsx";
+import { ImportPanel } from "./import/ImportPanel.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { CardPanel } from "./places/CardPanel.tsx";
 import type { Removed } from "./places/LeavePanel.tsx";
@@ -236,6 +237,7 @@ export function VaultScreen() {
           />
         ) : null}
 
+        <ImportPanel onDeck={(id) => setOpen({ kind: "deck", id })} />
         <ExportPanel />
       </ScrollView>
     </SafeAreaView>

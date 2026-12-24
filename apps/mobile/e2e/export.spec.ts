@@ -25,6 +25,8 @@ test("the whole collection downloads as a CSV, a Moxfield CSV and a ManaBox CSV 
   await page.getByLabel("Name").fill("Rares");
   await page.getByRole("button", { name: "Create" }).click();
   await addSolRing(page);
+  // A press while the last card is still landing is lost (mtg-e3t.27).
+  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 1 card");
   await addSolRing(page);
   await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 2 cards");
   await page.getByRole("button", { name: "Open Sol Ring in Unfiled" }).first().click();

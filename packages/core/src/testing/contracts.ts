@@ -152,6 +152,12 @@ export function describeCardCatalogContract(
       ]);
     });
 
+    it("finds a card by its exact name, ignoring case, as its default printing", async () => {
+      const catalog = await create(fixturePrintings);
+      expect(await catalog.findByName(" lightning BOLT")).toEqual(boltAlpha);
+      expect(await catalog.findByName("Lightning")).toBeUndefined();
+    });
+
     it("knows each card's deck-building facts, by any of its printings", async () => {
       const catalog = await create(fixturePrintings);
       const bolt = fixtureRules.find((rules) => rules.oracleId === boltAlpha.oracleId);

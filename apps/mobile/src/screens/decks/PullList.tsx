@@ -1,12 +1,13 @@
 import { byPlace } from "@mtg/core";
 import type { CopyState, DeckState, Pull, PullLine } from "@mtg/core";
 import type { CardPrinting, CopyId, PrintingId } from "@mtg/protocol";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { stacksOf } from "../../stacks.ts";
-import { colors, fonts } from "../../theme.ts";
+import { colors } from "../../theme.ts";
 import { Button, Heading, Muted, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { CopyMenu, describeCopy, useWhere } from "./CopyMenu.tsx";
+import { Tick } from "./Tick.tsx";
 
 /**
  * The copies to fetch for a list deck, place by place, to walk along the
@@ -99,22 +100,6 @@ export function PullList(props: {
   );
 }
 
-function Tick(props: { on: boolean; name: string; onPress: () => void }) {
-  return (
-    <Pressable
-      role="checkbox"
-      aria-checked={props.on}
-      aria-label={props.name}
-      onPress={props.onPress}
-      style={styles.tick}
-    >
-      <View style={[styles.box, props.on && styles.boxOn]}>
-        <Text style={styles.mark}>{props.on ? "✓" : ""}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   list: {
     gap: 8,
@@ -125,16 +110,4 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   card: { flex: 1 },
-  tick: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.muted,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  mark: { fontFamily: fonts.bodySemibold, fontSize: 14, lineHeight: 18, color: colors.onAccent },
 });

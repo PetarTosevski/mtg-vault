@@ -90,6 +90,10 @@ export class SyncedCatalog implements CardCatalog {
     return this.#catalog.searchByName(query);
   }
 
+  findByName(name: string): Promise<CardPrinting | undefined> {
+    return this.#catalog.findByName(name);
+  }
+
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]> {
     return this.#catalog.printingsOf(oracleId);
   }

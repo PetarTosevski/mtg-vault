@@ -28,6 +28,11 @@ export interface CardCatalog {
    * default printing (decision mtg-i1y.75), names starting with the query first.
    */
   searchByName(query: string): Promise<CardPrinting[]>;
+  /**
+   * The card with exactly this name, ignoring case, as its default printing: a
+   * card with two faces or halves also by the first one's name (tracer I2).
+   */
+  findByName(name: string): Promise<CardPrinting | undefined>;
   /** Every printing of a card, newest first ("more printings"); empty for an unknown card. */
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]>;
   /**

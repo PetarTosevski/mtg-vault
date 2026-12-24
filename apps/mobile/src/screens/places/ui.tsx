@@ -65,6 +65,8 @@ export function Field(props: {
   value: string;
   onChange: (text: string) => void;
   placeholder?: string;
+  /** Room for several lines, such as a pasted list. */
+  multiline?: boolean;
 }) {
   return (
     <TextInput
@@ -73,7 +75,8 @@ export function Field(props: {
       placeholderTextColor={colors.muted}
       value={props.value}
       onChangeText={props.onChange}
-      style={styles.input}
+      multiline={props.multiline}
+      style={[styles.input, props.multiline && styles.lines]}
     />
   );
 }
@@ -128,5 +131,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
   },
+  lines: { height: 140, paddingVertical: 12, textAlignVertical: "top" },
   error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
 });
