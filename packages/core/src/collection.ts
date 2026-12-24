@@ -1,3 +1,4 @@
+import { addedTo, copyOf, inOneCopy as workOn } from "./working-copy.ts";
 import { NO_DETAILS } from "@mtg/protocol";
 import type {
   BinderId,
@@ -198,8 +199,8 @@ function relocate(
   state: CollectionState,
   moves: readonly { copy: CopyState; to: Location }[],
 ): Pick<CollectionState, "copies" | "pockets"> {
-  const copies = new Map(state.copies);
-  const pockets = new Map(state.pockets);
+  const copies = copyOf(state.copies);
+  const pockets = copyOf(state.pockets);
   for (const { copy } of moves) {
     const key = pocketKey(copy.location);
     if (key !== null) pockets.delete(key);
@@ -229,7 +230,7 @@ function originAt(copy: CopyState, to: Location): Location | null {
  */
 export function applyEvent(state: CollectionState, event: VaultEvent): CollectionState {
   if (state.applied.has(event.id)) return state;
-  const applied = new Set(state.applied).add(event.id);
+  const applied = addedTo(state.applied, event.id);
   switch (event.type) {
     case "copy.added": {
       if (state.copies.has(event.copyId)) fail("COPY_ALREADY_EXISTS");
@@ -246,7 +247,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       };
       return {
         ...state,
-        ...relocate({ ...state, copies: new Map(state.copies).set(copy.id, copy) }, [
+        ...relocate({ ...state, copies: copyOf(state.copies).set(copy.id, copy) }, [
           { copy, to: event.to },
         ]),
         applied,
@@ -256,7 +257,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       if (state.binders.has(event.binderId)) fail("PLACE_ALREADY_EXISTS");
       return {
         ...state,
-        binders: new Map(state.binders).set(event.binderId, {
+        binders: copyOf(state.binders).set(event.binderId, {
           id: event.binderId,
           name: event.name,
         }),
@@ -266,7 +267,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       if (state.boxes.has(event.boxId)) fail("PLACE_ALREADY_EXISTS");
       return {
         ...state,
-        boxes: new Map(state.boxes).set(event.boxId, {
+        boxes: copyOf(state.boxes).set(event.boxId, {
           id: event.boxId,
           name: event.name,
           sections: event.sections,
@@ -277,7 +278,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       if (state.decks.has(event.deckId)) fail("PLACE_ALREADY_EXISTS");
       return {
         ...state,
-        decks: new Map(state.decks).set(event.deckId, {
+        decks: copyOf(state.decks).set(event.deckId, {
           id: event.deckId,
           name: event.name,
           format: event.format,
@@ -295,7 +296,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const lines = line
         ? deck.lines.map((l) => (l === line ? { ...l, count: l.count + 1 } : l))
         : [...deck.lines, { oracleId: event.oracleId, part: event.part, count: 1 }];
-      return { ...state, decks: new Map(state.decks).set(deck.id, { ...deck, lines }), applied };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, lines }), applied };
     }
     case "deck.line.removed": {
       const deck = listDeck(state, event.deckId, event.part);
@@ -304,7 +305,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         line.count === 1
           ? deck.lines.filter((l) => l !== line)
           : deck.lines.map((l) => (l === line ? { ...l, count: l.count - 1 } : l));
-      return { ...state, decks: new Map(state.decks).set(deck.id, { ...deck, lines }), applied };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, lines }), applied };
     }
     case "deck.became-list": {
       const deck = liveDeck(state, event.deckId);
@@ -312,11 +313,11 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       for (const { part } of event.lines)
         requirePlace(state, { kind: "deck", deckId: deck.id, part });
       const list: DeckState = { ...deck, deckKind: "list", lines: event.lines };
-      return { ...state, decks: new Map(state.decks).set(deck.id, list), applied };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, list), applied };
     }
     case "deck.face-chosen": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), face: event.face };
-      return { ...state, decks: new Map(state.decks).set(deck.id, deck), applied };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
     }
     case "deck.format-changed": {
       const deck = liveDeck(state, event.deckId);
@@ -332,7 +333,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const lines = inFormat(deck.lines, format);
       return {
         ...state,
-        decks: new Map(state.decks).set(deck.id, { ...deck, format, lines }),
+        decks: copyOf(state.decks).set(deck.id, { ...deck, format, lines }),
         applied,
       };
     }
@@ -342,7 +343,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         if (!gone && location.kind === "deck" && location.deckId === deck.id)
           fail("DECK_NOT_EMPTY");
       const deleted: DeckState = { ...deck, lines: [], deleted: true };
-      return { ...state, decks: new Map(state.decks).set(deck.id, deleted), applied };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deleted), applied };
     }
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);
@@ -403,7 +404,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       if (copy.gone) fail("COPY_GONE");
       return {
         ...state,
-        copies: new Map(state.copies).set(copy.id, edit(copy, event.changes)),
+        copies: copyOf(state.copies).set(copy.id, edit(copy, event.changes)),
         applied,
       };
     }
@@ -460,7 +461,7 @@ function editable(state: CollectionState): {
   copies: Map<CopyId, CopyState>;
   pockets: Map<string, CopyId>;
 } {
-  return { copies: new Map(state.copies), pockets: new Map(state.pockets) };
+  return { copies: copyOf(state.copies), pockets: copyOf(state.pockets) };
 }
 
 /** The copy leaves the collection; its pocket stays empty (mtg-i1y.39). */
@@ -512,15 +513,33 @@ export function replay(
   state: CollectionState;
   skipped: SkippedEvent[];
 } {
-  let state = from;
   const skipped: SkippedEvent[] = [];
-  for (const event of events) {
-    try {
-      state = applyEvent(state, event);
-    } catch (error) {
-      if (!(error instanceof VaultError) || !isCollectionErrorCode(error.code)) throw error;
-      skipped.push({ event, code: error.code });
+  const state = inOneCopy(from, (apply) => {
+    for (const event of events) {
+      try {
+        apply(event);
+      } catch (error) {
+        if (!(error instanceof VaultError) || !isCollectionErrorCode(error.code)) throw error;
+        skipped.push({ event, code: error.code });
+      }
     }
-  }
+  });
   return { state, skipped };
+}
+
+/**
+ * Runs `work` with an `apply` that changes one copy of the collection, instead
+ * of copying it for every event: a log of 10,000 cards replays in a moment.
+ * An event that throws leaves the copy as it was before that event.
+ */
+function inOneCopy(
+  from: CollectionState,
+  work: (apply: (event: VaultEvent) => void) => void,
+): CollectionState {
+  return workOn(from, applyEvent, work);
+}
+
+/** Applies events that all have to hold: the first that breaks a rule throws, and `state` stays as it was. */
+export function applyAll(state: CollectionState, events: readonly VaultEvent[]): CollectionState {
+  return inOneCopy(state, (apply) => events.forEach(apply));
 }

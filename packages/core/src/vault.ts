@@ -21,7 +21,7 @@ import type {
   PrintingId,
   Removal,
 } from "@mtg/protocol";
-import { applyEvent, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
+import { applyAll, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
   BinderState,
   BoxState,
@@ -566,7 +566,7 @@ export class Vault {
   async #commitAll(candidates: readonly VaultEvent[]): Promise<void> {
     if (candidates.length === 0) return;
     const events = candidates.map((candidate) => VaultEvent.parse(candidate));
-    const next = events.reduce(applyEvent, this.#state);
+    const next = applyAll(this.#state, events);
     await this.#deps.store.append(events);
     this.#state = next;
   }
