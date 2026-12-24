@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BinderId, BoxId, DeckId, OracleId, SectionId } from "./ids.ts";
+import { BinderId, BoxId, DeckId, OracleId, PrintingId, SectionId } from "./ids.ts";
 
 /** Pockets per binder page: 3 rows by 3 columns (decision mtg-i1y.69). */
 export const BINDER_ROWS = 3;
@@ -28,10 +28,11 @@ export type BoxSection = z.infer<typeof BoxSection>;
 
 /**
  * A deck's parts: its cards, the commander slot for formats that have one
- * (mtg-i1y.29), and the cards kept beside it, its sideboard or extras
+ * (mtg-i1y.29; in Oathbreaker it holds the Oathbreaker, beside a slot for its
+ * signature spell, tracer 8h), and the cards kept beside it, its sideboard or extras
  * (tracer 8e, mtg-i1y.84), which count toward nothing.
  */
-export const DeckPart = z.enum(["main", "commander", "side"]);
+export const DeckPart = z.enum(["main", "commander", "signature", "side"]);
 export type DeckPart = z.infer<typeof DeckPart>;
 
 /** One line of a list deck: how many of a card it lists, in one of its parts. */
@@ -61,3 +62,7 @@ export const Location = z.discriminatedUnion("kind", [
   DeckSlot,
 ]);
 export type Location = z.infer<typeof Location>;
+
+/** The card a user picked as a deck's face, and the printing whose picture shows (tracer 8h). */
+export const DeckFace = z.strictObject({ oracleId: OracleId, printingId: PrintingId });
+export type DeckFace = z.infer<typeof DeckFace>;

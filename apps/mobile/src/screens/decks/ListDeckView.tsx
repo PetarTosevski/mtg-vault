@@ -1,8 +1,8 @@
-import { NO_CHOICES, checkDeck, choosePull, isVaultError, pullList } from "@mtg/core";
+import { NO_CHOICES, checkDeck, choosePull, isVaultError, pullList, slotsOf } from "@mtg/core";
 import type { CopyState, DeckCard, FilledLine, PullLine, Vault } from "@mtg/core";
 import type { DeckEntry } from "@mtg/export-deck";
 import type { CardPrinting, CopyId, DeckPart } from "@mtg/protocol";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CardImage } from "../../card-image.tsx";
@@ -14,10 +14,12 @@ import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
+import { ChangeFormat } from "./ChangeFormat.tsx";
 import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
+import { DeckFace } from "./DeckFace.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import type { DeckViewProps } from "./DeckView.tsx";
-import { FORMAT_NAMES, deckCounter, hasCommander, sideOf } from "./formats.ts";
+import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
 import { PullList } from "./PullList.tsx";
@@ -73,9 +75,11 @@ export function ListDeckView(props: DeckViewProps) {
       }),
   ];
   const commanders = cardsIn("commander");
+  const signature = cardsIn("signature");
+  const slots = { commander: commanders, signature };
   const cards = cardsIn("main");
   const sideCards = cardsIn("side");
-  const check = checkDeck(deck.format, commanders, cards, sideCards);
+  const check = checkDeck(deck.format, commanders, cards, sideCards, signature);
   const signsOf = (key: string) => check.signs.get(key) ?? [];
   /** The line each listed copy in the deck fills, with the copies that could take its place. */
   const pullOf = new Map(
@@ -96,7 +100,7 @@ export function ListDeckView(props: DeckViewProps) {
   );
   const missingSide = missingPulls.filter((pull) => pull.line.part === "side");
   const beside = sideOf(deck.format).place;
-  const counter = deckCounter(deck.format, cards.length, commanders.length);
+  const counter = deckCounter(deck.format, cards.length, commanders.length, signature.length);
 
   async function attempt(work: (v: Vault) => Promise<void>) {
     setError(null);
@@ -180,36 +184,45 @@ export function ListDeckView(props: DeckViewProps) {
       <Heading>{deck.name}</Heading>
       <Muted>List deck: cards you don't have in it show as missing.</Muted>
       <DeckExport deck={deck} entries={entries} />
-      {hasCommander(deck.format) ? (
+      {hasSlots(deck.format) ? (
         <View style={styles.face}>
-          {commanders.length === 0 ? (
-            <Muted>No commander yet: search all cards below to list one.</Muted>
-          ) : null}
-          {real
-            .filter((copy) => partOf(copy) === "commander")
-            .map((copy) =>
-              changeable(copy, (change) => (
-                <View style={styles.commander}>
-                  <CardImage id={copy.printingId} width={120} />
-                  <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                  <Signs signs={signsOf(copy.id)} format={deck.format} />
-                  <View style={styles.actions}>
-                    <Button
-                      label="Open"
-                      name={`Open ${nameOf(copy.printingId)}, commander of ${deck.name}`}
-                      onPress={() => props.onOpen(copy)}
-                    />
-                    {change}
-                  </View>
-                </View>
-              )),
-            )}
-          {missingPulls.filter((pull) => pull.line.part === "commander").map(missingCard)}
+          {slotsOf(deck.format).map((part) => {
+            const slot = slotName(deck.format, part);
+            return (
+              <Fragment key={part}>
+                {slots[part].length === 0 ? (
+                  <Muted>{`No ${slot} yet: search all cards below to list one.`}</Muted>
+                ) : null}
+                {real
+                  .filter((copy) => partOf(copy) === part)
+                  .map((copy) =>
+                    changeable(copy, (change) => (
+                      <View style={styles.commander}>
+                        <CardImage id={copy.printingId} width={120} />
+                        <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+                        <Signs signs={signsOf(copy.id)} format={deck.format} />
+                        <View style={styles.actions}>
+                          <Button
+                            label="Open"
+                            name={`Open ${nameOf(copy.printingId)}, ${slot} of ${deck.name}`}
+                            onPress={() => props.onOpen(copy)}
+                          />
+                          {change}
+                        </View>
+                      </View>
+                    )),
+                  )}
+                {missingPulls.filter((pull) => pull.line.part === part).map(missingCard)}
+              </Fragment>
+            );
+          })}
         </View>
       ) : null}
+      <DeckFace deck={deck} />
       <Text style={[styles.counter, check.tooLarge && styles.tooLarge]}>
         {`${FORMAT_NAMES[deck.format]} · ${counter}${missing > 0 ? ` · ${missing} missing` : ""}${check.tooLarge ? " · ● Illegal: too many cards" : ""}`}
       </Text>
+      <ChangeFormat deck={deck} />
       {unchecked ? (
         <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
       ) : null}
@@ -264,15 +277,19 @@ export function ListDeckView(props: DeckViewProps) {
         label={`Search all cards to list in ${deck.name}`}
         into={{ name: deck.name, pick: (printing) => listCard(printing, "main") }}
       />
-      {hasCommander(deck.format) ? (
-        <CardSearch
-          label={`Search all cards for the commander of ${deck.name}`}
-          into={{
-            name: `the commander slot of ${deck.name}`,
-            pick: (printing) => listCard(printing, "commander"),
-          }}
-        />
-      ) : null}
+      {slotsOf(deck.format).map((part) => {
+        const slot = slotName(deck.format, part);
+        return (
+          <CardSearch
+            key={part}
+            label={`Search all cards for the ${slot} of ${deck.name}`}
+            into={{
+              name: `the ${slot} slot of ${deck.name}`,
+              pick: (printing) => listCard(printing, part),
+            }}
+          />
+        );
+      })}
       <CardSearch
         label={`Search all cards for the ${beside} of ${deck.name}`}
         into={{

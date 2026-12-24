@@ -11,6 +11,7 @@ import {
 import type {
   BinderPocket,
   CopyAttributes,
+  DeckFace,
   DeckFormat,
   DeckKind,
   DeckLine,
@@ -32,6 +33,7 @@ import type {
 import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
 import type { Return, TakeApartChoice } from "./take-apart.ts";
+import { hasPart } from "./decks.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
 export interface VaultDeps {
@@ -241,6 +243,42 @@ export class Vault {
       await this.#commitAll([
         { ...this.#envelope(), type, copyId, from: place, to: { kind: "unfiled" } },
         { ...this.#envelope(), type, copyId: by, from: this.whereIs(by), to: place },
+      ]);
+    });
+  }
+
+  /** The deck's face: the printing's card, with its picture; null for none (tracer 8h). */
+  chooseFace(deckId: DeckId, printingId: PrintingId | null): Promise<void> {
+    return this.#serial(async () => {
+      let face: DeckFace | null = null;
+      if (printingId !== null) {
+        const printing = await this.#deps.catalog.getPrinting(printingId);
+        if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+        face = { oracleId: printing.oracleId, printingId };
+      }
+      await this.#commit({ ...this.#envelope(), type: "deck.face-chosen", deckId, face });
+    });
+  }
+
+  /**
+   * Changes a deck's format (tracer 8h, mtg-i1y.85). Cards in a slot the new
+   * format lacks, such as the commander, move among the deck's cards.
+   */
+  changeFormat(deckId: DeckId, format: DeckFormat): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.decks.get(deckId)?.format === format) return;
+      const moves = this.copiesInDeck(deckId)
+        .filter(({ location }) => location.kind === "deck" && !hasPart(format, location.part))
+        .map(({ id, location }): VaultEvent => ({
+          ...this.#envelope(),
+          type: "copy.moved",
+          copyId: id,
+          from: location,
+          to: { kind: "deck", deckId, part: "main" },
+        }));
+      await this.#commitAll([
+        ...moves,
+        { ...this.#envelope(), type: "deck.format-changed", deckId, format },
       ]);
     });
   }

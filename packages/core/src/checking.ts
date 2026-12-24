@@ -17,8 +17,8 @@ export interface Footprint {
   readonly binders: ReadonlySet<BinderId>;
   readonly boxes: ReadonlySet<BoxId>;
   readonly decks: ReadonlySet<DeckId>;
-  /** Decks that must be empty: every copy in them must be loaded (tracer 8e). */
-  readonly emptied: ReadonlySet<DeckId>;
+  /** Decks checked as a whole: every copy in them must be loaded (tracers 8e, 8h). */
+  readonly wholeDecks: ReadonlySet<DeckId>;
   /** Pocket keys (`pocketKey`) whose occupant, if any, must be loaded. */
   readonly pockets: ReadonlySet<string>;
 }
@@ -33,7 +33,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
   const binders = new Set<BinderId>();
   const boxes = new Set<BoxId>();
   const decks = new Set<DeckId>();
-  const emptied = new Set<DeckId>();
+  const wholeDecks = new Set<DeckId>();
   const pockets = new Set<string>();
   const place = (location: Location) => {
     switch (location.kind) {
@@ -68,11 +68,13 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.line.added":
       case "deck.line.removed":
       case "deck.became-list":
+      case "deck.face-chosen":
         decks.add(event.deckId);
         break;
+      case "deck.format-changed":
       case "deck.deleted":
         decks.add(event.deckId);
-        emptied.add(event.deckId);
+        wholeDecks.add(event.deckId);
         break;
       case "copy.moved":
         copies.add(event.copyId);
@@ -112,7 +114,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         break;
     }
   }
-  return { copies, binders, boxes, decks, emptied, pockets };
+  return { copies, binders, boxes, decks, wholeDecks, pockets };
 }
 
 /** The rows a collection is kept as: every copy, binder, box and deck (or some of them). */

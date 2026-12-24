@@ -1,4 +1,4 @@
-import { CatalogFileV4 } from "@mtg/protocol";
+import { CatalogFileV5 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
 
@@ -65,7 +65,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV4.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV5.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;
@@ -220,6 +220,15 @@ describe("deck-building facts (tracer 8b)", () => {
     expect(front).toMatchObject({ typeLine: "Legendary Creature — Human", canCommand: true });
     const split = await one({ layout: "split", type_line: "Instant // Sorcery" });
     expect(split.typeLine).toBe("Instant // Sorcery");
+  });
+
+  it("knows a companion by its ability, not by a card that mentions one", async () => {
+    const [lurrus, mention] = await rulesOf(
+      { oracle_text: "Companion — Each permanent card in your starting deck…\nLifelink" },
+      { oracle_text: "Doctor's companion (You can have two commanders…)" },
+    );
+    expect(lurrus?.companion).toBe(true);
+    expect(mention).not.toHaveProperty("companion");
   });
 
   it("knows who can be a commander", async () => {

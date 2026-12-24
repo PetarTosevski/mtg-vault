@@ -146,6 +146,7 @@ export function describeCardCatalogContract(
       const catalog = await create(fixturePrintings);
       expect((await catalog.searchByName("l")).map((p) => p.name)).toEqual([
         "Lightning Bolt",
+        "Lurrus of the Dream-Den",
         "Counterspell",
         "Sol Ring",
       ]);

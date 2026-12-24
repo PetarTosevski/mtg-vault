@@ -208,7 +208,7 @@ describe("deleting a deck (tracer 8e)", () => {
     const { state: before } = replay(await store.readAll());
     await vault.deleteDeck(goblins);
     const events = await store.readAll();
-    expect([...footprint(events.slice(-1)).emptied]).toEqual([goblins]);
+    expect([...footprint(events.slice(-1)).wholeDecks]).toEqual([goblins]);
     const { state } = replay(events.slice(-1), before);
     expect([...changedSince(before, state).decks]).toMatchObject([{ id: goblins, deleted: true }]);
     expect(collectionOf(changedSince(emptyCollection, state)).decks).toEqual(state.decks);

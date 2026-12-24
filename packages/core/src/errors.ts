@@ -17,6 +17,7 @@ export const CollectionErrors = {
   NOT_A_LIST_DECK: "Only a list deck has a list of cards.",
   NOT_A_BUILT_DECK: "That deck is a list deck already.",
   DECK_NOT_EMPTY: "That deck still holds cards. Take them out first.",
+  DECK_SLOT_IN_USE: "A card is in a slot the new format does not have.",
   NOT_ON_THE_LIST: "That card is not on the deck's list.",
 } as const satisfies Record<string, string>;
 

@@ -7,6 +7,7 @@ import type {
   CopyDetails,
   CopyGone,
   CopyId,
+  DeckFace,
   DeckFormat,
   DeckId,
   DeckKind,
@@ -18,7 +19,7 @@ import type {
   SectionId,
   VaultEvent,
 } from "@mtg/protocol";
-import { DECK_RULES } from "./decks.ts";
+import { hasPart } from "./decks.ts";
 import { VaultError, isCollectionErrorCode } from "./errors.ts";
 import type { CollectionErrorCode } from "./errors.ts";
 
@@ -66,6 +67,8 @@ export interface DeckState {
   readonly deckKind: DeckKind;
   /** A list deck's lines, in the order first listed; always empty for a built deck. */
   readonly lines: readonly DeckLine[];
+  /** The card the user picked as its face (tracer 8h); null for none. */
+  readonly face: DeckFace | null;
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -143,8 +146,7 @@ function requirePlace(state: CollectionState, location: Location): void {
       return;
     case "deck": {
       const deck = liveDeck(state, location.deckId);
-      if (location.part === "commander" && DECK_RULES[deck.format].besides !== "commander")
-        fail("PLACE_UNKNOWN");
+      if (!hasPart(deck.format, location.part)) fail("PLACE_UNKNOWN");
       return;
     }
     case "box": {
@@ -169,6 +171,19 @@ function listDeck(state: CollectionState, deckId: DeckId, part: DeckPart): DeckS
 
 const sameLine = (line: DeckLine, other: { oracleId: string; part: DeckPart }) =>
   line.oracleId === other.oracleId && line.part === other.part;
+
+/** A deck's lines in another format: those in a slot it lacks join the deck's cards. */
+function inFormat(lines: readonly DeckLine[], format: DeckFormat): readonly DeckLine[] {
+  const kept: DeckLine[] = [];
+  for (const line of lines) {
+    const part = hasPart(format, line.part) ? line.part : "main";
+    const at = kept.findIndex((other) => sameLine(other, { ...line, part }));
+    const same = kept[at];
+    if (same) kept[at] = { ...same, count: same.count + line.count };
+    else kept.push({ ...line, part });
+  }
+  return kept;
+}
 
 /** The copy, if it is where the event says it was (else a stale view: COPY_NOT_THERE). */
 function copyAt(state: CollectionState, copyId: CopyId, from: Location): CopyState {
@@ -269,6 +284,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           // Decks created before list decks have no kind: they are built decks (rule 7).
           deckKind: event.deckKind ?? "built",
           lines: [],
+          face: null,
           deleted: false,
         }),
         applied,
@@ -297,6 +313,28 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         requirePlace(state, { kind: "deck", deckId: deck.id, part });
       const list: DeckState = { ...deck, deckKind: "list", lines: event.lines };
       return { ...state, decks: new Map(state.decks).set(deck.id, list), applied };
+    }
+    case "deck.face-chosen": {
+      const deck: DeckState = { ...liveDeck(state, event.deckId), face: event.face };
+      return { ...state, decks: new Map(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.format-changed": {
+      const deck = liveDeck(state, event.deckId);
+      const { format } = event;
+      for (const { gone, location } of state.copies.values())
+        if (
+          !gone &&
+          location.kind === "deck" &&
+          location.deckId === deck.id &&
+          !hasPart(format, location.part)
+        )
+          fail("DECK_SLOT_IN_USE");
+      const lines = inFormat(deck.lines, format);
+      return {
+        ...state,
+        decks: new Map(state.decks).set(deck.id, { ...deck, format, lines }),
+        applied,
+      };
     }
     case "deck.deleted": {
       const deck = liveDeck(state, event.deckId);

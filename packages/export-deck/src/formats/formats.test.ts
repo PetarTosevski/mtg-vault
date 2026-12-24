@@ -76,6 +76,14 @@ describe("the Arena text", () => {
 describe("cards kept beside the deck (tracer 8e)", () => {
   const side: DeckCardLine = { ...sol, part: "side" };
 
+  it("start with the Oathbreaker and its signature spell", () => {
+    const spell: DeckCardLine = { ...leaBolt, part: "signature" };
+    expect(plainText.write([krenko, spell, sol])).toBe(
+      "// Commander\n1 Krenko, Mob Boss\n1 Lightning Bolt\n\n// Deck\n1 Sol Ring\n",
+    );
+    expect(sitesText.write([spell])).toBe("1x Lightning Bolt (lea) 161 [Signature Spell]\n");
+  });
+
   it("end each format as its sideboard", () => {
     expect(plainText.write([leaBolt, side])).toBe(
       "// Deck\n1 Lightning Bolt\n\n// Sideboard\n1 Sol Ring\n",

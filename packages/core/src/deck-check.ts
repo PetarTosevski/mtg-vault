@@ -23,6 +23,8 @@ export const DECK_SIGNS = {
   BANNED: "warning",
   NOT_LEGAL: "warning",
   NOT_A_COMMANDER: "warning",
+  NOT_AN_OATHBREAKER: "warning",
+  NOT_A_SIGNATURE_SPELL: "warning",
   COMMANDERS_DO_NOT_PAIR: "warning",
 } as const satisfies Record<string, "illegal" | "warning">;
 export type DeckSign = keyof typeof DECK_SIGNS;
@@ -44,11 +46,11 @@ export interface DeckCheck {
   readonly unchecked: boolean;
 }
 
-/** Cards the counter counts to: a second commander takes one of the 99. */
-export function deckTarget(format: DeckFormat, commanders: number): number | null {
+/** Cards the counter counts to: each slot holds one card, and any more take one of the rest. */
+export function deckTarget(format: DeckFormat, commanders: number, signatures = 0): number | null {
   const { cards, besides } = DECK_RULES[format];
-  if (cards === null || besides !== "commander") return cards;
-  return cards - Math.max(0, commanders - 1);
+  if (cards === null || besides === null) return cards;
+  return cards - Math.max(0, commanders - 1) - Math.max(0, signatures - 1);
 }
 
 /**
@@ -60,13 +62,19 @@ export function checkDeck(
   commanders: readonly DeckCard[],
   main: readonly DeckCard[],
   side: readonly DeckCard[] = [],
+  signature: readonly DeckCard[] = [],
 ): DeckCheck {
   const rulesOfFormat = DECK_RULES[format];
   const signs = new Map<string, DeckSign[]>();
   const sign = (card: DeckCard, code: DeckSign) =>
     signs.set(card.id, [...(signs.get(card.id) ?? []), code]);
 
-  const played = [...commanders, ...main, ...(rulesOfFormat.side === "sideboard" ? side : [])];
+  const played = [
+    ...commanders,
+    ...signature,
+    ...main,
+    ...(rulesOfFormat.side === "sideboard" ? side : []),
+  ];
   const copies = new Map<string, number>();
   for (const { rules } of played)
     if (rules) copies.set(rules.oracleId, (copies.get(rules.oracleId) ?? 0) + 1);
@@ -83,13 +91,17 @@ export function checkDeck(
 
   const leaders = commanders.flatMap((card) => card.rules ?? []);
   const known = leaders.length === commanders.length;
-  if (known && rulesOfFormat.besides === "commander") {
-    checkCommanders(commanders, leaders, sign);
+  if (known && rulesOfFormat.besides !== null) {
+    checkCommanders(commanders, leaders, rulesOfFormat.besides, sign);
     // Without a commander there is no colour identity to check against.
     if (leaders.length > 0)
-      for (const card of outsideIdentity(leaders, main)) sign(card, "OUTSIDE_IDENTITY");
+      for (const card of outsideIdentity(leaders, [...signature, ...main]))
+        sign(card, "OUTSIDE_IDENTITY");
   }
-  const target = deckTarget(format, commanders.length);
+  for (const card of signature)
+    if (card.rules && !isType(card.rules, "Instant", "Sorcery"))
+      sign(card, "NOT_A_SIGNATURE_SPELL");
+  const target = deckTarget(format, commanders.length, signature.length);
   const anySize = !rulesOfFormat.maximum || !known || leaders.some((rules) => rules.anyDeckSize);
   const { sideCards } = rulesOfFormat;
   return {
@@ -111,6 +123,7 @@ function legalityFor({ pool }: DeckRules, rules: CardRules): PoolLegality | unde
 function checkCommanders(
   cards: readonly DeckCard[],
   leaders: readonly CardRules[],
+  as: "commander" | "oathbreaker",
   sign: (card: DeckCard, code: DeckSign) => void,
 ): void {
   const [first, second] = leaders;
@@ -118,8 +131,15 @@ function checkCommanders(
     if (leaders.length === 2 && canPair(first, second)) return;
     for (const card of cards) sign(card, "COMMANDERS_DO_NOT_PAIR");
   }
-  for (const card of cards) if (!card.rules?.canCommand) sign(card, "NOT_A_COMMANDER");
+  for (const card of cards) {
+    if (as === "commander" && !card.rules?.canCommand) sign(card, "NOT_A_COMMANDER");
+    if (as === "oathbreaker" && !isType(card.rules, "Planeswalker"))
+      sign(card, "NOT_AN_OATHBREAKER");
+  }
 }
+
+const isType = (rules: CardRules | undefined, ...types: string[]) =>
+  !!rules && types.some((type) => rules.typeLine.split(" ").includes(type));
 
 /** Each is what the other pairs with: both Partner, a Background and its chooser, a Doctor and companion. */
 function canPair(a: CardRules, b: CardRules): boolean {

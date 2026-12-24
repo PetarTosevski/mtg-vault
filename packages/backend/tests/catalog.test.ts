@@ -75,7 +75,7 @@ describe("refreshCatalog", () => {
     const { deps, calls } = fakes([scryfallCard(10)], null);
     await refreshCatalog(deps);
     const file = CatalogFile.parse(calls.published[0]);
-    if (file.schemaVersion !== 4) throw new Error("expected a list with prices");
+    if (file.schemaVersion !== 5) throw new Error("expected a list with prices");
     expect(file.pricesAt).toBe("2026-12-09T10:00:00.000+00:00");
     expect(file.cards[0]?.[3][0]?.[5]).toEqual([120, null, null, 199, null, null]);
   });

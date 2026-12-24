@@ -74,7 +74,7 @@ test("the commander shows as the deck's face on every device, and a card outside
   await phone.getByRole("button", { name: "Open Krenko, Mob Boss in Goblins" }).click();
   await phone.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }).click();
 
-  await expect(phone.getByText("● Illegal: outside the commander's colours")).toBeVisible();
+  await expect(phone.getByText("● Illegal: outside the colours of the commander")).toBeVisible();
   const scan = await new AxeBuilder({ page: phone })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -85,7 +85,7 @@ test("the commander shows as the deck's face on every device, and a card outside
     laptop.getByRole("button", { name: "Open Krenko, Mob Boss, commander of Goblins" }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(laptop.getByText("Commander · 1/99")).toBeVisible();
-  await expect(laptop.getByText("● Illegal: outside the commander's colours")).toBeVisible();
+  await expect(laptop.getByText("● Illegal: outside the colours of the commander")).toBeVisible();
 });
 
 test("a list deck lists cards you don't own, shows where your other copy is, and a tap brings it in, on every device (tracer 8c)", async ({
@@ -120,7 +120,7 @@ test("a list deck lists cards you don't own, shows where your other copy is, and
   await phone.getByRole("button", { name: "Add Sol Ring (CMM) to Goblins" }).click();
   await expect(phone.getByText("Commander · 2/99 · 3 missing")).toBeVisible();
   await expect(phone.getByText("○ Missing commander")).toBeVisible();
-  await expect(phone.getByText("● Illegal: outside the commander's colours")).toBeVisible();
+  await expect(phone.getByText("● Illegal: outside the colours of the commander")).toBeVisible();
   await expect(phone.getByText("In Unfiled")).toBeVisible();
   const scan = await new AxeBuilder({ page: phone })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

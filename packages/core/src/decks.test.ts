@@ -35,7 +35,15 @@ describe("built decks (tracer 8)", () => {
     const { store, vault } = await setup();
     const id = await vault.createDeck("Azula", "commander");
     expect(vault.decks()).toEqual([
-      { id, name: "Azula", format: "commander", deckKind: "built", lines: [], deleted: false },
+      {
+        id,
+        name: "Azula",
+        format: "commander",
+        deckKind: "built",
+        lines: [],
+        face: null,
+        deleted: false,
+      },
     ]);
     expect(VaultEvent.parse((await store.readAll())[0]).type).toBe("deck.created");
   });

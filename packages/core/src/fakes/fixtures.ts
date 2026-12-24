@@ -16,7 +16,8 @@ function price(source: PriceSnapshot["source"], finish: PriceSnapshot["finish"],
  * `FixtureCatalog`; Lightning Bolt has two printings, for "more printings".
  * Prices are made up: Sol Ring and both Bolts have non-foil prices (the M10
  * Bolt is the cheaper reprint), Counterspell only foil (Cardmarket) and etched
- * (TCGplayer) ones, Krenko none.
+ * (TCGplayer) ones, the others none. Chandra can lead an Oathbreaker deck and
+ * Lurrus is a companion.
  */
 export const fixturePrintings: readonly CardPrinting[] = [
   {
@@ -72,6 +73,24 @@ export const fixturePrintings: readonly CardPrinting[] = [
     rarity: "rare",
     releasedAt: "2024-11-15",
   },
+  {
+    id: "ff8086cd-b868-4f4e-823e-2635ad7ebc07",
+    oracleId: "12cc800c-c7be-4811-8207-fd01a99cc892",
+    name: "Chandra, Torch of Defiance",
+    set: "kld",
+    collectorNumber: "110",
+    rarity: "mythic",
+    releasedAt: "2016-09-30",
+  },
+  {
+    id: "5ad36fb2-c44e-4085-ba0d-54277841ad3a",
+    oracleId: "3bc757c1-3adb-4321-8832-8e1cc9e687f7",
+    name: "Lurrus of the Dream-Den",
+    set: "iko",
+    collectorNumber: "226",
+    rarity: "rare",
+    releasedAt: "2020-04-24",
+  },
 ].map((printing) => CardPrinting.parse(printing));
 
 /** Deck-building facts of the fixture cards, as Scryfall lists them. */
@@ -108,5 +127,23 @@ export const fixtureRules: readonly CardRules[] = [
     commander: "legal",
     legalities: "lllllnl",
     canCommand: true,
+  },
+  {
+    oracleId: "12cc800c-c7be-4811-8207-fd01a99cc892",
+    identity: "R",
+    typeLine: "Legendary Planeswalker — Chandra",
+    manaValue: 4,
+    commander: "legal",
+    legalities: "lllllnl",
+  },
+  {
+    oracleId: "3bc757c1-3adb-4321-8832-8e1cc9e687f7",
+    identity: "WB",
+    typeLine: "Legendary Creature — Cat Nightmare",
+    manaValue: 3,
+    commander: "legal",
+    legalities: "nbbblnl",
+    canCommand: true,
+    companion: true,
   },
 ].map((rules) => CardRules.parse(rules));

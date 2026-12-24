@@ -75,7 +75,7 @@ describe("CatalogFile", () => {
     expect(CatalogFile.safeParse(withPrinting([...printing, [1, null]])).success).toBe(false);
   });
 
-  it("parses a version 4 list, whose cards say where they are legal", () => {
+  it("parses version 4 and 5 lists, whose cards say where they are legal", () => {
     const rules = {
       identity: "",
       typeLine: "Artifact",
@@ -85,12 +85,16 @@ describe("CatalogFile", () => {
     };
     const row = [...printing, [null, null, null, null, null, null]];
     const listOf = (facts: object) => ({
-      schemaVersion: 4,
+      schemaVersion: 5,
       version: "abc",
       pricesAt: "2026-12-14T22:06:57.193+00:00",
       cards: [[file.cards[0]![0], "Sol Ring", 0, [row], facts]],
     });
     expect(CatalogFile.parse(listOf(rules))).toEqual(listOf(rules));
+    const v4 = { ...listOf(rules), schemaVersion: 4 };
+    expect(CatalogFile.parse(v4)).toEqual(v4);
+    const companion = listOf({ ...rules, companion: true });
+    expect(CatalogFile.parse(companion)).toEqual(companion);
     for (const legalities of [undefined, "nnnbrn", "nnnbrnx"])
       expect(CatalogFile.safeParse(listOf({ ...rules, legalities })).success).toBe(false);
   });
@@ -114,7 +118,7 @@ describe("CatalogFile", () => {
   });
 
   it("rejects other versions, a default outside the printings and malformed printings", () => {
-    expect(CatalogFile.safeParse({ ...file, schemaVersion: 5 }).success).toBe(false);
+    expect(CatalogFile.safeParse({ ...file, schemaVersion: 6 }).success).toBe(false);
     const card = file.cards[0]!;
     expect(
       CatalogFile.safeParse({ ...file, cards: [[card[0], card[1], 1, card[3]]] }).success,

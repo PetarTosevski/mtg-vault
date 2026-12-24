@@ -1,6 +1,6 @@
 import type { Vault } from "@mtg/core";
 import type { Location } from "@mtg/protocol";
-import { sideOf } from "../decks/formats.ts";
+import { sideOf, slotName } from "../decks/formats.ts";
 
 /** A location as people say it: "Rares, page 3, row 1, column 2", "Bulk, Blue", "Unfiled", "From Trade" (rule C6). */
 export function describeLocation(vault: Vault, location: Location): string {
@@ -13,8 +13,11 @@ export function describeLocation(vault: Vault, location: Location): string {
       const deck = vault.decks().find((d) => d.id === location.deckId);
       const name = deck?.name ?? "A deck";
       if (location.part === "main") return name;
-      const side = deck ? sideOf(deck.format).place : "beside it";
-      return `${name}, ${location.part === "side" ? side : location.part}`;
+      if (!deck) return name;
+      const { format } = deck;
+      const part =
+        location.part === "side" ? sideOf(format).place : slotName(format, location.part);
+      return `${name}, ${part}`;
     }
     case "binder": {
       const name = vault.binders().find((b) => b.id === location.binderId)?.name ?? "A binder";

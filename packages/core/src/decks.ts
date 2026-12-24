@@ -1,4 +1,4 @@
-import type { DeckFormat, PoolFormat } from "@mtg/protocol";
+import type { DeckFormat, DeckPart, PoolFormat } from "@mtg/protocol";
 
 /** What a format asks of a deck (decisions mtg-i1y.29, .32, .33, .35, .85). */
 export interface DeckRules {
@@ -46,11 +46,10 @@ export const DECK_RULES: Readonly<Record<DeckFormat, DeckRules>> = {
   legacy: constructed("legacy"),
   vintage: constructed("vintage"),
   pauper: constructed("pauper"),
-  // 60 in all: the planeswalker, its signature spell and 58 more. No maximum
-  // until those two have slots of their own (tracer 8h) and leave the count.
+  // 60 in all: the planeswalker, its signature spell and 58 more.
   oathbreaker: {
     cards: 58,
-    maximum: false,
+    maximum: true,
     besides: "oathbreaker",
     side: "maybe",
     sideCards: null,
@@ -60,3 +59,19 @@ export const DECK_RULES: Readonly<Record<DeckFormat, DeckRules>> = {
   limited: { ...unlimited, cards: 40, side: "sideboard" },
   casual: { ...unlimited, cards: null, side: "maybe" },
 };
+
+/** The slots of a format, in the order they are shown (mtg-i1y.29, .33). */
+const SLOTS = {
+  commander: ["commander"],
+  oathbreaker: ["commander", "signature"],
+} as const satisfies Record<string, readonly DeckPart[]>;
+export type DeckSlotPart = (typeof SLOTS)[keyof typeof SLOTS][number];
+
+export function slotsOf(format: DeckFormat): readonly DeckSlotPart[] {
+  const { besides } = DECK_RULES[format];
+  return besides === null ? [] : SLOTS[besides];
+}
+
+/** Whether decks of the format have the part: every deck has cards and something beside it. */
+export const hasPart = (format: DeckFormat, part: DeckPart): boolean =>
+  part === "main" || part === "side" || slotsOf(format).includes(part);

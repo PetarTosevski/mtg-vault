@@ -380,6 +380,36 @@ describe("events.push: places and moves (tracer 5)", () => {
     });
   });
 
+  it("keeps a deck's face and format, and refuses a format while a card it lacks a slot for is there (tracer 8h)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deckId = id(422);
+    const slot = { kind: "deck", deckId, part: "commander" };
+    const face = { oracleId: id(499), printingId: id(498) };
+    const created = {
+      ...envelope(80),
+      type: "deck.created",
+      deckId,
+      name: "Goblins",
+      format: "commander",
+    };
+    const to = (n: number, format: string) => ({
+      ...envelope(n),
+      type: "deck.format-changed",
+      deckId,
+      format,
+    });
+    await as.mutation(api.events.push, {
+      events: [created, { ...envelope(81), type: "deck.face-chosen", deckId, face }],
+    });
+    await as.mutation(api.events.push, { events: [event(1, { to: slot })] });
+    expect(
+      await as.mutation(api.events.push, { events: [to(82, "modern"), to(83, "oathbreaker")] }),
+    ).toEqual({ stored: 1, refused: [{ eventId: id(82), code: "DECK_SLOT_IN_USE" }] });
+    const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(place!.body)).toMatchObject({ format: "oathbreaker", face });
+  });
+
   it("makes a list of a built deck once, whichever device took it apart first (tracer 8e)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

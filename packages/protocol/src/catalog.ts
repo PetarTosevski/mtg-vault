@@ -90,7 +90,7 @@ export const CatalogCardRowV4 = z
 export type CatalogCardRowV4 = z.infer<typeof CatalogCardRowV4>;
 
 /** The version the build writes. A server whose newest list is older builds a new one. */
-export const CATALOG_SCHEMA_VERSION = 4;
+export const CATALOG_SCHEMA_VERSION = 5;
 
 const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -113,17 +113,23 @@ const CatalogFileV3 = z.strictObject({
   cards: z.array(CatalogCardRowV3),
 });
 
-export const CatalogFileV4 = z.strictObject({
+const CatalogFileV4 = z.strictObject({
   ...CatalogFileV3.shape,
-  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  schemaVersion: z.literal(4),
   cards: z.array(CatalogCardRowV4),
 });
-export type CatalogFileV4 = z.infer<typeof CatalogFileV4>;
+
+/** Version 5 has version 4's shape; its facts also say which cards are companions (tracer 8h). */
+export const CatalogFileV5 = z.strictObject({
+  ...CatalogFileV4.shape,
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+});
+export type CatalogFileV5 = z.infer<typeof CatalogFileV5>;
 
 /**
  * Any card list a device may hold or be served (rule 7). Version 1 has no
  * deck-building facts, version 2 no prices and version 3 legality only in
- * Commander; each can go once no device
+ * Commander, and version 4 does not know companions; each can go once no device
  * still has one cached.
  */
 export const CatalogFile = z.discriminatedUnion("schemaVersion", [
@@ -131,5 +137,6 @@ export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV2,
   CatalogFileV3,
   CatalogFileV4,
+  CatalogFileV5,
 ]);
 export type CatalogFile = z.infer<typeof CatalogFile>;

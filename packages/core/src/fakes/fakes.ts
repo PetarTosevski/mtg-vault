@@ -1,6 +1,6 @@
 import {
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV4,
+  CatalogFileV5,
   VaultEvent,
   columnsOf,
   rowRules,
@@ -126,7 +126,7 @@ const PLAIN_RULES = {
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
-): CatalogFileV4 {
+): CatalogFileV5 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     return found ? rowRules(found) : PLAIN_RULES;
@@ -135,7 +135,7 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV4.parse({
+  return CatalogFileV5.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     pricesAt: FIXTURE_PRICES_AT,

@@ -160,6 +160,35 @@ describe("the other formats' checks (tracer 8f, mtg-i1y.85)", () => {
   });
 });
 
+describe("Oathbreaker (tracer 8h, mtg-i1y.33)", () => {
+  const walker = (facts: Parameters<typeof card>[0] = {}) =>
+    card({ typeLine: "Legendary Planeswalker — Chandra", identity: "R", ...facts });
+  const spell = (facts: Parameters<typeof card>[0] = {}) => card({ typeLine: "Instant", ...facts });
+  const check = (leaders: DeckCard[], spells: DeckCard[], main: DeckCard[] = []) =>
+    checkDeck("oathbreaker", leaders, main, [], spells);
+
+  it("wants a planeswalker, and an instant or sorcery in its colours", () => {
+    const [chandra, goblin] = [walker(), leader()];
+    const [bolt, blue, creature] = [
+      spell({ identity: "R" }),
+      spell({ identity: "U" }),
+      card({ typeLine: "Creature — Goblin" }),
+    ];
+    expect(check([chandra], [bolt]).signs.size).toBe(0);
+    expect(check([goblin], []).signs.get(goblin.id)).toEqual(["NOT_AN_OATHBREAKER"]);
+    expect(check([chandra], [blue]).signs.get(blue.id)).toEqual(["OUTSIDE_IDENTITY"]);
+    expect(check([chandra], [creature]).signs.get(creature.id)).toEqual(["NOT_A_SIGNATURE_SPELL"]);
+    const other = card({ identity: "G" });
+    expect(check([chandra], [bolt], [other]).signs.get(other.id)).toEqual(["OUTSIDE_IDENTITY"]);
+  });
+
+  it("holds 58 cards besides the two, fewer with a second signature spell", () => {
+    expect(check([walker()], [spell()], many(58)).tooLarge).toBe(false);
+    expect(check([walker()], [spell()], many(59)).tooLarge).toBe(true);
+    expect(check([walker()], [spell(), spell()], many(58)).tooLarge).toBe(true);
+  });
+});
+
 describe("deck size (mtg-i1y.34)", () => {
   it("allows 99 beside one commander and 98 beside two", () => {
     expect([0, 1, 2].map((n) => deckTarget("commander", n))).toEqual([99, 99, 98]);

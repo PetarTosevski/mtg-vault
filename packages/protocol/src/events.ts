@@ -10,7 +10,7 @@ import {
   PrintingId,
   SectionId,
 } from "./ids.ts";
-import { DeckLine, DeckPart, Location } from "./location.ts";
+import { DeckFace, DeckLine, DeckPart, Location } from "./location.ts";
 import { Money } from "./money.ts";
 
 const envelope = {
@@ -131,6 +131,31 @@ export const DeckBecameList = z.strictObject({
   lines: z.array(DeckLine).max(1000),
 });
 export type DeckBecameList = z.infer<typeof DeckBecameList>;
+
+/**
+ * The user picked a card as the deck's face, or none (tracer 8h, mtg-i1y.33):
+ * for formats without a commander, whose face it is otherwise.
+ */
+export const DeckFaceChosen = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.face-chosen"),
+  deckId: DeckId,
+  face: DeckFace.nullable(),
+});
+export type DeckFaceChosen = z.infer<typeof DeckFaceChosen>;
+
+/**
+ * The deck's format changed (tracer 8h, mtg-i1y.85). Copies in a slot the new
+ * format lacks are moved out first; a list deck's lines in such a slot become
+ * lines of its cards with this event.
+ */
+export const DeckFormatChanged = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.format-changed"),
+  deckId: DeckId,
+  format: DeckFormat,
+});
+export type DeckFormatChanged = z.infer<typeof DeckFormatChanged>;
 
 /**
  * The user deleted a deck (tracer 8e, mtg-i1y.84). It must hold no copies:
@@ -287,6 +312,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckLineAdded,
   DeckLineRemoved,
   DeckBecameList,
+  DeckFaceChosen,
+  DeckFormatChanged,
   DeckDeleted,
   CopyMoved,
   CopiesSwapped,

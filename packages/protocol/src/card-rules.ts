@@ -77,6 +77,8 @@ export const CardRules = z.strictObject({
   /** How many copies a deck may have: null for any number; missing when the format decides. */
   maxCopies: z.int().positive().nullable().optional(),
   canCommand: z.literal(true).optional(),
+  /** It can start the game beside the deck as its companion (tracer 8h). */
+  companion: z.literal(true).optional(),
   pairings: z.array(CommanderPairing).min(1).optional(),
   /** As commander: the deck has no maximum size. */
   anyDeckSize: z.literal(true).optional(),

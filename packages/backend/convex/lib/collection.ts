@@ -98,7 +98,7 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
       copies.set(copy.id, copy);
     }
   }
-  for (const deck of need.emptied) {
+  for (const deck of need.wholeDecks) {
     const rows = await ctx.db
       .query("copies")
       .withIndex("by_owner_deck", (q) => q.eq("ownerId", ownerId).eq("deck", deck))
@@ -121,8 +121,8 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     const place = StoredPlace.parse(JSON.parse(row.body));
     if (place.kind === "binder") binders.push({ id: place.id, name: place.name });
     else if (place.kind === "deck") {
-      const { id, name, format, deckKind, lines, deleted } = place;
-      decks.push({ id, name, format, deckKind, lines, deleted });
+      const { id, name, format, deckKind, lines, face, deleted } = place;
+      decks.push({ id, name, format, deckKind, lines, face, deleted });
     } else boxes.push({ id: place.id, name: place.name, sections: place.sections });
   }
   return collectionOf({ copies: copies.values(), binders, boxes, decks });

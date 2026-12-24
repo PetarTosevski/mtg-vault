@@ -23,6 +23,7 @@ import { text } from "../format.ts";
  */
 const TAGS: Readonly<Record<DeckPart, readonly string[]>> = {
   commander: ["[Commander{top}]"],
+  signature: ["[Signature Spell]"],
   main: [],
   side: ["[Sideboard{noDeck}]"],
 };

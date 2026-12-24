@@ -60,6 +60,8 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "deck.line.added":
     case "deck.line.removed":
     case "deck.became-list":
+    case "deck.face-chosen":
+    case "deck.format-changed":
     case "deck.deleted":
       return [];
   }
@@ -94,6 +96,8 @@ function describeRefusal(
       return `${what}: another device had already taken it off the list.`;
     case "DECK_NOT_EMPTY":
       return `${what}: another device had put a card in it.`;
+    case "DECK_SLOT_IN_USE":
+      return `${what}: another device had put a card in a slot the new format lacks.`;
     case "NOT_A_BUILT_DECK":
       return `${what}: another device had already done it.`;
     case "NOT_A_LIST_DECK":
@@ -135,6 +139,10 @@ function changeOf(
       return `Taking a card off the list of ${deckName(event.deckId)}`;
     case "deck.became-list":
       return `Taking ${deckName(event.deckId)} apart`;
+    case "deck.face-chosen":
+      return `Choosing the face of ${deckName(event.deckId)}`;
+    case "deck.format-changed":
+      return `Changing the format of ${deckName(event.deckId)}`;
     case "deck.deleted":
       return `Deleting ${deckName(event.deckId)}`;
     case "copy.added":

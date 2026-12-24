@@ -19,7 +19,8 @@ export const plainText: DeckExportFormat = {
   write(lines) {
     const merged = mergeBy(lines, (line) => JSON.stringify([line.part, line.name]));
     const card = (line: (typeof merged)[number]) => `${line.count} ${line.name}`;
-    const commanders = merged.filter((line) => line.part === "commander");
+    // An Oathbreaker's signature spell starts beside it, as commanders do.
+    const commanders = merged.filter(({ part }) => part === "commander" || part === "signature");
     const deck = merged.filter((line) => line.part === "main");
     const side = merged.filter((line) => line.part === "side");
     if (commanders.length === 0 && side.length === 0) return text(deck.map(card));

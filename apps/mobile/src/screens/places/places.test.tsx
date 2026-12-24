@@ -390,7 +390,7 @@ describe("the commander and the deck's signs (tracer 8b)", () => {
     expect(await screen.findByText("Commander · 5/99")).toBeOnTheScreen();
     // No commander yet: only the extra Sol Ring is signed.
     expect(screen.getByText("● Illegal: more copies than the format allows")).toBeOnTheScreen();
-    expect(screen.queryByText("● Illegal: outside the commander's colours")).toBeNull();
+    expect(screen.queryByText("● Illegal: outside the colours of the commander")).toBeNull();
 
     await user.press(screen.getByRole("button", { name: "Open Krenko, Mob Boss in Krenko" }));
     await user.press(screen.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }));
@@ -399,7 +399,7 @@ describe("the commander and the deck's signs (tracer 8b)", () => {
     ).toBeOnTheScreen();
     expect(screen.getByText("Commander · 4/99")).toBeOnTheScreen();
     // Counterspell is blue; Krenko and Lightning Bolt are red.
-    expect(screen.getAllByText("● Illegal: outside the commander's colours")).toHaveLength(1);
+    expect(screen.getAllByText("● Illegal: outside the colours of the commander")).toHaveLength(1);
     expect(screen.getAllByText("● Illegal: more copies than the format allows")).toHaveLength(1);
   });
 
@@ -565,7 +565,9 @@ describe("list decks (tracer 8c)", () => {
     expect(await screen.findByText("○ Missing commander")).toBeOnTheScreen();
     expect(await screen.findByText("Commander · 1/99 · 2 missing")).toBeOnTheScreen();
     // Counterspell is blue; Krenko is red.
-    expect(await screen.findByText("● Illegal: outside the commander's colours")).toBeOnTheScreen();
+    expect(
+      await screen.findByText("● Illegal: outside the colours of the commander"),
+    ).toBeOnTheScreen();
   });
 
   it("takes a missing card off the list", async () => {

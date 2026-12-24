@@ -89,6 +89,7 @@ export function readRules(card: ScryfallCard, oracleId: string): ReadRules {
       legalities: writeLegalities(card.legalities),
       ...(maxCopies === undefined ? {} : { maxCopies }),
       ...(canCommand ? { canCommand: true } : {}),
+      ...(/^Companion —/m.test(text) ? { companion: true } : {}),
       ...(pairings.length > 0 ? { pairings } : {}),
       ...(breaker?.anyDeckSize ? { anyDeckSize: true } : {}),
       ...(allows.length > 0 ? { allows } : {}),

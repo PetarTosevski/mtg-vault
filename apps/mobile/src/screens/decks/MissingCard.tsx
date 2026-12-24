@@ -6,6 +6,7 @@ import { stacksOf } from "../../stacks.ts";
 import { colors, fonts } from "../../theme.ts";
 import { Button, Muted } from "../places/ui.tsx";
 import { CopyMenu, describeCopy, useWhere } from "./CopyMenu.tsx";
+import { slotName } from "./formats.ts";
 import { Signs } from "./signs.tsx";
 
 /**
@@ -28,7 +29,9 @@ export function MissingCard(props: {
   const where = useWhere();
   const name = printing?.name ?? "…";
   const to = { kind: "deck", deckId: deck.id, part: line.part } as const;
-  const what = line.part === "commander" ? "Missing commander" : "Missing";
+  const { part } = line;
+  const what =
+    part === "main" || part === "side" ? "Missing" : `Missing ${slotName(deck.format, part)}`;
   const picked = picks.length > 0;
   return (
     <View style={styles.missing}>

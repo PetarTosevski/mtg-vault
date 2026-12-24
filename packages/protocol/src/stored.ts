@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CopyAttributes, CopyDetails, NO_DETAILS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
 import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId } from "./ids.ts";
-import { DeckLine, Location } from "./location.ts";
+import { DeckFace, DeckLine, Location } from "./location.ts";
 
 /*
  * Where every copy is, as the sync server stores it to check pushed events
@@ -73,6 +73,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     format: DeckFormat,
     deckKind: DeckKind.default("built"),
     lines: z.array(DeckLine).default([]),
+    /** The card the user picked as its face (tracer 8h). */
+    face: DeckFace.nullable().default(null),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

@@ -1,4 +1,4 @@
-import { checkDeck, isVaultError } from "@mtg/core";
+import { checkDeck, isVaultError, slotsOf } from "@mtg/core";
 import type { CopyState, DeckCard, DeckLayout, DeckState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useState } from "react";
@@ -10,9 +10,11 @@ import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
-import { FORMAT_NAMES, deckCounter, hasCommander, sideOf } from "./formats.ts";
+import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
+import { ChangeFormat } from "./ChangeFormat.tsx";
 import { DeckExport } from "./DeckExport.tsx";
+import { DeckFace } from "./DeckFace.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { ListDeckView } from "./ListDeckView.tsx";
 import { SideCards } from "./SideCards.tsx";
@@ -52,7 +54,11 @@ function BuiltDeckView(props: DeckViewProps) {
   const commanders = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "commander" });
   const cards = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "main" });
   const side = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "side" });
-  const rules = useCardRules([...commanders, ...cards, ...side].map((copy) => copy.printingId));
+  const signature = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "signature" });
+  const slots = { commander: commanders, signature };
+  const rules = useCardRules(
+    [...commanders, ...signature, ...cards, ...side].map((copy) => copy.printingId),
+  );
   const asChecked = (copy: CopyState): DeckCard => ({
     id: copy.id,
     rules: rules?.get(copy.printingId),
@@ -62,6 +68,7 @@ function BuiltDeckView(props: DeckViewProps) {
     commanders.map(asChecked),
     cards.map(asChecked),
     side.map(asChecked),
+    signature.map(asChecked),
   );
   const signsOf = (copy: CopyState) => check.signs.get(copy.id) ?? [];
   // Alike copies share a row only when they also share their signs.
@@ -69,9 +76,10 @@ function BuiltDeckView(props: DeckViewProps) {
     nameOf(a.first.printingId).localeCompare(nameOf(b.first.printingId)),
   );
   const unchecked = rules !== null && check.unchecked;
-  const counter = deckCounter(deck.format, cards.length, commanders.length);
+  const counter = deckCounter(deck.format, cards.length, commanders.length, signature.length);
   const entries = [
     ...commanders.map((copy) => ({ part: "commander" as const, printingId: copy.printingId })),
+    ...signature.map((copy) => ({ part: "signature" as const, printingId: copy.printingId })),
     ...cards.map((copy) => ({ part: "main" as const, printingId: copy.printingId })),
     ...side.map((copy) => ({ part: "side" as const, printingId: copy.printingId })),
   ];
@@ -79,29 +87,36 @@ function BuiltDeckView(props: DeckViewProps) {
     <Panel>
       <Heading>{deck.name}</Heading>
       <DeckExport deck={deck} entries={entries} />
-      {hasCommander(deck.format) ? (
+      {hasSlots(deck.format) ? (
         <View style={styles.face}>
-          {commanders.length === 0 ? (
-            <Muted>No commander yet: open a card in this deck to make it the commander.</Muted>
-          ) : (
-            commanders.map((copy) => (
-              <View key={copy.id} style={styles.commander}>
-                <CardImage id={copy.printingId} width={120} />
-                <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                <Signs signs={signsOf(copy)} format={deck.format} />
-                <Button
-                  label="Open"
-                  name={`Open ${nameOf(copy.printingId)}, commander of ${deck.name}`}
-                  onPress={() => props.onOpen(copy)}
-                />
-              </View>
-            ))
-          )}
+          {slotsOf(deck.format).map((part) => {
+            const slot = slotName(deck.format, part);
+            return slots[part].length === 0 ? (
+              <Muted
+                key={part}
+              >{`No ${slot} yet: open a card in this deck to make it the ${slot}.`}</Muted>
+            ) : (
+              slots[part].map((copy) => (
+                <View key={copy.id} style={styles.commander}>
+                  <CardImage id={copy.printingId} width={120} />
+                  <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+                  <Signs signs={signsOf(copy)} format={deck.format} />
+                  <Button
+                    label="Open"
+                    name={`Open ${nameOf(copy.printingId)}, ${slot} of ${deck.name}`}
+                    onPress={() => props.onOpen(copy)}
+                  />
+                </View>
+              ))
+            );
+          })}
         </View>
       ) : null}
+      <DeckFace deck={deck} />
       <Text style={[styles.counter, check.tooLarge && styles.tooLarge]}>
         {`${FORMAT_NAMES[deck.format]} · ${counter}${check.tooLarge ? " · ● Illegal: too many cards" : ""}`}
       </Text>
+      <ChangeFormat deck={deck} />
       {unchecked ? (
         <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
       ) : null}

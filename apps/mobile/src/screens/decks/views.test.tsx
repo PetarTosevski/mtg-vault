@@ -24,7 +24,7 @@ jest.mock("../../save-file", () => ({
     mockSaveTextFile(name, mediaType, text),
 }));
 
-const [sol, leaBolt, counterspell, , krenko] = fixturePrintings;
+const [sol, leaBolt, counterspell, , krenko, chandra, lurrus] = fixturePrintings;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
 /** The vault screen over a collection `seed` fills through the real domain first. */
@@ -372,6 +372,67 @@ describe("the other formats' checks (tracer 8f)", () => {
 
     await user.press(screen.getByRole("button", { name: "Open deck Old" }));
     expect(await screen.findByText("▲ Warning: banned in Legacy")).toBeOnTheScreen();
+  });
+});
+
+describe("faces, companions, slots and formats (tracer 8h)", () => {
+  it("shows the face picked from a list deck's cards, owned or not, and a companion beside it", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      const deckId = await vault.createDeck("Burn", "vintage", "list");
+      await vault.listCard(deckId, leaBolt!.id);
+      await vault.listCard(deckId, sol!.id);
+      await vault.listCard(deckId, lurrus!.id, "side");
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    expect(await screen.findByText("Companion: Lurrus of the Dream-Den")).toBeOnTheScreen();
+    await user.press(await screen.findByRole("button", { name: "Choose the face of Burn" }));
+    await user.press(screen.getByRole("button", { name: "Use Sol Ring as the face of Burn" }));
+    await user.press(await screen.findByRole("button", { name: "Change the face of Burn" }));
+    expect(
+      screen.getByRole("button", { name: "Use Lightning Bolt as the face of Burn" }),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Show no face for Burn" }));
+    expect(
+      await screen.findByRole("button", { name: "Choose the face of Burn" }),
+    ).toBeOnTheScreen();
+  });
+
+  it("gives Oathbreaker its two slots, and moves them among the cards in a format without", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      const deckId = await vault.createDeck("Fire", "oathbreaker");
+      for (const printing of [chandra!, leaBolt!])
+        await vault.addCopy({
+          printingId: printing.id,
+          attributes: nm,
+          to: { kind: "deck", deckId, part: "main" },
+        });
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Fire" }));
+    expect(await screen.findByText("Oathbreaker · 2/58")).toBeOnTheScreen();
+    await user.press(
+      await screen.findByRole("button", { name: "Open Chandra, Torch of Defiance in Fire" }),
+    );
+    await user.press(
+      await screen.findByRole("button", {
+        name: "Make Chandra, Torch of Defiance the Oathbreaker",
+      }),
+    );
+    await user.press(await screen.findByRole("button", { name: "Open Lightning Bolt in Fire" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Make Lightning Bolt the signature spell" }),
+    );
+    expect(await screen.findByText("Oathbreaker · 0/58")).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "Open Lightning Bolt, signature spell of Fire" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/▲ Warning|● Illegal/)).toBeNull();
+
+    await user.press(screen.getByRole("button", { name: "Change the format of Fire" }));
+    await user.press(screen.getByRole("button", { name: "Change Fire to Pauper" }));
+    expect(await screen.findByText("Pauper · 2/60")).toBeOnTheScreen();
+    expect(screen.getByText("▲ Warning: not legal in Pauper")).toBeOnTheScreen();
   });
 });
 

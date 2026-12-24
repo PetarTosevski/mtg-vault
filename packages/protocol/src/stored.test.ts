@@ -58,12 +58,14 @@ describe("stored collection rows", () => {
       ...deck,
       deckKind: "built",
       lines: [],
+      face: null,
       deleted: false,
     });
     const list = {
       ...deck,
       deckKind: "list",
       lines: [{ oracleId: copy.printingId, part: "main", count: 2 }],
+      face: { oracleId: copy.printingId, printingId: copy.printingId },
       deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);
