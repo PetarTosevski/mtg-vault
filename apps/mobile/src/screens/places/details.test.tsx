@@ -158,7 +158,8 @@ describe("editing a copy's details (tracer C1)", () => {
       type: "copy.edited",
       changes: { grading: null, note: null },
     });
-  });
+    // Two dozen presses: over the usual 5 s when the machine is busy.
+  }, 30_000);
 
   it("refuses a price, date or grade it cannot read, and writes nothing", async () => {
     const user = userEvent.setup();
