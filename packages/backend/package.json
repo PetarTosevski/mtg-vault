@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@auth/core": "0.41.3",
-    "@convex-dev/auth": "0.0.98",
+    "@convex-dev/auth": "0.0.100",
     "@convex-dev/rate-limiter": "0.4.3",
     "@mtg/catalog-scryfall": "workspace:*",
     "@mtg/core": "workspace:*",

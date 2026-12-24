@@ -105,6 +105,40 @@ describe("sign-in by emailed code", () => {
     expect(result?.tokens ?? null).toBeNull();
   });
 
+  it("stops guessing: after ten wrong codes even the right one is refused (GHSA-jrf4-9rqv-jq54)", async () => {
+    const t = makeTest();
+    const sent = stubResend();
+    await startCode(t, "ana@example.com");
+    const { code } = sent[0]!;
+    for (let n = 0; n < 10; n++) {
+      const guess = String((Number(code) + n + 1) % 1_000_000).padStart(6, "0");
+      const result = await finishCode(t, "ana@example.com", guess).catch(() => null);
+      expect(result?.tokens ?? null).toBeNull();
+    }
+    const right = await finishCode(t, "ana@example.com", code).catch(() => null);
+    expect(right?.tokens ?? null).toBeNull();
+  });
+
+  it("only accepts a code together with the address it was sent to", async () => {
+    const t = makeTest();
+    const sent = stubResend();
+    await startCode(t, "ana@example.com");
+    const { code } = sent[0]!;
+    for (const params of [
+      { code },
+      { code, email: "bo@example.com" },
+      { code, phone: "+3891234567" },
+    ]) {
+      const signingIn = t.action(api.auth.signIn, {
+        provider: "email-code",
+        params,
+      }) as Promise<SignInResult>;
+      const result = await signingIn.catch(() => null);
+      expect(result?.tokens ?? null).toBeNull();
+    }
+    expect((await finishCode(t, "ana@example.com", code)).tokens).toBeTruthy();
+  });
+
   it("sends at most five codes per address per hour", async () => {
     const t = makeTest();
     stubResend();
