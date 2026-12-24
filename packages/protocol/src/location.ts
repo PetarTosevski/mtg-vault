@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BinderId, BoxId, DeckId, SectionId } from "./ids.ts";
+import { BinderId, BoxId, DeckId, OracleId, SectionId } from "./ids.ts";
 
 /** Pockets per binder page: 3 rows by 3 columns (decision mtg-i1y.69). */
 export const BINDER_ROWS = 3;
@@ -26,13 +26,24 @@ export const BoxSection = z.strictObject({
 });
 export type BoxSection = z.infer<typeof BoxSection>;
 
-/** A deck's parts: its cards, and the commander slot for formats that have one (mtg-i1y.29). */
-export const DeckPart = z.enum(["main", "commander"]);
+/**
+ * A deck's parts: its cards, the commander slot for formats that have one
+ * (mtg-i1y.29), and the cards kept beside it, its sideboard or extras
+ * (tracer 8e, mtg-i1y.84), which count toward nothing.
+ */
+export const DeckPart = z.enum(["main", "commander", "side"]);
 export type DeckPart = z.infer<typeof DeckPart>;
 
+/** One line of a list deck: how many of a card it lists, in one of its parts. */
+export const DeckLine = z.strictObject({
+  oracleId: OracleId,
+  part: DeckPart,
+  count: z.int().positive(),
+});
+export type DeckLine = z.infer<typeof DeckLine>;
+
 /**
- * In a deck (built or list, mtg-i1y.28), which holds real copies (mtg-i1y.28): among its cards, or
- * in the commander slot, for formats that have one (mtg-i1y.29).
+ * In a deck (built or list), which holds real copies (mtg-i1y.28), in one of its parts.
  */
 export const DeckSlot = z.strictObject({
   kind: z.literal("deck"),

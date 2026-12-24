@@ -1,3 +1,4 @@
+import type { DeckPart } from "@mtg/protocol";
 import type { DeckExportFormat } from "../format.ts";
 import { text } from "../format.ts";
 
@@ -20,6 +21,12 @@ import { text } from "../format.ts";
  * which both sites read as their default printing. No foil marker: a deck
  * list says which cards, not which finish.
  */
+const TAGS: Readonly<Record<DeckPart, readonly string[]>> = {
+  commander: ["[Commander{top}]"],
+  main: [],
+  side: ["[Sideboard{noDeck}]"],
+};
+
 export const sitesText: DeckExportFormat = {
   id: "moxfield-archidekt",
   label: "Moxfield/Archidekt",
@@ -31,7 +38,7 @@ export const sitesText: DeckExportFormat = {
         [
           `${line.count}x ${line.name}`,
           ...(line.printing ? [`(${line.printing.set}) ${line.printing.collectorNumber}`] : []),
-          ...(line.part === "commander" ? ["[Commander{top}]"] : []),
+          ...TAGS[line.part],
         ].join(" "),
       ),
     ),

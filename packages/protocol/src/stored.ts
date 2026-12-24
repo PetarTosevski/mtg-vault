@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { CopyAttributes, CopyDetails, NO_DETAILS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
-import { BinderId, BoxId, CopyId, DeckId, EventId, OracleId, PrintingId } from "./ids.ts";
-import { DeckPart, Location } from "./location.ts";
+import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId } from "./ids.ts";
+import { DeckLine, Location } from "./location.ts";
 
 /*
  * Where every copy is, as the sync server stores it to check pushed events
@@ -11,7 +11,7 @@ import { DeckPart, Location } from "./location.ts";
  */
 
 /** Bump to make the server rebuild every account's rows from its log. */
-export const STORED_COLLECTION_VERSION = 1;
+export const STORED_COLLECTION_VERSION = 2;
 
 /**
  * How a copy left the collection: the event that took it out, and why (a
@@ -31,7 +31,8 @@ export type CopyGone = z.infer<typeof CopyGone>;
  * One copy and where it is. A copy that left the collection keeps the place
  * it left from (`location`) and says how it left (`gone`); rows written
  * before tracer 7 have neither `gone` nor `receivedIn` and read as null;
- * rows written before tracer C1 have no `details` and read as `NO_DETAILS`.
+ * rows written before tracer C1 have no `details` and read as `NO_DETAILS`;
+ * rows written before tracer 8e have no `cameFrom` and read as null.
  */
 export const StoredCopy = z.strictObject({
   schemaVersion: z.literal(1),
@@ -40,20 +41,14 @@ export const StoredCopy = z.strictObject({
   attributes: CopyAttributes,
   location: Location,
   gone: CopyGone.nullable().default(null),
+  /** For a copy in a deck, the place it had before it went into that deck (tracer 8e). */
+  cameFrom: Location.nullable().default(null),
   /** The trade (its event id) that brought the copy in; null for any other way in. */
   receivedIn: EventId.nullable().default(null),
   /** Purchase, flags, grading and note (tracer C1). */
   details: CopyDetails.default(() => ({ ...NO_DETAILS })),
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
-
-/** One line of a list deck: how many of a card it lists, in its cards or its commander slot. */
-export const DeckLine = z.strictObject({
-  oracleId: OracleId,
-  part: DeckPart,
-  count: z.int().positive(),
-});
-export type DeckLine = z.infer<typeof DeckLine>;
 
 /** One binder, box or deck. Deck rows written before list decks (tracer 8c) read as built, with no lines. */
 export const StoredPlace = z.discriminatedUnion("kind", [
@@ -78,6 +73,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     format: DeckFormat,
     deckKind: DeckKind.default("built"),
     lines: z.array(DeckLine).default([]),
+    /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
+    deleted: z.boolean().default(false),
   }),
 ]);
 export type StoredPlace = z.infer<typeof StoredPlace>;

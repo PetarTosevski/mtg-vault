@@ -23,5 +23,10 @@ export function deckCounter(format: DeckFormat, count: number, commanders: numbe
   return `${count}/${target}${besides ? " plus the Oathbreaker and its signature spell" : ""}`;
 }
 
+/** What the format keeps beside the deck (tracer 8e): its sideboard, or extras. */
+export const sideOf = (format: DeckFormat) => DECK_SIZES[format].side;
+
+export const SIDE_NAMES = { sideboard: "Sideboard", extra: "Extra" } as const;
+
 /** Whether the format has a commander slot (decision mtg-i1y.29). */
 export const hasCommander = (format: DeckFormat) => DECK_SIZES[format].besides === "commander";

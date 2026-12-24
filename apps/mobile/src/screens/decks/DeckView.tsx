@@ -15,7 +15,9 @@ import { CardRow } from "./CardRow.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { ListDeckView } from "./ListDeckView.tsx";
+import { SideCards } from "./SideCards.tsx";
 import { Signs } from "./signs.tsx";
+import { EndDeck } from "./TakeApart.tsx";
 
 /** Rows shown for one search; typing more of the name narrows it down. */
 const MAX_ROWS = 30;
@@ -49,6 +51,7 @@ function BuiltDeckView(props: DeckViewProps) {
   const { vault } = useVault();
   const commanders = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "commander" });
   const cards = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "main" });
+  const side = vault.copiesAt({ kind: "deck", deckId: deck.id, part: "side" });
   const rules = useCardRules([...commanders, ...cards].map((copy) => copy.printingId));
   const asChecked = (copy: CopyState): DeckCard => ({
     id: copy.id,
@@ -66,6 +69,7 @@ function BuiltDeckView(props: DeckViewProps) {
   const entries = [
     ...commanders.map((copy) => ({ part: "commander" as const, printingId: copy.printingId })),
     ...cards.map((copy) => ({ part: "main" as const, printingId: copy.printingId })),
+    ...side.map((copy) => ({ part: "side" as const, printingId: copy.printingId })),
   ];
   return (
     <Panel>
@@ -118,7 +122,19 @@ function BuiltDeckView(props: DeckViewProps) {
           </CardRow>
         )}
       />
+      <SideCards deck={deck} count={side.length}>
+        {stacksOf(side).map(({ key, first, count }) => (
+          <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
+            <Button
+              label="Open"
+              name={`Open ${nameOf(first.printingId)} beside ${deck.name}`}
+              onPress={() => props.onOpen(first)}
+            />
+          </CardRow>
+        ))}
+      </SideCards>
       <OwnedSearch deck={deck} nameOf={nameOf} />
+      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onClose} />
       <Row>
         <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />
       </Row>

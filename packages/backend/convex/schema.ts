@@ -35,11 +35,17 @@ export default defineSchema({
     copyId: v.string(),
     /** core's `pocketKey` of the copy's place; null outside a binder. */
     pocket: v.union(v.string(), v.null()),
+    /**
+     * The deck the copy is in; null outside one (tracer 8e). Rows written
+     * before it have none, until the version bump rebuilds them.
+     */
+    deck: v.optional(v.union(v.string(), v.null())),
     /** A StoredCopy as JSON. */
     body: v.string(),
   })
     .index("by_owner_copy", ["ownerId", "copyId"])
-    .index("by_owner_pocket", ["ownerId", "pocket"]),
+    .index("by_owner_pocket", ["ownerId", "pocket"])
+    .index("by_owner_deck", ["ownerId", "deck"]),
 
   /** An account's binders, boxes and decks; see `copies`. */
   places: defineTable({

@@ -237,6 +237,88 @@ describe("the pull list (tracer 8d)", () => {
   });
 });
 
+describe("taking a deck apart, and deleting it (tracer 8e)", () => {
+  /** Built "Goblins": a Sol Ring from a pocket filled since, a Bolt from Azula, a Counterspell from a free pocket. */
+  async function goblins(vault: Vault) {
+    const binderId = await vault.createBinder("Rares");
+    const pocket = (column: number) =>
+      ({ kind: "binder", binderId, page: 1, row: 1, column }) as const;
+    const azula = await vault.createDeck("Azula", "modern");
+    const deckId = await vault.createDeck("Goblins", "casual");
+    const main = { kind: "deck", deckId, part: "main" } as const;
+    for (const [printing, from] of [
+      [sol!, pocket(1)],
+      [leaBolt!, { ...main, deckId: azula }],
+      [counterspell!, pocket(2)],
+    ] as const) {
+      const copy = await vault.addCopy({ printingId: printing.id, attributes: nm, to: from });
+      await vault.moveCopy(copy, main);
+    }
+    await vault.addCopy({ printingId: krenko!.id, attributes: nm, to: pocket(1) });
+  }
+
+  it("asks about cards that can't simply go back, and leaves a list deck behind", async () => {
+    const user = userEvent.setup();
+    await show(goblins);
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "Take Goblins apart" }));
+
+    expect(screen.getByText("To Rares, page 1, row 1, column 2")).toBeOnTheScreen();
+    expect(screen.getByText("Their old pocket has another card now · 1")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Sol Ring to Unfiled" })).toBeSelected();
+    await user.press(
+      screen.getByRole("button", { name: "Sol Ring to Rares, page 1, row 1, column 3" }),
+    );
+    expect(screen.getByText("From Azula")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Lightning Bolt to Azula, sideboard" }));
+    await user.press(screen.getByRole("button", { name: "Take it apart" }));
+
+    expect(await screen.findByText("Casual · 3 cards · 3 missing")).toBeOnTheScreen();
+    expect(screen.getByText("In Rares, page 1, row 1, column 3")).toBeOnTheScreen();
+    expect(screen.getByText("In deck Azula, sideboard")).toBeOnTheScreen();
+
+    // Azula has it beside the deck, not in it, until the user moves it in.
+    await user.press(screen.getByRole("button", { name: "Open deck Azula" }));
+    expect(await screen.findByText("Modern · 0/60")).toBeOnTheScreen();
+    expect(screen.getByRole("heading", { name: "Sideboard 1" })).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Open Lightning Bolt beside Azula" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Move to the deck's cards: Lightning Bolt" }),
+    );
+    expect(await screen.findByText("Modern · 1/60")).toBeOnTheScreen();
+  });
+
+  it("deletes a deck after a warning, all its cards to Unfiled with one switch", async () => {
+    const user = userEvent.setup();
+    await show(goblins);
+    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("button", { name: "Delete deck Goblins" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/can't be brought back.*Its 3 cards stay/);
+    await user.press(screen.getByRole("button", { name: "To Unfiled" }));
+    expect(screen.queryByText("From Azula")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Delete the deck" }));
+    expect(await screen.findByRole("button", { name: "Unfiled: 3 cards" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Open deck Goblins" })).toBeNull();
+  });
+
+  it("deletes an empty deck at once, but warns that a list is lost", async () => {
+    const user = userEvent.setup();
+    await show(async (vault) => {
+      await vault.createDeck("Empty", "modern");
+      const burn = await vault.createDeck("Burn", "modern", "list");
+      await vault.listCard(burn, leaBolt!.id);
+    });
+    await user.press(await screen.findByRole("button", { name: "Open deck Empty" }));
+    await user.press(await screen.findByRole("button", { name: "Delete deck Empty" }));
+    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    expect(screen.queryByRole("button", { name: "Open deck Empty" })).toBeNull();
+    await user.press(await screen.findByRole("button", { name: "Delete deck Burn" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/Its list of 1 card is lost/);
+    await user.press(screen.getByRole("button", { name: "Keep the deck" }));
+    expect(screen.getByRole("button", { name: "Delete deck Burn" })).toBeOnTheScreen();
+  });
+});
+
 describe("deck export (tracer 8g)", () => {
   it("downloads a deck as text, for Moxfield and Archidekt, or for Arena", async () => {
     const user = userEvent.setup();

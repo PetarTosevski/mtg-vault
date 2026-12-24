@@ -98,6 +98,16 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
       copies.set(copy.id, copy);
     }
   }
+  for (const deck of need.emptied) {
+    const rows = await ctx.db
+      .query("copies")
+      .withIndex("by_owner_deck", (q) => q.eq("ownerId", ownerId).eq("deck", deck))
+      .collect();
+    for (const row of rows) {
+      const copy = toCopy(row.body);
+      copies.set(copy.id, copy);
+    }
+  }
   const binders: BinderState[] = [];
   const boxes: BoxState[] = [];
   const decks: DeckState[] = [];
@@ -111,18 +121,17 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     const place = StoredPlace.parse(JSON.parse(row.body));
     if (place.kind === "binder") binders.push({ id: place.id, name: place.name });
     else if (place.kind === "deck") {
-      const { id, name, format, deckKind, lines } = place;
-      decks.push({ id, name, format, deckKind, lines });
+      const { id, name, format, deckKind, lines, deleted } = place;
+      decks.push({ id, name, format, deckKind, lines, deleted });
     } else boxes.push({ id: place.id, name: place.name, sections: place.sections });
   }
   return collectionOf({ copies: copies.values(), binders, boxes, decks });
 }
 
 function toCopy(body: string): CopyState {
-  const { id, printingId, attributes, location, gone, receivedIn, details } = StoredCopy.parse(
-    JSON.parse(body),
-  );
-  return { id, printingId, attributes, location, gone, receivedIn, details };
+  const { id, printingId, attributes, location, cameFrom, gone, receivedIn, details } =
+    StoredCopy.parse(JSON.parse(body));
+  return { id, printingId, attributes, location, cameFrom, gone, receivedIn, details };
 }
 
 /** Writes new and changed copies and places (nothing is ever removed). */
@@ -131,12 +140,13 @@ async function save(ctx: MutationCtx, ownerId: Owner, rows: CollectionRows): Pro
     const body = JSON.stringify(StoredCopy.parse({ schemaVersion: 1, ...copy }));
     // A copy that left the collection holds no pocket (mtg-i1y.39).
     const pocket = heldPocket(copy);
+    const deck = !copy.gone && copy.location.kind === "deck" ? copy.location.deckId : null;
     const row = await ctx.db
       .query("copies")
       .withIndex("by_owner_copy", (q) => q.eq("ownerId", ownerId).eq("copyId", copy.id))
       .unique();
-    if (row) await ctx.db.patch(row._id, { pocket, body });
-    else await ctx.db.insert("copies", { ownerId, copyId: copy.id, pocket, body });
+    if (row) await ctx.db.patch(row._id, { pocket, deck, body });
+    else await ctx.db.insert("copies", { ownerId, copyId: copy.id, pocket, deck, body });
   }
   const places = [
     ...[...rows.binders].map((binder) => ({ kind: "binder" as const, ...binder })),

@@ -7,7 +7,7 @@ import { mergeBy, text } from "../format.ts";
  * (ManaBox's guide, https://manabox.app/guides/decks/import-export/:
  * "4 Tarmogoyf", set and number optional). A deck with a commander starts
  * with it under "// Commander", then "// Deck": comment headings as ManaBox
- * writes them, which readers that do not know them skip as comments.
+ * writes them (cards kept beside the deck end it, under "// Sideboard"), which readers that do not know them skip as comments.
  * Missing cards of a list deck are listed like the others: the text is the
  * deck as planned.
  */
@@ -21,7 +21,12 @@ export const plainText: DeckExportFormat = {
     const card = (line: (typeof merged)[number]) => `${line.count} ${line.name}`;
     const commanders = merged.filter((line) => line.part === "commander");
     const deck = merged.filter((line) => line.part === "main");
-    if (commanders.length === 0) return text(deck.map(card));
-    return text(["// Commander", ...commanders.map(card), "", "// Deck", ...deck.map(card)]);
+    const side = merged.filter((line) => line.part === "side");
+    if (commanders.length === 0 && side.length === 0) return text(deck.map(card));
+    return text([
+      ...(commanders.length === 0 ? [] : ["// Commander", ...commanders.map(card), ""]),
+      ...["// Deck", ...deck.map(card)],
+      ...(side.length === 0 ? [] : ["", "// Sideboard", ...side.map(card)]),
+    ]);
   },
 };

@@ -7,7 +7,7 @@ import { partOf, useListDeck } from "./use-list-deck.ts";
 
 /**
  * A deck in "Your decks": its face (the commander's image) and how many cards
- * it has. A list deck counts its missing cards too, and shows a missing
+ * it has, without those kept beside it. A list deck counts its missing cards too, and shows a missing
  * commander's image (tracer 8c).
  */
 export function DeckButton(props: { deck: DeckState; selected: boolean; onPress: () => void }) {
@@ -28,7 +28,9 @@ export function DeckButton(props: { deck: DeckState; selected: boolean; onPress:
   });
   const face = [...commanders, ...missing];
   const count =
-    deck.deckKind === "list" ? list.count("main") + list.count("commander") : inDeck.length;
+    deck.deckKind === "list"
+      ? list.count("main") + list.count("commander")
+      : inDeck.filter((c) => partOf(c) !== "side").length;
   return (
     <View style={styles.deck}>
       {face.map(({ key, id }) => (

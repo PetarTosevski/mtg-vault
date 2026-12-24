@@ -38,19 +38,21 @@ const PLACE_ORDER: Readonly<Record<Location["kind"], number | null>> = {
 
 const isLoose = (copy: CopyState) => PLACE_ORDER[copy.location.kind] !== null;
 
-/** Fetching order: by kind of place, then place by place, and page by page in a binder. */
-export function byPlace(a: CopyState, b: CopyState): number {
-  const [x, y] = [a.location, b.location];
-  const kinds = (PLACE_ORDER[x.kind] ?? Infinity) - (PLACE_ORDER[y.kind] ?? Infinity);
-  if (x.kind !== y.kind) return kinds;
-  if (x.kind === "box" && y.kind === "box")
-    return compare(x.boxId, y.boxId) || compare(x.sectionId ?? "", y.sectionId ?? "");
-  if (x.kind === "binder" && y.kind === "binder")
+/** The order to walk past places in: by kind of place, then place by place, and page by page in a binder. */
+export function comparePlaces(a: Location, b: Location): number {
+  if (a.kind !== b.kind)
+    return (PLACE_ORDER[a.kind] ?? Infinity) - (PLACE_ORDER[b.kind] ?? Infinity);
+  if (a.kind === "box" && b.kind === "box")
+    return compare(a.boxId, b.boxId) || compare(a.sectionId ?? "", b.sectionId ?? "");
+  if (a.kind === "binder" && b.kind === "binder")
     return (
-      compare(x.binderId, y.binderId) || x.page - y.page || x.row - y.row || x.column - y.column
+      compare(a.binderId, b.binderId) || a.page - b.page || a.row - b.row || a.column - b.column
     );
   return 0;
 }
+
+/** Fetching order: `comparePlaces` of where the copies are. */
+export const byPlace = (a: CopyState, b: CopyState) => comparePlaces(a.location, b.location);
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

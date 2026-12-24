@@ -49,6 +49,8 @@ export {
   DeckCreated,
   DeckFormat,
   DeckKind,
+  DeckBecameList,
+  DeckDeleted,
   DeckLineAdded,
   DeckLineRemoved,
   Removal,
@@ -71,6 +73,7 @@ export {
   BINDER_ROWS,
   BinderPocket,
   BoxSection,
+  DeckLine,
   DeckPart,
   DeckSlot,
   Location,
@@ -84,12 +87,6 @@ export {
   columnsOf,
   snapshotsOf,
 } from "./price.ts";
-export {
-  CopyGone,
-  DeckLine,
-  STORED_COLLECTION_VERSION,
-  StoredCopy,
-  StoredPlace,
-} from "./stored.ts";
+export { CopyGone, STORED_COLLECTION_VERSION, StoredCopy, StoredPlace } from "./stored.ts";
 export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";

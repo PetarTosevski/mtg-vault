@@ -10,7 +10,7 @@ import {
   PrintingId,
   SectionId,
 } from "./ids.ts";
-import { DeckPart, Location } from "./location.ts";
+import { DeckLine, DeckPart, Location } from "./location.ts";
 import { Money } from "./money.ts";
 
 const envelope = {
@@ -116,6 +116,30 @@ export const DeckLineRemoved = z.strictObject({
   part: DeckPart,
 });
 export type DeckLineRemoved = z.infer<typeof DeckLineRemoved>;
+
+/**
+ * A built deck became a list deck that lists `lines` (tracer 8e, mtg-i1y.84):
+ * the cards it held when it was taken apart. One event, not a line at a time,
+ * so two devices taking the same deck apart never list its cards twice.
+ */
+export const DeckBecameList = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.became-list"),
+  deckId: DeckId,
+  lines: z.array(DeckLine).max(1000),
+});
+export type DeckBecameList = z.infer<typeof DeckBecameList>;
+
+/**
+ * The user deleted a deck (tracer 8e, mtg-i1y.84). It must hold no copies:
+ * they are moved out first, so deleting a deck never loses a card (rule 9).
+ */
+export const DeckDeleted = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.deleted"),
+  deckId: DeckId,
+});
+export type DeckDeleted = z.infer<typeof DeckDeleted>;
 
 /**
  * A copy moved from one place to another. `from` records where the device saw
@@ -260,6 +284,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckCreated,
   DeckLineAdded,
   DeckLineRemoved,
+  DeckBecameList,
+  DeckDeleted,
   CopyMoved,
   CopiesSwapped,
   CopyRemoved,

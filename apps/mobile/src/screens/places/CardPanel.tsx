@@ -4,7 +4,7 @@ import type { BinderId, BinderPocket, BoxId, Location, PrintingId } from "@mtg/p
 import { useState } from "react";
 import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
-import { hasCommander } from "../decks/formats.ts";
+import { hasCommander, sideOf } from "../decks/formats.ts";
 import { describeAttributes, describeDetails } from "./copy-details.tsx";
 import { describeLocation } from "./describe.ts";
 import { DetailsForm, edition } from "./DetailsForm.tsx";
@@ -205,6 +205,7 @@ export function CardPanel(props: {
         </Row>
       ) : null}
       <CommanderChoices copy={copy} nameOf={nameOf} attempt={attempt} />
+      <SideChoice copy={copy} name={name} moveTo={moveTo} />
       <Muted>Leave the collection</Muted>
       <Row>
         {WAYS_OUT.map((way) => (
@@ -221,6 +222,26 @@ export function CardPanel(props: {
       </Row>
       <ErrorText>{error}</ErrorText>
     </Panel>
+  );
+}
+
+/** In a deck: keep the card beside it, in its sideboard or extras, or bring it back in (tracer 8e). */
+function SideChoice(props: { copy: CopyState; name: string; moveTo: (to: Location) => void }) {
+  const { copy, name, moveTo } = props;
+  const { vault } = useVault();
+  const place = copy.location;
+  const deck = place.kind === "deck" ? vault.decks().find((d) => d.id === place.deckId) : undefined;
+  if (place.kind !== "deck" || !deck || place.part === "commander") return null;
+  const beside = place.part === "side";
+  const label = beside ? "Move to the deck's cards" : `Move to ${sideOf(deck.format)}`;
+  return (
+    <Row>
+      <Button
+        label={label}
+        name={`${label}: ${name}`}
+        onPress={() => moveTo({ ...place, part: beside ? "main" : "side" })}
+      />
+    </Row>
   );
 }
 

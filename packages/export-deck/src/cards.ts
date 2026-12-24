@@ -50,7 +50,8 @@ export async function deckCardLines(
   );
 }
 
-const partRank = (part: DeckPart) => (part === "commander" ? 0 : 1);
+const PART_ORDER: Readonly<Record<DeckPart, number>> = { commander: 0, main: 1, side: 2 };
+const partRank = (part: DeckPart) => PART_ORDER[part];
 
 async function lineOf(
   entry: DeckEntry,

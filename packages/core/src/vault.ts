@@ -13,13 +13,14 @@ import type {
   CopyAttributes,
   DeckFormat,
   DeckKind,
+  DeckLine,
   DeckPart,
   Location,
   OracleId,
   PrintingId,
   Removal,
 } from "@mtg/protocol";
-import { applyEvent, pocketKey, replay, sameLocation } from "./collection.ts";
+import { applyEvent, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
   BinderState,
   BoxState,
@@ -29,6 +30,8 @@ import type {
   SkippedEvent,
 } from "./collection.ts";
 import { VaultError } from "./errors.ts";
+import { planReturns } from "./take-apart.ts";
+import type { Return, TakeApartChoice } from "./take-apart.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
 export interface VaultDeps {
@@ -55,6 +58,12 @@ export interface ReceivedCard {
 export interface Pull {
   readonly copyId: CopyId;
   readonly part: DeckPart;
+}
+
+/** Where one copy goes when its deck is taken apart (tracer 8e). */
+export interface CopyDestination {
+  readonly copyId: CopyId;
+  readonly to: Location;
 }
 
 /** The colour sections a box can be created with (decision mtg-i1y.71), in divider order. */
@@ -236,6 +245,49 @@ export class Vault {
     });
   }
 
+  /** Every copy in a deck, in whichever part of it. */
+  copiesInDeck(deckId: DeckId): CopyState[] {
+    return this.copies().filter(
+      ({ location }) => location.kind === "deck" && location.deckId === deckId,
+    );
+  }
+
+  /** Where a deck's copies would go if it were taken apart now (tracer 8e). */
+  planTakeApart(deckId: DeckId, choice: TakeApartChoice): Return[] {
+    return planReturns(this.#state, this.copiesInDeck(deckId), choice);
+  }
+
+  /**
+   * Takes a deck apart (tracer 8e, decision mtg-i1y.84): each copy moves to
+   * the place the user confirmed, all or none. A built deck becomes a list
+   * deck of the cards it held; a list deck stays one, now missing them.
+   */
+  takeApart(deckId: DeckId, destinations: readonly CopyDestination[]): Promise<void> {
+    return this.#serial(async () => {
+      const deck = this.#state.decks.get(deckId);
+      const events: VaultEvent[] = [];
+      if (deck?.deckKind === "built") {
+        const lines = await this.#linesOf(this.copiesInDeck(deckId));
+        events.push({ ...this.#envelope(), type: "deck.became-list", deckId, lines });
+      }
+      await this.#commitAll([...events, ...this.#movesOut(deckId, destinations)]);
+    });
+  }
+
+  /**
+   * Deletes a deck and its list (tracer 8e), its copies first moving to the
+   * places the user confirmed: all of it or none. A copy without a destination
+   * (one another tab just added) refuses it with DECK_NOT_EMPTY.
+   */
+  deleteDeck(deckId: DeckId, destinations: readonly CopyDestination[] = []): Promise<void> {
+    return this.#serial(async () => {
+      await this.#commitAll([
+        ...this.#movesOut(deckId, destinations),
+        { ...this.#envelope(), type: "deck.deleted", deckId },
+      ]);
+    });
+  }
+
   /** The two copies trade places in one action (decision mtg-i1y.70). */
   swapCopies(a: CopyId, b: CopyId): Promise<void> {
     return this.#serial(async () => {
@@ -264,9 +316,8 @@ export class Vault {
     return this.#serial(async () => {
       const copy = this.#state.copies.get(copyId);
       if (!copy?.gone) throw new VaultError("UNDO_NOT_POSSIBLE");
-      const key = pocketKey(copy.location);
-      const to: Location =
-        key !== null && this.#state.pockets.has(key) ? { kind: "unfiled" } : copy.location;
+      // Its pocket may have been filled, or its deck deleted, meanwhile.
+      const to: Location = isFree(this.#state, copy.location) ? copy.location : { kind: "unfiled" };
       await this.#commit({
         ...this.#envelope(),
         type: "copy.restored",
@@ -318,15 +369,17 @@ export class Vault {
       if (gave.length === 0 || received.length === 0) throw new VaultError("UNDO_NOT_POSSIBLE");
       // Pockets the received cards hold are free again once they leave.
       const freed = new Set(received.map((copy) => pocketKey(copy.location)));
-      const taken = (key: string | null) =>
-        key !== null && this.#state.pockets.has(key) && !freed.has(key);
+      const back = (to: Location): Location =>
+        isFree(this.#state, to) || (to.kind === "binder" && freed.has(pocketKey(to)))
+          ? to
+          : { kind: "unfiled" };
       await this.#commit({
         ...this.#envelope(),
         type: "trade.undone",
         undoes: tradeId,
         gave: gave.map((copy) => ({
           copyId: copy.id,
-          to: taken(pocketKey(copy.location)) ? { kind: "unfiled" as const } : copy.location,
+          to: back(copy.location),
         })),
         received: received.map((copy) => copy.id),
       });
@@ -406,7 +459,7 @@ export class Vault {
   }
 
   decks(): DeckState[] {
-    return [...this.#state.decks.values()];
+    return [...this.#state.decks.values()].filter((deck) => !deck.deleted);
   }
 
   /** The last page of a binder that holds a card (0 for an empty binder). */
@@ -438,6 +491,30 @@ export class Vault {
       id: EventId.parse(this.#deps.ids.next()),
       at: this.#deps.clock.now(),
     };
+  }
+
+  /** One move per copy; one that is no longer in the deck was moved on a view now stale. */
+  #movesOut(deckId: DeckId, destinations: readonly CopyDestination[]): VaultEvent[] {
+    return destinations.map(({ copyId, to }) => {
+      const from = this.whereIs(copyId);
+      if (from.kind !== "deck" || from.deckId !== deckId) throw new VaultError("COPY_NOT_THERE");
+      return { ...this.#envelope(), type: "copy.moved", copyId, from, to };
+    });
+  }
+
+  /** The lines of a list that names these copies' cards. The card list must know each. */
+  async #linesOf(copies: readonly CopyState[]): Promise<DeckLine[]> {
+    const lines = new Map<string, DeckLine>();
+    for (const { printingId, location } of copies) {
+      if (location.kind !== "deck") continue;
+      const printing = await this.#deps.catalog.getPrinting(printingId);
+      if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+      const { oracleId } = printing;
+      const { part } = location;
+      const key = `${part}:${oracleId}`;
+      lines.set(key, { oracleId, part, count: (lines.get(key)?.count ?? 0) + 1 });
+    }
+    return [...lines.values()];
   }
 
   #commit(candidate: VaultEvent): Promise<void> {

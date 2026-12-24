@@ -17,6 +17,8 @@ export interface Footprint {
   readonly binders: ReadonlySet<BinderId>;
   readonly boxes: ReadonlySet<BoxId>;
   readonly decks: ReadonlySet<DeckId>;
+  /** Decks that must be empty: every copy in them must be loaded (tracer 8e). */
+  readonly emptied: ReadonlySet<DeckId>;
   /** Pocket keys (`pocketKey`) whose occupant, if any, must be loaded. */
   readonly pockets: ReadonlySet<string>;
 }
@@ -31,6 +33,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
   const binders = new Set<BinderId>();
   const boxes = new Set<BoxId>();
   const decks = new Set<DeckId>();
+  const emptied = new Set<DeckId>();
   const pockets = new Set<string>();
   const place = (location: Location) => {
     switch (location.kind) {
@@ -64,7 +67,12 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.created":
       case "deck.line.added":
       case "deck.line.removed":
+      case "deck.became-list":
         decks.add(event.deckId);
+        break;
+      case "deck.deleted":
+        decks.add(event.deckId);
+        emptied.add(event.deckId);
         break;
       case "copy.moved":
         copies.add(event.copyId);
@@ -104,7 +112,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         break;
     }
   }
-  return { copies, binders, boxes, decks, pockets };
+  return { copies, binders, boxes, decks, emptied, pockets };
 }
 
 /** The rows a collection is kept as: every copy, binder, box and deck (or some of them). */
@@ -140,7 +148,8 @@ export function collectionOf(rows: CollectionRows): CollectionState {
 /**
  * The copies and places that are new or different in `after`. Applying an
  * event replaces exactly the entries it changes, so comparing by identity is
- * enough. Nothing is ever removed: copies leave the collection by events.
+ * enough. Nothing is ever removed: copies leave the collection by events, and
+ * a deleted deck stays as one marked deleted.
  */
 export function changedSince(before: CollectionState, after: CollectionState): CollectionRows {
   const changed = <K, V>(was: ReadonlyMap<K, V>, now: ReadonlyMap<K, V>) =>

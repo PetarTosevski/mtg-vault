@@ -28,10 +28,11 @@ export const arenaText: DeckExportFormat = {
     const card = (line: (typeof merged)[number]) => `${line.count} ${line.name}`;
     const commanders = merged.filter((line) => line.part === "commander");
     const deck = merged.filter((line) => line.part === "main").map(card);
-    return text(
-      commanders.length === 0
-        ? ["Deck", ...deck]
-        : ["Commander", ...commanders.map(card), "", "Deck", ...deck],
-    );
+    const side = merged.filter((line) => line.part === "side").map(card);
+    return text([
+      ...(commanders.length === 0 ? [] : ["Commander", ...commanders.map(card), ""]),
+      ...["Deck", ...deck],
+      ...(side.length === 0 ? [] : ["", "Sideboard", ...side]),
+    ]);
   },
 };

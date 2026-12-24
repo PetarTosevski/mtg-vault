@@ -15,6 +15,8 @@ export const CollectionErrors = {
   COPY_GONE: "That card has left the collection.",
   UNDO_NOT_POSSIBLE: "That can no longer be undone.",
   NOT_A_LIST_DECK: "Only a list deck has a list of cards.",
+  NOT_A_BUILT_DECK: "That deck is a list deck already.",
+  DECK_NOT_EMPTY: "That deck still holds cards. Take them out first.",
   NOT_ON_THE_LIST: "That card is not on the deck's list.",
 } as const satisfies Record<string, string>;
 

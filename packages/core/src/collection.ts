@@ -28,6 +28,11 @@ export interface CopyState {
   readonly attributes: CopyAttributes;
   /** Where it is; for a copy that left the collection, the place it left from. */
   readonly location: Location;
+  /**
+   * For a copy in a deck, the place it had before it went into that deck: where
+   * it goes back to when the deck is taken apart (tracer 8e). Null elsewhere.
+   */
+  readonly cameFrom: Location | null;
   /** Set once the copy left the collection (tracer 7); null while it is owned. */
   readonly gone: CopyGone | null;
   /** The trade (its event id) that brought the copy in; null for any other way in. */
@@ -61,6 +66,8 @@ export interface DeckState {
   readonly deckKind: DeckKind;
   /** A list deck's lines, in the order first listed; always empty for a built deck. */
   readonly lines: readonly DeckLine[];
+  /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
+  readonly deleted: boolean;
 }
 
 /** Where every copy is, derived from the event log (rule 8, D4). */
@@ -108,6 +115,23 @@ function fail(code: CollectionErrorCode): never {
   throw new VaultError(code);
 }
 
+/** A deck that exists and was not deleted. */
+function liveDeck(state: CollectionState, deckId: DeckId): DeckState {
+  const deck = state.decks.get(deckId);
+  return deck && !deck.deleted ? deck : fail("PLACE_UNKNOWN");
+}
+
+/** Whether a copy can be put there: the place exists and, for a pocket, is empty. */
+export function isFree(state: CollectionState, location: Location): boolean {
+  try {
+    requirePlace(state, location);
+  } catch (error) {
+    if (error instanceof VaultError) return false;
+    throw error;
+  }
+  return !state.pockets.has(pocketKey(location) ?? "");
+}
+
 /** Refuses a place that does not exist: an unknown binder, box, section or deck (a section in a box without sections, or a commander slot the format does not have). */
 function requirePlace(state: CollectionState, location: Location): void {
   switch (location.kind) {
@@ -118,7 +142,7 @@ function requirePlace(state: CollectionState, location: Location): void {
       if (!state.binders.has(location.binderId)) fail("PLACE_UNKNOWN");
       return;
     case "deck": {
-      const deck = state.decks.get(location.deckId) ?? fail("PLACE_UNKNOWN");
+      const deck = liveDeck(state, location.deckId);
       if (location.part === "commander" && DECK_SIZES[deck.format].besides !== "commander")
         fail("PLACE_UNKNOWN");
       return;
@@ -138,7 +162,7 @@ function requirePlace(state: CollectionState, location: Location): void {
 /** A list deck that has `part` (a commander slot only in formats with one). */
 function listDeck(state: CollectionState, deckId: DeckId, part: DeckPart): DeckState {
   requirePlace(state, { kind: "deck", deckId, part });
-  const deck = state.decks.get(deckId) ?? fail("PLACE_UNKNOWN");
+  const deck = liveDeck(state, deckId);
   if (deck.deckKind !== "list") fail("NOT_A_LIST_DECK");
   return deck;
 }
@@ -171,9 +195,16 @@ function relocate(
       if (pockets.has(key)) fail("POCKET_TAKEN");
       pockets.set(key, copy.id);
     }
-    copies.set(copy.id, { ...copy, location: to });
+    copies.set(copy.id, { ...copy, location: to, cameFrom: originAt(copy, to) });
   }
   return { copies, pockets };
+}
+
+/** Where a copy now at `to` came from: kept while it stays in one deck, in whichever part. */
+function originAt(copy: CopyState, to: Location): Location | null {
+  if (to.kind !== "deck") return null;
+  const from = copy.location;
+  return from.kind === "deck" && from.deckId === to.deckId ? copy.cameFrom : from;
 }
 
 /**
@@ -193,6 +224,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         printingId: event.printingId,
         attributes: event.attributes,
         location: { kind: "unfiled" },
+        cameFrom: null,
         gone: null,
         receivedIn: null,
         details: NO_DETAILS,
@@ -237,6 +269,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           // Decks created before list decks have no kind: they are built decks (rule 7).
           deckKind: event.deckKind ?? "built",
           lines: [],
+          deleted: false,
         }),
         applied,
       };
@@ -256,6 +289,22 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           ? deck.lines.filter((l) => l !== line)
           : deck.lines.map((l) => (l === line ? { ...l, count: l.count - 1 } : l));
       return { ...state, decks: new Map(state.decks).set(deck.id, { ...deck, lines }), applied };
+    }
+    case "deck.became-list": {
+      const deck = liveDeck(state, event.deckId);
+      if (deck.deckKind !== "built") fail("NOT_A_BUILT_DECK");
+      for (const { part } of event.lines)
+        requirePlace(state, { kind: "deck", deckId: deck.id, part });
+      const list: DeckState = { ...deck, deckKind: "list", lines: event.lines };
+      return { ...state, decks: new Map(state.decks).set(deck.id, list), applied };
+    }
+    case "deck.deleted": {
+      const deck = liveDeck(state, event.deckId);
+      for (const { gone, location } of state.copies.values())
+        if (!gone && location.kind === "deck" && location.deckId === deck.id)
+          fail("DECK_NOT_EMPTY");
+      const deleted: DeckState = { ...deck, lines: [], deleted: true };
+      return { ...state, decks: new Map(state.decks).set(deck.id, deleted), applied };
     }
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);
@@ -303,6 +352,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           printingId: got.printingId,
           attributes: got.attributes,
           location: { kind: "from-trade" },
+          cameFrom: null,
           gone: null,
           receivedIn: event.id,
           details: NO_DETAILS,
@@ -399,7 +449,7 @@ function putBack(
     if (next.pockets.has(key)) fail("POCKET_TAKEN");
     next.pockets.set(key, copy.id);
   }
-  next.copies.set(copy.id, { ...copy, location: to, gone: null });
+  next.copies.set(copy.id, { ...copy, location: to, cameFrom: originAt(copy, to), gone: null });
 }
 
 /** An event replay had to skip, and the collection rule it breaks. */

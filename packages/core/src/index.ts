@@ -32,11 +32,19 @@ export { fillList, type FilledLine, type FilledList } from "./deck-list.ts";
 export {
   NO_CHOICES,
   byPlace,
+  comparePlaces,
   choosePull,
   pullList,
   type PullChoices,
   type PullLine,
 } from "./pull-list.ts";
+export {
+  ALL_BACK,
+  planReturns,
+  type Answer,
+  type Return,
+  type TakeApartChoice,
+} from "./take-apart.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { priceSourceFor, shownPrice } from "./prices.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
@@ -72,6 +80,7 @@ export {
   COLOUR_SECTIONS,
   Vault,
   type AddCopyIntent,
+  type CopyDestination,
   type Pull,
   type ReceivedCard,
   type VaultDeps,

@@ -21,7 +21,9 @@ import { FORMAT_NAMES, deckCounter, hasCommander } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
 import { PullList } from "./PullList.tsx";
+import { SideCards } from "./SideCards.tsx";
 import { Signs } from "./signs.tsx";
+import { EndDeck } from "./TakeApart.tsx";
 import { partOf, useListDeck } from "./use-list-deck.ts";
 
 /** A missing card's key among the deck's signs (a real copy's is its id). */
@@ -85,7 +87,14 @@ export function ListDeckView(props: DeckViewProps) {
   ).sort((a, b) => nameOf(a.first.printingId).localeCompare(nameOf(b.first.printingId)));
   const unchecked =
     rules !== null && list.ready && [...commanders, ...cards].some((card) => !card.rules);
-  const missing = missingLines.reduce((sum, line) => sum + line.missing, 0);
+  const missing = missingLines
+    .filter((line) => line.part !== "side")
+    .reduce((sum, line) => sum + line.missing, 0);
+  const side = stacksOf(
+    real.filter((copy) => partOf(copy) === "side"),
+    (copy) => String(listed(copy)),
+  );
+  const missingSide = missingPulls.filter((pull) => pull.line.part === "side");
   const counter = deckCounter(deck.format, cards.length, commanders.length);
 
   async function attempt(work: (v: Vault) => Promise<void>) {
@@ -245,6 +254,10 @@ export function ListDeckView(props: DeckViewProps) {
         countOf={(item) => ("stack" in item ? item.stack.count : item.pull.line.missing)}
         render={(item) => ("pull" in item ? missingCard(item.pull) : realCard(item.stack))}
       />
+      <SideCards deck={deck} count={cardsIn("side").length}>
+        {side.map(realCard)}
+        {missingSide.map(missingCard)}
+      </SideCards>
       <ErrorText>{error}</ErrorText>
       <CardSearch
         label={`Search all cards to list in ${deck.name}`}
@@ -259,6 +272,7 @@ export function ListDeckView(props: DeckViewProps) {
           }}
         />
       ) : null}
+      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onClose} />
       <Row>
         <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />
       </Row>

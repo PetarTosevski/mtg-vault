@@ -30,11 +30,13 @@ describe("stored collection rows", () => {
     expect(StoredCopy.parse(copy)).toEqual({
       ...copy,
       gone: null,
+      cameFrom: null,
       receivedIn: null,
       details: NO_DETAILS,
     });
     const traded = {
       ...copy,
+      cameFrom: { kind: "unfiled" },
       gone: { by: "00000000-0000-4000-8000-000000000009", why: { kind: "traded" } },
       receivedIn: "00000000-0000-4000-8000-000000000008",
       details: {
@@ -52,11 +54,17 @@ describe("stored collection rows", () => {
     expect(StoredPlace.parse(binder)).toEqual(binder);
     const deck = { schemaVersion: 1, kind: "deck", id: box.id, name: "Azula", format: "modern" };
     // A deck row written before list decks (tracer 8c) is a built deck with no lines.
-    expect(StoredPlace.parse(deck)).toEqual({ ...deck, deckKind: "built", lines: [] });
+    expect(StoredPlace.parse(deck)).toEqual({
+      ...deck,
+      deckKind: "built",
+      lines: [],
+      deleted: false,
+    });
     const list = {
       ...deck,
       deckKind: "list",
       lines: [{ oracleId: copy.printingId, part: "main", count: 2 }],
+      deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);
     expect(

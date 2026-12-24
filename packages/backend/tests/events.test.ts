@@ -351,6 +351,53 @@ describe("events.push: places and moves (tracer 5)", () => {
     });
   });
 
+  it("deletes a deck only once it is empty, also of cards the push does not name (tracer 8e)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deckId = id(420);
+    const slot = { kind: "deck", deckId, part: "main" };
+    const created = {
+      ...envelope(60),
+      type: "deck.created",
+      deckId,
+      name: "Burn",
+      format: "modern",
+    };
+    const deleted = (n: number) => ({ ...envelope(n), type: "deck.deleted", deckId });
+    await as.mutation(api.events.push, {
+      events: [created, event(1, { to: slot }), event(2, { to: slot })],
+    });
+    // Another device put copy 2 in: this one only knew of copy 1.
+    expect(
+      await as.mutation(api.events.push, { events: [moved(61, 1, slot, unfiled), deleted(62)] }),
+    ).toEqual({ stored: 1, refused: [{ eventId: id(62), code: "DECK_NOT_EMPTY" }] });
+    expect(
+      await as.mutation(api.events.push, { events: [moved(63, 2, slot, unfiled), deleted(64)] }),
+    ).toEqual(stored(2));
+    expect(await as.mutation(api.events.push, { events: [moved(65, 1, unfiled, slot)] })).toEqual({
+      stored: 0,
+      refused: [{ eventId: id(65), code: "PLACE_UNKNOWN" }],
+    });
+  });
+
+  it("makes a list of a built deck once, whichever device took it apart first (tracer 8e)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deckId = id(421);
+    const lines = [{ oracleId: id(499), part: "main", count: 2 }];
+    const became = (n: number) => ({ ...envelope(n), type: "deck.became-list", deckId, lines });
+    const created = {
+      ...envelope(70),
+      type: "deck.created",
+      deckId,
+      name: "Burn",
+      format: "modern",
+    };
+    expect(
+      await as.mutation(api.events.push, { events: [created, became(71), became(72)] }),
+    ).toEqual({ stored: 2, refused: [{ eventId: id(72), code: "NOT_A_BUILT_DECK" }] });
+  });
+
   it("checks a pushed event once, however often it is pushed", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

@@ -73,6 +73,20 @@ describe("the Arena text", () => {
   });
 });
 
+describe("cards kept beside the deck (tracer 8e)", () => {
+  const side: DeckCardLine = { ...sol, part: "side" };
+
+  it("end each format as its sideboard", () => {
+    expect(plainText.write([leaBolt, side])).toBe(
+      "// Deck\n1 Lightning Bolt\n\n// Sideboard\n1 Sol Ring\n",
+    );
+    expect(arenaText.write([krenko, leaBolt, side])).toBe(
+      "Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Lightning Bolt\n\nSideboard\n1 Sol Ring\n",
+    );
+    expect(sitesText.write([side])).toBe("1x Sol Ring (cmm) 410 [Sideboard{noDeck}]\n");
+  });
+});
+
 describe("deck export files", () => {
   it("are offered as text, Moxfield/Archidekt and Arena", () => {
     expect(DECK_EXPORT_FORMATS.map((format) => format.label)).toEqual([
