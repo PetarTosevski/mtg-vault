@@ -3,15 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-
-const unfiled = (page: Page) => page.getByLabel(/^Unfiled: \d+ cards?$/);
-
-/** Adds a card to Unfiled and waits until it has landed there. */
-async function addCard(page: Page, query: string, button: string, nowUnfiled: string) {
-  await page.getByLabel("Search cards", { exact: true }).fill(query);
-  await page.getByRole("button", { name: button }).click();
-  await expect(unfiled(page)).toHaveAccessibleName(nowUnfiled);
-}
+import { addCard, createDeck } from "./support/app.ts";
 
 async function download(page: Page, button: string) {
   const downloading = page.waitForEvent("download");
@@ -24,15 +16,11 @@ test("a deck shows as stacks by type, by mana value or as a list, and downloads 
   page,
 }) => {
   await signIn(page, newEmail());
-  await addCard(page, "Krenko", "Add Krenko, Mob Boss (FDN) to Unfiled", "Unfiled: 1 card");
-  await addCard(page, "Counterspell", "Add Counterspell (MH2) to Unfiled", "Unfiled: 2 cards");
-  await addCard(page, "Sol Ring", "Add Sol Ring (CMM) to Unfiled", "Unfiled: 3 cards");
+  await addCard(page, "Krenko", "Krenko, Mob Boss (FDN)", 1);
+  await addCard(page, "Counterspell", "Counterspell (MH2)", 2);
+  await addCard(page, "Sol Ring", "Sol Ring (CMM)", 3);
 
-  await page.getByRole("button", { name: "New deck" }).click();
-  await page.getByRole("button", { name: "Commander", exact: true }).click();
-  await page.getByRole("button", { name: "Built deck" }).click();
-  await page.getByLabel("Deck name").fill("Goblins");
-  await page.getByRole("button", { name: "Create deck" }).click();
+  await createDeck(page, { name: "Goblins", format: "Commander", kind: "Built" });
   await expect(page.getByText("Commander · 0/99")).toBeVisible();
   await page.getByLabel("Search cards you own").fill("o");
   // Each step waits for the last one to show: a press while the deck redraws is cancelled.
@@ -79,12 +67,8 @@ test("a list deck's missing cards show in every view, a tap still brings one in,
   page,
 }) => {
   await signIn(page, newEmail());
-  await addCard(page, "Sol Ring", "Add Sol Ring (CMM) to Unfiled", "Unfiled: 1 card");
-  await page.getByRole("button", { name: "New deck" }).click();
-  await page.getByRole("button", { name: "Casual", exact: true }).click();
-  await page.getByRole("button", { name: "List deck" }).click();
-  await page.getByLabel("Deck name").fill("Burn");
-  await page.getByRole("button", { name: "Create deck" }).click();
+  await addCard(page, "Sol Ring", "Sol Ring (CMM)", 1);
+  await createDeck(page, { name: "Burn", format: "Casual", kind: "List" });
   await expect(page.getByText("Casual · 0 cards")).toBeVisible();
   const list = page.getByLabel("Search all cards to list in Burn");
   await list.fill("Lightning Bolt");

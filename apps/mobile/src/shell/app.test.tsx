@@ -1,87 +1,36 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { SyncedCatalog, Vault } from "@mtg/core";
-import type { RefusedChange, VaultDeps } from "@mtg/core";
-import { EventId } from "@mtg/protocol";
+import type { RefusedChange } from "@mtg/core";
 import {
   FakeCatalogServer,
-  FixtureCatalog,
   InMemoryCatalogCache,
-  InMemoryEventStore,
-  catalogFileOf,
-  ManualClock,
   SequentialIds,
+  catalogFileOf,
   fixturePrintings,
 } from "@mtg/core/fakes";
-import { act, render, screen, userEvent } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccountContext, type Account } from "../account-context.tsx";
+import { EventId } from "@mtg/protocol";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import type { AppServices } from "../services.ts";
-import { OPEN_TIMEOUT_MS, VaultProvider } from "../vault-context.tsx";
-import { VaultScreen } from "./VaultScreen.tsx";
+import { renderApp, testDeps, testServices } from "../testing/render-app.tsx";
+import { OPEN_TIMEOUT_MS } from "../vault-context.tsx";
 
 // The device's region picks the price source; tests choose it.
 let mockRegion: string | null = "US";
 jest.mock("../region", () => ({ deviceRegion: () => mockRegion }));
 
-const readyCatalog = {
-  current: () => ({ state: "ready", version: "fixture" }) as const,
-  onChange: () => () => undefined,
-};
-
-function deps(): VaultDeps {
-  return {
-    store: new InMemoryEventStore(),
-    catalog: new FixtureCatalog(fixturePrintings),
-    clock: new ManualClock(),
-    ids: new SequentialIds(),
-  };
-}
-
-const services = (d: VaultDeps): Promise<AppServices> =>
-  Promise.resolve({
-    deps: d,
-    onExternalChange: () => () => undefined,
-    onRefused: () => () => undefined,
-    catalogStatus: readyCatalog,
-    device: noDevice,
-    close: () => {},
-  });
-
-const noDevice = { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() };
+const deps = testDeps;
+const renderScreen = (
+  d = deps(),
+  services: Promise<AppServices> = Promise.resolve(testServices(d)),
+  at = "/add",
+) => renderApp({ deps: d, services, at });
 
 const fakeAccount = (pending = 0) => ({
   pendingChanges: jest.fn(() => Promise.resolve(pending)),
   signOut: jest.fn(() => Promise.resolve()),
 });
 
-async function renderScreen(
-  d = deps(),
-  opening: Promise<AppServices> = services(d),
-  account: Account = fakeAccount(),
-) {
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
-      }}
-    >
-      <AccountContext value={account}>
-        <VaultProvider
-          services={opening}
-          loading={<Text>Loading</Text>}
-          failed={<Text accessibilityRole="alert">Could not open</Text>}
-        >
-          <VaultScreen />
-        </VaultProvider>
-      </AccountContext>
-    </SafeAreaProvider>,
-  );
-  return d;
-}
-
-describe("VaultScreen", () => {
+describe("the app", () => {
   it("starts with nothing in Unfiled", async () => {
     await renderScreen();
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
@@ -139,10 +88,9 @@ describe("VaultScreen", () => {
   });
 
   it("shows the failure state, not an endless spinner, when opening never finishes", async () => {
-    jest.useFakeTimers();
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      await renderScreen(deps(), new Promise<never>(() => {}));
+      await renderApp({ services: new Promise<never>(() => {}), fakeTimers: true });
       expect(screen.getByText("Loading")).toBeOnTheScreen();
       await act(async () => {
         await jest.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS);
@@ -162,17 +110,14 @@ describe("VaultScreen", () => {
     let changed = () => {};
     await renderScreen(
       d,
-      Promise.resolve({
-        deps: d,
-        onExternalChange: (listener: () => void) => {
-          changed = listener;
-          return () => undefined;
-        },
-        onRefused: () => () => undefined,
-        catalogStatus: readyCatalog,
-        device: noDevice,
-        close: () => {},
-      }),
+      Promise.resolve(
+        testServices(d, {
+          onExternalChange: (listener: () => void) => {
+            changed = listener;
+            return () => undefined;
+          },
+        }),
+      ),
     );
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
     const otherTab = await Vault.open({ ...d, ids: new SequentialIds(100) });
@@ -187,7 +132,7 @@ describe("VaultScreen", () => {
   it("signs out at once when nothing is waiting to be sent", async () => {
     const user = userEvent.setup();
     const account = fakeAccount(0);
-    await renderScreen(deps(), undefined, account);
+    await renderApp({ at: "/me", account });
     await user.press(await screen.findByRole("button", { name: "Sign out" }));
     expect(account.signOut).toHaveBeenCalledTimes(1);
   });
@@ -195,7 +140,7 @@ describe("VaultScreen", () => {
   it("warns before signing out with unsent changes, and can stay signed in", async () => {
     const user = userEvent.setup();
     const account = fakeAccount(2);
-    await renderScreen(deps(), undefined, account);
+    await renderApp({ at: "/me", account });
     await user.press(await screen.findByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/2 changes on this device/);
     expect(account.signOut).not.toHaveBeenCalled();
@@ -229,17 +174,14 @@ describe("VaultScreen", () => {
     });
     await renderScreen(
       d,
-      Promise.resolve({
-        deps: d,
-        onExternalChange: () => () => undefined,
-        catalogStatus: readyCatalog,
-        onRefused: (listener: (refused: readonly RefusedChange[]) => void) => {
-          refuse = listener;
-          return () => undefined;
-        },
-        device: noDevice,
-        close: () => {},
-      }),
+      Promise.resolve(
+        testServices(d, {
+          onRefused: (listener: (refused: readonly RefusedChange[]) => void) => {
+            refuse = listener;
+            return () => undefined;
+          },
+        }),
+      ),
     );
     await screen.findByLabelText("Unfiled: 1 card");
     const at = "2026-12-07T12:00:00.000Z";
@@ -344,14 +286,11 @@ describe("VaultScreen", () => {
     const d = { ...deps(), catalog };
     await renderScreen(
       d,
-      Promise.resolve({
-        deps: d,
-        onExternalChange: () => () => undefined,
-        onRefused: () => () => undefined,
-        catalogStatus: { current: () => catalog.status, onChange: (l) => catalog.onStatus(l) },
-        device: noDevice,
-        close: () => {},
-      }),
+      Promise.resolve(
+        testServices(d, {
+          catalogStatus: { current: () => catalog.status, onChange: (l) => catalog.onStatus(l) },
+        }),
+      ),
     );
     await user.type(await screen.findByLabelText("Search cards"), "sol");
     expect(await screen.findByRole("status")).toHaveTextContent(/has not downloaded yet/);

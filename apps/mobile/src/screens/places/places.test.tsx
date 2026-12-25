@@ -1,77 +1,27 @@
-import { describe, expect, it, jest } from "@jest/globals";
-import { Vault } from "@mtg/core";
-import type { VaultDeps } from "@mtg/core";
-import {
-  FixtureCatalog,
-  InMemoryEventStore,
-  ManualClock,
-  SequentialIds,
-  fixturePrintings,
-} from "@mtg/core/fakes";
-import { render, screen, userEvent, within } from "@testing-library/react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccountContext } from "../../account-context.tsx";
-import { VaultProvider } from "../../vault-context.tsx";
-import { VaultScreen } from "../VaultScreen.tsx";
-import { Text } from "react-native";
-
-const readyCatalog = {
-  current: () => ({ state: "ready", version: "fixture" }) as const,
-  onChange: () => () => undefined,
-};
+import { describe, expect, it } from "@jest/globals";
+import { fixturePrintings } from "@mtg/core/fakes";
+import { screen, userEvent, within } from "@testing-library/react-native";
+import { go, renderApp } from "../../testing/render-app.tsx";
 
 const sol = fixturePrintings[0]!;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
+/** The app with Sol Rings in Unfiled, added through the real domain. */
 async function renderWithCards(count: number) {
-  const store = new InMemoryEventStore();
-  const deps: VaultDeps = {
-    store,
-    catalog: new FixtureCatalog(fixturePrintings),
-    clock: new ManualClock(),
-    ids: new SequentialIds(),
-  };
-  // Cards already in Unfiled, added through the real domain.
-  const seed = await Vault.open({ ...deps, ids: new SequentialIds(500) });
-  for (let n = 0; n < count; n++) await seed.addCopy({ printingId: sol.id, attributes: nm });
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
-      }}
-    >
-      <AccountContext
-        value={{
-          pendingChanges: () => Promise.resolve(0),
-          signOut: jest.fn(() => Promise.resolve()),
-        }}
-      >
-        <VaultProvider
-          services={Promise.resolve({
-            deps,
-            onExternalChange: () => () => undefined,
-            onRefused: () => () => undefined,
-            catalogStatus: readyCatalog,
-            device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
-            close: () => {},
-          })}
-          loading={<Text>Loading</Text>}
-          failed={<Text>Could not open</Text>}
-        >
-          <VaultScreen />
-        </VaultProvider>
-      </AccountContext>
-    </SafeAreaProvider>,
-  );
+  const { store } = await renderApp({
+    seed: async (vault) => {
+      for (let n = 0; n < count; n++) await vault.addCopy({ printingId: sol.id, attributes: nm });
+    },
+  });
   return store;
 }
 
 async function createBinder(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.press(await screen.findByRole("button", { name: "New binder or box" }));
+  await user.press(await screen.findByRole("link", { name: "New binder or box" }));
   await user.type(await screen.findByLabelText("Name"), name);
   await user.press(screen.getByRole("button", { name: "Create" }));
-  await screen.findByRole("button", { name: `Open binder ${name}` });
+  await screen.findByRole("link", { name: `Open binder ${name}` });
+  await go(user, "Add cards");
 }
 
 describe("binders, boxes and moving cards", () => {
@@ -83,7 +33,7 @@ describe("binders, boxes and moving cards", () => {
     await user.press(await screen.findByRole("button", { name: "Page 1, row 2, column 3: empty" }));
 
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
-    await user.press(screen.getByRole("button", { name: "Open binder Rares" }));
+    await user.press(screen.getByRole("link", { name: "Open binder Rares" }));
     expect(
       await screen.findByRole("button", { name: "Page 1, row 2, column 3: Sol Ring" }),
     ).toBeOnTheScreen();
@@ -114,23 +64,28 @@ describe("binders, boxes and moving cards", () => {
   it("creates a box with the colour sections and files a card into one", async () => {
     const user = userEvent.setup();
     await renderWithCards(1);
-    await user.press(await screen.findByRole("button", { name: "New binder or box" }));
+    await user.press(await screen.findByRole("link", { name: "New binder or box" }));
     await user.press(screen.getByRole("button", { name: "Box" }));
     await user.type(screen.getByLabelText("Name"), "Bulk");
     expect(
       screen.getByText("White, Blue, Black, Red, Green, Colourless, Multicolour"),
     ).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Create" }));
+    await screen.findByText("Blue · 0");
 
+    await go(user, "Add cards");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Bulk" }));
     await user.press(await screen.findByRole("button", { name: "Into Bulk, Blue" }));
 
-    await user.press(await screen.findByRole("button", { name: "Open box Bulk" }));
+    await user.press(await screen.findByRole("link", { name: "Open box Bulk" }));
     const blue = await screen.findByText("Blue · 1");
     expect(blue).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Open Sol Ring in Bulk, Blue" })).toBeOnTheScreen();
-    expect(within(screen.getByLabelText("Unfiled: 0 cards")).getByText("0")).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(
+      within(await screen.findByLabelText("Unfiled: 0 cards")).getByText("0"),
+    ).toBeOnTheScreen();
   });
 });
 
@@ -165,7 +120,7 @@ describe("taking out a card added by mistake (tracer 7a)", () => {
     await createBinder(user, "Rares");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Page 1, row 1, column 2: empty" }));
-    await user.press(await screen.findByRole("button", { name: "Open binder Rares" }));
+    await user.press(await screen.findByRole("link", { name: "Open binder Rares" }));
     await user.press(
       await screen.findByRole("button", { name: "Page 1, row 1, column 2: Sol Ring" }),
     );
@@ -176,7 +131,8 @@ describe("taking out a card added by mistake (tracer 7a)", () => {
     expect(
       await screen.findByRole("button", { name: "Page 1, row 1, column 2: empty" }),
     ).toBeOnTheScreen();
-    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
   });
 
   it("dismisses the notice without undoing", async () => {
@@ -305,7 +261,7 @@ async function createDeck(
   name: string,
   kind: "Built" | "List" = "Built",
 ) {
-  await user.press(await screen.findByRole("button", { name: "New deck" }));
+  await user.press(await screen.findByRole("link", { name: "New deck" }));
   expect(screen.queryByRole("button", { name: `${kind} deck` })).toBeNull(); // the format comes first
   await user.press(screen.getByRole("button", { name: format }));
   expect(screen.queryByLabelText("Deck name")).toBeNull(); // then built or list
@@ -326,7 +282,7 @@ describe("built decks (tracer 8)", () => {
     const add = { name: "Add Sol Ring from Unfiled to Burn" };
     await user.press(screen.getByRole("button", add));
     expect(await screen.findByText("Modern · 1/60")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    expect(await screen.findByText(/^Unfiled$/)).toBeOnTheScreen();
     await user.press(screen.getByRole("button", add));
     expect(await screen.findByText("Modern · 2/60")).toBeOnTheScreen();
     expect(screen.getByText("You own no other cards matching “sol”.")).toBeOnTheScreen();
@@ -338,17 +294,20 @@ describe("built decks (tracer 8)", () => {
     const user = userEvent.setup();
     await renderWithCards(1);
     await createDeck(user, "Commander", "Azula");
+    await go(user, "Add cards");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Into deck Azula" }));
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    await go(user, "Open deck Azula");
     expect(await screen.findByText("Commander · 1/99")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
 
     await user.press(screen.getByRole("button", { name: "Open Sol Ring in Azula" }));
     expect(screen.getByText("Now: Azula")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Into deck Azula" })).toBeNull();
     await user.press(screen.getByRole("button", { name: "Unfiled" }));
     expect(await screen.findByText("No cards in this deck yet.")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
   });
 
   it("shows a plain count for a casual deck", async () => {
@@ -499,16 +458,15 @@ describe("list decks (tracer 8c)", () => {
     expect(await screen.findByText("Lightning Bolt ×2")).toBeOnTheScreen();
     expect(screen.getByText("You have no other copy of it.")).toBeOnTheScreen();
     expect(screen.getByText("In Unfiled")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Open deck Goblins" })).toHaveTextContent(
-      "Goblins · 3",
-    );
+    expect(screen.getByRole("link", { name: "Open deck Goblins" })).toHaveTextContent("Goblins0/3");
 
     await user.press(
       screen.getByRole("button", { name: "Bring Sol Ring from Unfiled into Goblins" }),
     );
     expect(await screen.findByText("Commander · 3/99 · 2 missing")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Open Sol Ring in Goblins" })).toBeOnTheScreen();
-    expect(screen.getByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
 
     const events = await store.readAll();
     expect(events.find((e) => e.type === "deck.created")).toMatchObject({ deckKind: "list" });
@@ -530,7 +488,6 @@ describe("list decks (tracer 8c)", () => {
     await createDeck(user, "Casual", "Goblins", "List");
     await list(user, toList, "Sol", "Add Sol Ring (CMM) to Goblins");
     expect(await screen.findByText("In Rares, page 1, row 2, column 3")).toBeOnTheScreen();
-    await user.press(screen.getByRole("button", { name: "Close deck Goblins" }));
 
     await createDeck(user, "Casual", "Azula");
     await user.type(await screen.findByLabelText("Search cards you own"), "sol");
@@ -539,7 +496,7 @@ describe("list decks (tracer 8c)", () => {
         name: "Add Sol Ring from Rares, page 1, row 2, column 3 to Azula",
       }),
     );
-    await user.press(screen.getByRole("button", { name: "Open deck Goblins" }));
+    await user.press(screen.getByRole("link", { name: "Open deck Goblins" }));
     expect(await screen.findByText("In deck Azula")).toBeOnTheScreen();
     await user.press(
       screen.getByRole("button", { name: "Bring Sol Ring from deck Azula into Goblins" }),
@@ -591,8 +548,10 @@ describe("list decks (tracer 8c)", () => {
     const user = userEvent.setup();
     await renderWithCards(1);
     await createDeck(user, "Commander", "Goblins", "List");
+    await go(user, "Add cards");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Into deck Goblins" }));
+    await go(user, "Open deck Goblins");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Goblins" }));
     expect(screen.getByText("Now: Goblins")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Make Sol Ring the commander" })).toBeNull();

@@ -66,7 +66,7 @@ shaped like expo-sqlite's async API, so its tests run on Node's built-in
 protocol's zod schemas; client-callable functions only through `convex/lib/functions.ts`;
 tests with convex-test), `packages/export-csv` (collection export formats: plain CSV, Moxfield, ManaBox; platform-free, the app saves the file through `src/save-file.web.ts`), `packages/import-cards` (reads deck lists and Moxfield/ManaBox collection CSVs, matches their cards and works out what is new; platform-free, the app picks the file through `src/pick-file.web.ts`), `packages/sync-convex` (`ConvexSyncTransport`: the client side of sync; its contract suite runs against the real backend functions through convex-test), `packages/store-tabs` (`TabSharedEventStore`: on the web one
 tab owns the database and serves the other tabs, which refresh on every
-append), `apps/mobile` (Expo app; `src/composition.ts` is the composition
+append), `apps/mobile` (Expo app; one file per screen address in `app/`, screens in `src/screens`, navigation in `src/shell`; `src/composition.ts` is the composition
 root for phones, `src/composition.web.ts` for the web build). Use only expo-sqlite's async API: on the web its sync API needs
 cross-origin isolation headers the Expo dev server does not send. Packages export their TypeScript sources directly (no build step);
 `tsc -b` only typechecks. The app reads `EXPO_PUBLIC_CONVEX_URL` from `apps/mobile/.env.local`

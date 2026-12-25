@@ -5,7 +5,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { formatMoney, parseEuros } from "../../money.ts";
 import { useVault } from "../../vault-context.tsx";
-import { CardSearch, NEW_COPY } from "../CardSearch.tsx";
+import { NEW_COPY } from "../../shell/session.tsx";
+import { CardSearch } from "../CardSearch.tsx";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "./ui.tsx";
 
 /** The ways a card leaves the collection, as the card panel offers them (decision mtg-i1y.80). */

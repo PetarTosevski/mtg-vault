@@ -2,8 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-
-const unfiled = (page: Page) => page.getByLabel(/^Unfiled: \d+ cards?$/);
+import { createDeck, expectUnfiled, go } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -16,25 +15,22 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
   page,
 }) => {
   await signIn(page, newEmail());
+  await go(page, "Add cards");
   const search = page.getByLabel("Search cards", { exact: true });
   await search.fill("Sol Ring");
   await page.getByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }).click();
-  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 1 card");
+  await expectUnfiled(page, 1);
   await search.fill("Lightning Bolt");
   await page.getByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }).click();
-  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 2 cards");
+  await expectUnfiled(page, 2);
   await page.getByRole("button", { name: "Change what new cards are" }).click();
   await page.getByRole("button", { name: "New cards: Foil" }).click();
   await page.getByRole("button", { name: "Done choosing what new cards are" }).click();
   await expect(page.getByText("New cards: Foil · NM · English")).toBeVisible();
   await page.getByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }).click();
-  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 3 cards");
+  await expectUnfiled(page, 3);
 
-  await page.getByRole("button", { name: "New deck" }).click();
-  await page.getByRole("button", { name: "Casual", exact: true }).click();
-  await page.getByRole("button", { name: "List deck" }).click();
-  await page.getByLabel("Deck name").fill("Burn");
-  await page.getByRole("button", { name: "Create deck" }).click();
+  await createDeck(page, { name: "Burn", format: "Casual", kind: "List" });
   await expect(page.getByText("Casual · 0 cards")).toBeVisible();
   const list = page.getByLabel("Search all cards to list in Burn");
   await list.fill("Lightning Bolt");
@@ -68,8 +64,6 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
   await pulls.getByRole("button", { name: "Tick all" }).click();
   await pulls.getByRole("button", { name: "Move 1 ticked into the deck" }).click();
   await expect(page.getByText("Casual · 2 cards", { exact: true })).toBeVisible();
-  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 1 card");
-
   // The Bolt in the deck gives way to the other one, which goes back to Unfiled.
   await page.getByRole("button", { name: "Change the copy of Lightning Bolt in Burn" }).click();
   await page.getByRole("button", { name: /^Use the copy in Unfiled, LEA #161 · Non-foil/ }).click();
@@ -80,5 +74,6 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
     page.getByRole("button", { name: /^Use the copy in Unfiled, LEA #161 · Foil/ }),
   ).toBeVisible();
   await expect(page.getByText("Casual · 2 cards", { exact: true })).toBeVisible();
-  await expect(unfiled(page)).toHaveAccessibleName("Unfiled: 1 card");
+  await go(page, "Vault");
+  await expectUnfiled(page, 1);
 });

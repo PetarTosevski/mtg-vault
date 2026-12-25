@@ -12,7 +12,7 @@ import { colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
-import { Button, ErrorText, Heading, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Muted, Panel, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
@@ -181,7 +181,6 @@ export function ListDeckView(props: DeckViewProps) {
 
   return (
     <Panel>
-      <Heading>{deck.name}</Heading>
       <Muted>List deck: cards you don't have in it show as missing.</Muted>
       <DeckExport deck={deck} entries={entries} />
       {hasSlots(deck.format) ? (
@@ -297,10 +296,7 @@ export function ListDeckView(props: DeckViewProps) {
           pick: (printing) => listCard(printing, "side"),
         }}
       />
-      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onClose} />
-      <Row>
-        <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />
-      </Row>
+      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onDeleted} />
     </Panel>
   );
 }

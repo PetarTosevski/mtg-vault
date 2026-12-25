@@ -6,16 +6,11 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
 import { formatMoney } from "../money.ts";
 import { deviceRegion } from "../region";
+import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
 import { Button, Muted, Row } from "./places/ui.tsx";
-
-/**
- * The details a new copy gets unless the user chose others for this session:
- * near mint, non-foil, English. Cards received in a trade always get these.
- */
-export const NEW_COPY: CopyAttributes = { finish: "nonfoil", condition: "NM", language: "en" };
 
 /** Where a found card goes instead of Unfiled: e.g. the list of cards received in a trade. */
 export interface SearchTarget {
@@ -43,7 +38,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const latestQuery = useRef("");
   const [source] = useState(() => priceSourceFor(deviceRegion()));
   // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
-  const [defaults, setDefaults] = useState<CopyAttributes>(NEW_COPY);
+  const { newCopy: defaults, setNewCopy: setDefaults } = useSession();
 
   async function search(text: string) {
     setQuery(text);

@@ -1,19 +1,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { Vault } from "@mtg/core";
-import type { VaultDeps } from "@mtg/core";
-import {
-  FixtureCatalog,
-  InMemoryEventStore,
-  ManualClock,
-  SequentialIds,
-  fixturePrintings,
-} from "@mtg/core/fakes";
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccountContext } from "../../account-context.tsx";
-import { VaultProvider } from "../../vault-context.tsx";
-import { VaultScreen } from "../VaultScreen.tsx";
+import type { Vault } from "@mtg/core";
+import { fixturePrintings } from "@mtg/core/fakes";
+import { screen, userEvent } from "@testing-library/react-native";
+import { go, renderApp } from "../../testing/render-app.tsx";
 
 const mockSaveTextFile = jest.fn<(name: string, mediaType: string, text: string) => void>();
 
@@ -27,46 +16,9 @@ jest.mock("../../save-file", () => ({
 const [sol, leaBolt, counterspell, , krenko, chandra, lurrus] = fixturePrintings;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
-/** The vault screen over a collection `seed` fills through the real domain first. */
 async function show(seed: (vault: Vault) => Promise<void>) {
   mockSaveTextFile.mockClear();
-  const deps: VaultDeps = {
-    store: new InMemoryEventStore(),
-    catalog: new FixtureCatalog(fixturePrintings),
-    clock: new ManualClock(),
-    ids: new SequentialIds(),
-  };
-  await seed(await Vault.open({ ...deps, ids: new SequentialIds(500) }));
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
-      }}
-    >
-      <AccountContext
-        value={{ pendingChanges: () => Promise.resolve(0), signOut: () => Promise.resolve() }}
-      >
-        <VaultProvider
-          services={Promise.resolve({
-            deps,
-            onExternalChange: () => () => undefined,
-            onRefused: () => () => undefined,
-            catalogStatus: {
-              current: () => ({ state: "ready", version: "fixture" }) as const,
-              onChange: () => () => undefined,
-            },
-            device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
-            close: () => {},
-          })}
-          loading={<Text>Loading</Text>}
-          failed={<Text>Could not open</Text>}
-        >
-          <VaultScreen />
-        </VaultProvider>
-      </AccountContext>
-    </SafeAreaProvider>,
-  );
+  await renderApp({ seed });
 }
 
 /** A commander deck "Krenko": Krenko leads two Sol Rings, a Lightning Bolt and a Counterspell. */
@@ -91,7 +43,7 @@ describe("deck views (tracer 8g)", () => {
   it("shows a deck as stacks by type, by mana value or as a list, and remembers the choice", async () => {
     const user = userEvent.setup();
     await show(krenkoDeck);
-    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Krenko" }));
 
     expect(await screen.findByRole("heading", { name: "Instants 2" })).toBeOnTheScreen();
     expect(screen.getByRole("heading", { name: "Artifacts 2" })).toBeOnTheScreen();
@@ -114,8 +66,8 @@ describe("deck views (tracer 8g)", () => {
     expect(screen.queryByRole("heading", { name: /^Mana value/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Open Counterspell in Krenko" })).toBeOnTheScreen();
 
-    await user.press(screen.getByRole("button", { name: "Close deck Krenko" }));
-    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+    await go(user, "Add cards");
+    await user.press(await screen.findByRole("link", { name: "Open deck Krenko" }));
     expect(await screen.findByRole("button", { name: "List" })).toBeSelected();
   });
 
@@ -127,7 +79,7 @@ describe("deck views (tracer 8g)", () => {
       await vault.listCard(deckId, sol!.id);
       await vault.listCard(deckId, leaBolt!.id);
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(await screen.findByRole("button", { name: "By mana value" }));
 
     expect(await screen.findByRole("heading", { name: "Mana value 1 2" })).toBeOnTheScreen();
@@ -168,7 +120,7 @@ describe("the pull list (tracer 8d)", () => {
   it("moves only the ticked copies into the deck, never one from another deck by itself", async () => {
     const user = userEvent.setup();
     await show(goblins);
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(await screen.findByRole("button", { name: "Build this deck · 2 to fetch" }));
 
     expect(
@@ -193,7 +145,7 @@ describe("the pull list (tracer 8d)", () => {
   it("changes the copy to fetch on the card itself, on the pull list too, and drops its tick", async () => {
     const user = userEvent.setup();
     await show(goblins);
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(await screen.findByRole("button", { name: "Build this deck · 2 to fetch" }));
     await user.press(screen.getByRole("button", { name: "Tick all" }));
 
@@ -217,7 +169,7 @@ describe("the pull list (tracer 8d)", () => {
   it("changes a copy already in the deck: the old one goes to Unfiled", async () => {
     const user = userEvent.setup();
     await show(goblins);
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(
       await screen.findByRole("button", { name: "Bring Sol Ring from Unfiled into Goblins" }),
     );
@@ -260,7 +212,7 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
   it("asks about cards that can't simply go back, and leaves a list deck behind", async () => {
     const user = userEvent.setup();
     await show(goblins);
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(await screen.findByRole("button", { name: "Take Goblins apart" }));
 
     expect(screen.getByText("To Rares, page 1, row 1, column 2")).toBeOnTheScreen();
@@ -278,7 +230,7 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
     expect(screen.getByText("In deck Azula, sideboard")).toBeOnTheScreen();
 
     // Azula has it beside the deck, not in it, until the user moves it in.
-    await user.press(screen.getByRole("button", { name: "Open deck Azula" }));
+    await user.press(screen.getByRole("link", { name: "Open deck Azula" }));
     expect(await screen.findByText("Modern · 0/60")).toBeOnTheScreen();
     expect(screen.getByRole("heading", { name: "Sideboard 1/15" })).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Open Lightning Bolt beside Azula" }));
@@ -291,14 +243,14 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
   it("deletes a deck after a warning, all its cards to Unfiled with one switch", async () => {
     const user = userEvent.setup();
     await show(goblins);
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     await user.press(await screen.findByRole("button", { name: "Delete deck Goblins" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/can't be brought back.*Its 3 cards stay/);
     await user.press(screen.getByRole("button", { name: "To Unfiled" }));
     expect(screen.queryByText("From Azula")).toBeNull();
     await user.press(screen.getByRole("button", { name: "Delete the deck" }));
     expect(await screen.findByRole("button", { name: "Unfiled: 3 cards" })).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Open deck Goblins" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open deck Goblins" })).toBeNull();
   });
 
   it("deletes an empty deck at once, but warns that a list is lost", async () => {
@@ -308,10 +260,10 @@ describe("taking a deck apart, and deleting it (tracer 8e)", () => {
       const burn = await vault.createDeck("Burn", "modern", "list");
       await vault.listCard(burn, leaBolt!.id);
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Empty" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Empty" }));
     await user.press(await screen.findByRole("button", { name: "Delete deck Empty" }));
-    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
-    expect(screen.queryByRole("button", { name: "Open deck Empty" })).toBeNull();
+    await user.press(await screen.findByRole("link", { name: "Open deck Burn" }));
+    expect(screen.queryByRole("link", { name: "Open deck Empty" })).toBeNull();
     await user.press(await screen.findByRole("button", { name: "Delete deck Burn" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Its list of 1 card is lost/);
     await user.press(screen.getByRole("button", { name: "Keep the deck" }));
@@ -331,7 +283,7 @@ describe("the other formats' checks (tracer 8f)", () => {
       });
       await vault.addCopy({ printingId: sol!.id, attributes: nm });
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Burn" }));
     await user.type(await screen.findByLabelText("Search cards you own"), "Sol");
     await user.press(screen.getByRole("button", { name: "Add to the sideboard" }));
     expect(screen.queryByText(/● Illegal/)).toBeNull();
@@ -355,7 +307,7 @@ describe("the other formats' checks (tracer 8f)", () => {
       const burn = await vault.createDeck("Old", "legacy", "list");
       await vault.listCard(burn, sol!.id);
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Goblins" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Goblins" }));
     expect(await screen.findByRole("heading", { name: "Maybe 1" })).toBeOnTheScreen();
     expect(screen.getByText("Commander · 1/99 · 1 missing")).toBeOnTheScreen();
     expect(screen.queryByText(/● Illegal/)).toBeNull();
@@ -370,7 +322,7 @@ describe("the other formats' checks (tracer 8f)", () => {
     );
     expect(await screen.findByRole("heading", { name: "Maybe 2" })).toBeOnTheScreen();
 
-    await user.press(screen.getByRole("button", { name: "Open deck Old" }));
+    await user.press(screen.getByRole("link", { name: "Open deck Old" }));
     expect(await screen.findByText("▲ Warning: banned in Legacy")).toBeOnTheScreen();
   });
 });
@@ -384,7 +336,7 @@ describe("faces, companions, slots and formats (tracer 8h)", () => {
       await vault.listCard(deckId, sol!.id);
       await vault.listCard(deckId, lurrus!.id, "side");
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Burn" }));
     expect(await screen.findByText("Companion: Lurrus of the Dream-Den")).toBeOnTheScreen();
     await user.press(await screen.findByRole("button", { name: "Choose the face of Burn" }));
     await user.press(screen.getByRole("button", { name: "Use Sol Ring as the face of Burn" }));
@@ -409,7 +361,7 @@ describe("faces, companions, slots and formats (tracer 8h)", () => {
           to: { kind: "deck", deckId, part: "main" },
         });
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Fire" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Fire" }));
     expect(await screen.findByText("Oathbreaker · 2/58")).toBeOnTheScreen();
     await user.press(
       await screen.findByRole("button", { name: "Open Chandra, Torch of Defiance in Fire" }),
@@ -440,7 +392,7 @@ describe("deck export (tracer 8g)", () => {
   it("downloads a deck as text, for Moxfield and Archidekt, or for Arena", async () => {
     const user = userEvent.setup();
     await show(krenkoDeck);
-    await user.press(await screen.findByRole("button", { name: "Open deck Krenko" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Krenko" }));
 
     await user.press(await screen.findByRole("button", { name: "Download Krenko as Text" }));
     expect(savedFile().name).toMatch(/^mtg-vault-krenko-text-\d{4}-\d{2}-\d{2}\.txt$/);
@@ -478,7 +430,7 @@ describe("deck export (tracer 8g)", () => {
       });
       for (let n = 0; n < 3; n++) await vault.listCard(deckId, leaBolt!.id);
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Burn" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Burn" }));
 
     await user.press(
       await screen.findByRole("button", { name: "Download Burn as Moxfield/Archidekt" }),
@@ -493,7 +445,7 @@ describe("deck export (tracer 8g)", () => {
     await show(async (vault) => {
       await vault.createDeck("Empty", "modern");
     });
-    await user.press(await screen.findByRole("button", { name: "Open deck Empty" }));
+    await user.press(await screen.findByRole("link", { name: "Open deck Empty" }));
     expect(await screen.findByText("No cards in this deck yet.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Download Empty as Text" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Stacks by type" })).toBeNull();

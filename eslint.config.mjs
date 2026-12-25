@@ -75,6 +75,7 @@ export default tseslint.config(
       "playwright/no-raw-locators": "error",
       "playwright/prefer-web-first-assertions": "error",
       "playwright/no-force-option": "error",
+      "playwright/expect-expect": ["error", { assertFunctionNames: ["expectUnfiled"] }],
     },
   },
   {

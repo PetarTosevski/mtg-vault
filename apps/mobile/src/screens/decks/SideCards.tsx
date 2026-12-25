@@ -17,7 +17,7 @@ export function SideCards(props: {
   if (props.count === 0) return null;
   return (
     <View style={styles.side}>
-      <Text role="heading" style={[styles.title, props.tooLarge && styles.tooLarge]}>
+      <Text role="heading" aria-level={3} style={[styles.title, props.tooLarge && styles.tooLarge]}>
         {`${sideCounter(props.deck.format, props.count)}${props.tooLarge ? " · ● Illegal: too many cards" : ""}`}
       </Text>
       {props.children}

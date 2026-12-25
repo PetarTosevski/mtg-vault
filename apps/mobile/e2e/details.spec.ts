@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
+import { expectUnfiled, go } from "./support/app.ts";
 
 test("new cards take the session's defaults, and a copy's edited details sync to every device (tracer C1)", async ({
   browser,
@@ -12,6 +13,7 @@ test("new cards take the session's defaults, and a copy's edited details sync to
   await signIn(laptop, email);
 
   // Defaults for this session, above the search: one tap on Add uses them.
+  await go(phone, "Add cards");
   await expect(phone.getByText("New cards: Non-foil · NM · English")).toBeVisible();
   await phone.getByRole("button", { name: "Change what new cards are" }).click();
   await phone.getByRole("button", { name: "New cards: Foil" }).click();
@@ -20,7 +22,7 @@ test("new cards take the session's defaults, and a copy's edited details sync to
   await expect(phone.getByText("New cards: Foil · LP · English")).toBeVisible();
   await phone.getByLabel("Search cards", { exact: true }).fill("Lightning Bolt");
   await phone.getByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }).click();
-  await expect(phone.getByLabel(/^Unfiled: \d+ cards?$/)).toHaveAccessibleName("Unfiled: 1 card");
+  await expectUnfiled(phone, 1);
 
   await phone.getByRole("button", { name: "Open Lightning Bolt in Unfiled" }).click();
   await expect(phone.getByText("LEA #161 · 1993 · Foil · LP · English")).toBeVisible();

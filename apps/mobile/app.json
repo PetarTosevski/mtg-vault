@@ -9,7 +9,7 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router"],
+    "plugins": [["expo-router", { "asyncRoutes": false }]],
     "experiments": {
       "typedRoutes": true
     },

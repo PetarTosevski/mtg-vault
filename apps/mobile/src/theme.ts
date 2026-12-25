@@ -2,6 +2,11 @@
 export const colors = {
   ground: "#0E0F13",
   surface: "#181A21",
+  /** The tab bar and sidebar. */
+  bar: "#121318",
+  barBorder: "#23252D",
+  /** A chosen segment or sidebar row. */
+  chosen: "#2A2D37",
   border: "#2C2F3A",
   text: "#EDEAE3",
   muted: "#A3A1A8",
@@ -21,3 +26,15 @@ export const fonts = {
   bodyMedium: "Inter_500Medium",
   bodySemibold: "Inter_600SemiBold",
 } as const;
+
+/** Card colours as small marks (canvas "Mobile · Collection home"), by their letter. */
+export const manaColors: Readonly<Record<string, { fill: string; text: string }>> = {
+  W: { fill: "#F4E9C4", text: "#2A2414" },
+  U: { fill: "#2F6FC0", text: "#FFFFFF" },
+  B: { fill: "#4A4150", text: "#EDEAE3" },
+  R: { fill: "#C23E24", text: "#FFFFFF" },
+  G: { fill: "#2A7D46", text: "#FFFFFF" },
+};
+
+/** From this window width on, the sidebar replaces the tab bar (canvas "Desktop · Collection"). */
+export const WIDE = 900;

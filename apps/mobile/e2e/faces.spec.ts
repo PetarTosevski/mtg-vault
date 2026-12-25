@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
+import { createDeck, openPlace } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -19,11 +20,7 @@ test("an Oathbreaker list deck fills its slots, changes format, gets a face and 
   await signIn(phone, email);
   await signIn(laptop, email);
 
-  await phone.getByRole("button", { name: "New deck" }).click();
-  await phone.getByRole("button", { name: "Oathbreaker", exact: true }).click();
-  await phone.getByRole("button", { name: "List deck" }).click();
-  await phone.getByLabel("Deck name").fill("Fire");
-  await phone.getByRole("button", { name: "Create deck" }).click();
+  await createDeck(phone, { name: "Fire", format: "Oathbreaker", kind: "List" });
   await expect(phone.getByText("Oathbreaker · 0/58")).toBeVisible();
 
   await phone.getByLabel("Search all cards for the Oathbreaker of Fire").fill("Chandra");
@@ -58,7 +55,7 @@ test("an Oathbreaker list deck fills its slots, changes format, gets a face and 
     .click();
   await expect(phone.getByRole("button", { name: "Change the face of Fire" })).toBeVisible();
 
-  await laptop.getByRole("button", { name: "Open deck Fire" }).click({ timeout: 15_000 });
+  await openPlace(laptop, "deck", "Fire");
   await expect(laptop.getByText("Vintage · 2/60 · 2 missing")).toBeVisible({ timeout: 15_000 });
   await expect(laptop.getByRole("button", { name: "Change the face of Fire" })).toBeVisible({
     timeout: 15_000,

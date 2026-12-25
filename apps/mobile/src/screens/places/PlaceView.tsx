@@ -1,9 +1,9 @@
-import type { CopyState, Vault } from "@mtg/core";
-import type { BinderId, BoxId, PrintingId } from "@mtg/protocol";
+import type { BoxState, CopyState, Vault } from "@mtg/core";
+import type { BinderId, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { View } from "react-native";
 import { PocketGrid } from "./PocketGrid.tsx";
-import { Button, Heading, Muted, Panel, Row } from "./ui.tsx";
+import { Button, Muted, Panel, Row } from "./ui.tsx";
 
 /** One binder, a page at a time: the pages you have filled, and one empty page after them. */
 export function BinderView(props: {
@@ -11,7 +11,6 @@ export function BinderView(props: {
   binderId: BinderId;
   nameOf: (id: PrintingId) => string;
   onOpen: (copy: CopyState) => void;
-  onClose: () => void;
 }) {
   const binder = props.vault.binders().find((b) => b.id === props.binderId);
   const lastPage = Math.max(1, props.vault.lastUsedPage(props.binderId) + 1);
@@ -19,7 +18,6 @@ export function BinderView(props: {
   if (!binder) return null;
   return (
     <Panel>
-      <Heading>{binder.name}</Heading>
       <Row>
         <Button
           label="Previous page"
@@ -44,9 +42,6 @@ export function BinderView(props: {
         }}
       />
       <Muted>Tap a card to move it or take it out.</Muted>
-      <Row>
-        <Button label="Close" onPress={props.onClose} />
-      </Row>
     </Panel>
   );
 }
@@ -54,17 +49,14 @@ export function BinderView(props: {
 /** One box, section by section in divider order (mtg-i1y.71). */
 export function BoxView(props: {
   vault: Vault;
-  boxId: BoxId;
+  box: BoxState;
   nameOf: (id: PrintingId) => string;
   onOpen: (copy: CopyState) => void;
-  onClose: () => void;
 }) {
-  const box = props.vault.boxes().find((b) => b.id === props.boxId);
-  if (!box) return null;
+  const { box } = props;
   const parts = box.sections.length === 0 ? [{ id: null, name: "In the box" }] : box.sections;
   return (
     <Panel>
-      <Heading>{box.name}</Heading>
       {parts.map((part) => {
         const cards = props.vault.copiesAt({ kind: "box", boxId: box.id, sectionId: part.id });
         return (
@@ -83,9 +75,6 @@ export function BoxView(props: {
           </View>
         );
       })}
-      <Row>
-        <Button label="Close" onPress={props.onClose} />
-      </Row>
     </Panel>
   );
 }

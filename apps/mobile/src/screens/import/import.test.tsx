@@ -1,19 +1,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { Vault } from "@mtg/core";
-import type { VaultDeps } from "@mtg/core";
-import {
-  FixtureCatalog,
-  InMemoryEventStore,
-  ManualClock,
-  SequentialIds,
-  fixturePrintings,
-} from "@mtg/core/fakes";
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccountContext } from "../../account-context.tsx";
-import { VaultProvider } from "../../vault-context.tsx";
-import { VaultScreen } from "../VaultScreen.tsx";
+import type { Vault } from "@mtg/core";
+import { fixturePrintings } from "@mtg/core/fakes";
+import { screen, userEvent } from "@testing-library/react-native";
+import { go, renderApp } from "../../testing/render-app.tsx";
 
 const mockPick = jest.fn<() => Promise<{ name: string; text: string } | null>>();
 jest.mock("../../pick-file", () => ({ canPickFiles: true, pickTextFile: () => mockPick() }));
@@ -21,49 +10,14 @@ jest.mock("../../pick-file", () => ({ canPickFiles: true, pickTextFile: () => mo
 const [sol, leaBolt] = fixturePrintings;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
 
-async function show(seed: (vault: Vault) => Promise<void> = () => Promise.resolve()) {
-  const deps: VaultDeps = {
-    store: new InMemoryEventStore(),
-    catalog: new FixtureCatalog(fixturePrintings),
-    clock: new ManualClock(),
-    ids: new SequentialIds(),
-  };
-  await seed(await Vault.open({ ...deps, ids: new SequentialIds(500) }));
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
-      }}
-    >
-      <AccountContext
-        value={{ pendingChanges: () => Promise.resolve(0), signOut: () => Promise.resolve() }}
-      >
-        <VaultProvider
-          services={Promise.resolve({
-            deps,
-            onExternalChange: () => () => undefined,
-            onRefused: () => () => undefined,
-            catalogStatus: {
-              current: () => ({ state: "ready", version: "fixture" }) as const,
-              onChange: () => () => undefined,
-            },
-            device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
-            close: () => {},
-          })}
-          loading={<Text>Loading</Text>}
-          failed={<Text>Could not open</Text>}
-        >
-          <VaultScreen />
-        </VaultProvider>
-      </AccountContext>
-    </SafeAreaProvider>,
-  );
+async function show(seed?: (vault: Vault) => Promise<void>) {
+  await renderApp({ at: "/import", ...(seed ? { seed } : {}) });
   await screen.findByRole("button", { name: "Choose a file" });
 }
 
 /** Picks a file with this text, as the browser's dialog would hand it over. */
 async function open(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await go(user, "Import a list");
   mockPick.mockResolvedValueOnce({ name: "list.txt", text });
   await user.press(await screen.findByRole("button", { name: "Choose a file" }));
 }
@@ -95,7 +49,8 @@ describe("importing a deck (tracer I2)", () => {
     await press(user, "Yes, all of them are in my vault");
     await press(user, "Import the deck");
     expect(await screen.findByText("Vintage · 4/60 · 4 missing")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
   });
 
   it("makes a built deck of new cards, and sending the list again adds only the difference", async () => {
@@ -106,7 +61,8 @@ describe("importing a deck (tracer I2)", () => {
     await press(user, "No, they are new cards");
     await press(user, "Import the deck");
     expect(await screen.findByText("Vintage · 4/60")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
 
     await open(user, `${LIST}2 Counterspell\n`);
     await user.type(await screen.findByLabelText("Name of the imported deck"), "burn");
@@ -135,7 +91,8 @@ describe("importing a deck (tracer I2)", () => {
     await user.press(screen.getByRole("checkbox", { name: "I just bought 2 Lightning Bolt" }));
     await press(user, "Import the deck");
     expect(await screen.findByText("Vintage · 4/60 · 1 missing")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Unfiled: 0 cards" })).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByRole("button", { name: "Unfiled: 0 cards" })).toBeOnTheScreen();
   });
 
   it("puts the commander in its slot, and leaves lines it cannot match for the user", async () => {
@@ -173,12 +130,14 @@ describe("importing a collection (tracer I2)", () => {
     expect(screen.getByText("A proxy isn't a card you own.")).toBeOnTheScreen();
     await press(user, "Add 3 cards to Unfiled");
     expect(await screen.findByText("Added 3 cards to Unfiled.")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Unfiled: 4 cards" })).toBeOnTheScreen();
+    await go(user, "Add cards");
+    expect(await screen.findByRole("button", { name: "Unfiled: 4 cards" })).toBeOnTheScreen();
 
     await open(user, CSV);
     expect(await screen.findByRole("button", { name: "Add 0 cards to Unfiled" })).toBeDisabled();
     await user.press(screen.getByRole("checkbox", { name: "Add every card as a new copy" }));
     await press(user, "Add 4 cards to Unfiled");
+    await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 8 cards" })).toBeOnTheScreen();
   });
 
@@ -189,6 +148,7 @@ describe("importing a collection (tracer I2)", () => {
     await press(user, "Read the list");
     await press(user, "Loose cards");
     await press(user, "Add 2 cards to Unfiled");
+    await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 2 cards" })).toBeOnTheScreen();
   });
 });

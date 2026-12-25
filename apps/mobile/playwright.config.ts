@@ -34,7 +34,7 @@ export default defineConfig({
     },
     {
       // `pnpm e2e` exports the build first; this only serves it.
-      command: `expo serve --port ${PORT}`,
+      command: `node ../../scripts/serve-web.mjs dist ${PORT}`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,

@@ -3,8 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-
-const unfiled = (page: Page) => page.getByLabel(/^Unfiled: \d+ cards?$/);
+import { expectUnfiled, go, openPlace } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -23,6 +22,7 @@ test("a collection file and a deck list import, and only the difference the seco
   await signIn(laptop, email);
 
   const openFile = async (text: string) => {
+    await go(phone, "Import a list");
     const choosing = phone.waitForEvent("filechooser");
     await phone.getByRole("button", { name: "Choose a file" }).click();
     const chooser = await choosing;
@@ -37,11 +37,14 @@ test("a collection file and a deck list import, and only the difference the seco
   await phone.getByRole("button", { name: "Line 3 is Sol Ring (CMM #410)" }).click();
   expect(await scan(phone)).toEqual([]);
   await phone.getByRole("button", { name: "Add 3 cards to Unfiled" }).click();
-  await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 3 cards");
+  await go(phone, "Vault");
+  await expectUnfiled(phone, 3);
   await openFile(csv(3));
   await phone.getByRole("button", { name: "Add 1 card to Unfiled" }).click();
-  await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 4 cards");
+  await go(phone, "Vault");
+  await expectUnfiled(phone, 4);
 
+  await go(phone, "Import a list");
   await phone
     .getByLabel("Paste a list")
     .fill("Deck\n4 Lightning Bolt\n1 Counterspell\n\nSideboard\n1 Sol Ring");
@@ -55,8 +58,9 @@ test("a collection file and a deck list import, and only the difference the seco
   await phone.getByRole("button", { name: "Import the deck" }).click();
   await expect(phone.getByText("Vintage · 5/60 · 1 missing")).toBeVisible();
   await expect(phone.getByRole("heading", { name: "Sideboard 1/15" })).toBeVisible();
-  await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 0 cards");
+  await go(phone, "Vault");
+  await expectUnfiled(phone, 0);
 
-  await laptop.getByRole("button", { name: "Open deck Burn" }).click({ timeout: 15_000 });
+  await openPlace(laptop, "deck", "Burn");
   await expect(laptop.getByText("Vintage · 5/60 · 1 missing")).toBeVisible({ timeout: 15_000 });
 });

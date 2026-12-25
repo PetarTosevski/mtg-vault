@@ -3,7 +3,7 @@ import { DeckFormat } from "@mtg/protocol";
 import type { DeckId, DeckKind } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
-import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Field, Muted, Panel, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES } from "./formats.ts";
 
 /** The two kinds of deck (decision mtg-i1y.28), as the user picks one. */
@@ -37,7 +37,6 @@ export function NewDeck(props: { onCreated: (id: DeckId) => void; onCancel: () =
 
   return (
     <Panel>
-      <Heading>New deck</Heading>
       <Muted>Format</Muted>
       <Row>
         {DeckFormat.options.map((option) => (

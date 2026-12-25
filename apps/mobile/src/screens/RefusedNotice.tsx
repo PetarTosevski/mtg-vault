@@ -1,6 +1,7 @@
 import type { RefusedChange, Vault } from "@mtg/core";
 import type { CopyId, DeckId, PrintingId } from "@mtg/protocol";
 import { StyleSheet, Text, View } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 import { colors, fonts } from "../theme.ts";
 import { useCardNames } from "../use-card-names.ts";
 import { useVault } from "../vault-context.tsx";
@@ -11,7 +12,7 @@ import { Button } from "./places/ui.tsx";
  * server refused them (tracer 5b; decision mtg-i1y.55: rejected events roll
  * back with a notice). Stays until dismissed.
  */
-export function RefusedNotice() {
+export function RefusedNotice({ style }: { style?: StyleProp<ViewStyle> }) {
   const { vault, refused, dismissRefused } = useVault();
   const copies = refused.flatMap(({ event }) => copiesOf(event));
   const nameOf = useCardNames(copies.flatMap((id) => printingOf(vault, id) ?? []));
@@ -23,7 +24,7 @@ export function RefusedNotice() {
   };
   const deckName = (id: DeckId) => vault.decks().find((deck) => deck.id === id)?.name ?? "a deck";
   return (
-    <View style={styles.notice}>
+    <View style={[styles.notice, style]}>
       {/* One alert text (title and lines), so a screen reader reads it whole; the button stays its own control. */}
       <Text role="alert" style={styles.line}>
         <Text style={styles.title}>

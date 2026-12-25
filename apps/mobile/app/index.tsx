@@ -1,3 +1,1 @@
-import { VaultScreen } from "../src/screens/VaultScreen.tsx";
-
-export default VaultScreen;
+export { HomeScreen as default } from "../src/screens/home/HomeScreen.tsx";

@@ -2,23 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-
-const unfiled = (page: Page) => page.getByLabel(/^Unfiled: \d+ cards?$/);
+import { createDeck, expectUnfiled, go, openPlace } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   return [...result.violations, ...result.incomplete].map((rule) => rule.id);
-}
-
-async function newBuiltDeck(page: Page, name: string) {
-  await page.getByRole("button", { name: "New deck" }).click();
-  await page.getByRole("button", { name: "Modern", exact: true }).click();
-  await page.getByRole("button", { name: "Built deck" }).click();
-  await page.getByLabel("Deck name").fill(name);
-  await page.getByRole("button", { name: "Create deck" }).click();
-  await expect(page.getByText("Modern · 0/60")).toBeVisible();
 }
 
 test("a deck is taken apart, its cards going back, and then deleted, on every device (tracer 8e)", async ({
@@ -30,15 +20,16 @@ test("a deck is taken apart, its cards going back, and then deleted, on every de
   await signIn(phone, email);
   await signIn(laptop, email);
 
+  await go(phone, "Add cards");
   await phone.getByLabel("Search cards", { exact: true }).fill("Sol Ring");
   await phone.getByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }).click();
-  await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 1 card");
+  await expectUnfiled(phone, 1);
   // Sol Ring goes into Azula first, then from there into Burn.
-  await newBuiltDeck(phone, "Azula");
+  await createDeck(phone, { name: "Azula", format: "Modern", kind: "Built" });
   await phone.getByLabel("Search cards you own").fill("Sol");
   await phone.getByRole("button", { name: "Add Sol Ring from Unfiled to Azula" }).click();
   await expect(phone.getByText("Modern · 1/60")).toBeVisible();
-  await newBuiltDeck(phone, "Burn");
+  await createDeck(phone, { name: "Burn", format: "Modern", kind: "Built" });
   await phone.getByLabel("Search cards you own").fill("Sol");
   await phone.getByRole("button", { name: "Add Sol Ring from Azula to Burn" }).click();
   await expect(phone.getByText("Modern · 1/60")).toBeVisible();
@@ -52,7 +43,7 @@ test("a deck is taken apart, its cards going back, and then deleted, on every de
   await expect(phone.getByText("Modern · 1/60 · 1 missing")).toBeVisible();
   await expect(phone.getByText("In deck Azula, sideboard")).toBeVisible();
 
-  await laptop.getByRole("button", { name: "Open deck Azula" }).click({ timeout: 15_000 });
+  await openPlace(laptop, "deck", "Azula");
   await expect(laptop.getByRole("heading", { name: "Sideboard 1/15" })).toBeVisible({
     timeout: 15_000,
   });
@@ -61,15 +52,15 @@ test("a deck is taken apart, its cards going back, and then deleted, on every de
   await expect(phone.getByRole("alert")).toContainText("Its list of 1 card is lost.");
   expect(await scan(phone)).toEqual([]);
   await phone.getByRole("button", { name: "Delete the deck" }).click();
-  await expect(phone.getByRole("button", { name: "Open deck Burn" })).toHaveCount(0);
-  await expect(laptop.getByRole("button", { name: "Open deck Burn" })).toHaveCount(0, {
+  await expect(phone.getByRole("link", { name: "Open deck Burn" })).toHaveCount(0);
+  await expect(laptop.getByRole("link", { name: "Open deck Burn" })).toHaveCount(0, {
     timeout: 15_000,
   });
 
   // Deleting Azula, with a card beside it, keeps the card.
   await laptop.getByRole("button", { name: "Delete deck Azula" }).click();
   await laptop.getByRole("button", { name: "Delete the deck" }).click();
-  await expect(unfiled(laptop)).toHaveAccessibleName("Unfiled: 1 card");
-  await expect(unfiled(phone)).toHaveAccessibleName("Unfiled: 1 card", { timeout: 15_000 });
-  await expect(phone.getByText("No decks yet.")).toBeVisible();
+  await expectUnfiled(laptop, 1);
+  await expectUnfiled(phone, 1);
+  await expect(phone.getByRole("link", { name: "Open deck Azula" })).toHaveCount(0);
 });

@@ -21,9 +21,13 @@ export function useSteadyPress(onPress: () => void, disabled: boolean) {
     if (!(view instanceof HTMLElement)) return;
     const button = view;
     let stop = () => {};
+    /** Lets clicks through again after a press handled here. */
+    let listen = () => {};
 
     const down = (pressed: PointerEvent) => {
       stop();
+      // A new press: its click is its own, not the last one's arriving late.
+      listen();
       if (pressed.button !== 0) return;
       const up = (released: PointerEvent) => {
         if (released.pointerId !== pressed.pointerId) return;
@@ -35,7 +39,12 @@ export function useSteadyPress(onPress: () => void, disabled: boolean) {
         if (!button.isConnected || latest.current.disabled) return;
         const swallow = (click: Event) => click.stopPropagation();
         button.addEventListener("click", swallow, { capture: true });
-        setTimeout(() => button.removeEventListener("click", swallow, true), LATE_CLICK_MS);
+        const timer = setTimeout(() => listen(), LATE_CLICK_MS);
+        listen = () => {
+          clearTimeout(timer);
+          button.removeEventListener("click", swallow, true);
+          listen = () => {};
+        };
         latest.current.onPress();
       };
       // The browser took the pointer over, to scroll: not a press.
@@ -51,6 +60,7 @@ export function useSteadyPress(onPress: () => void, disabled: boolean) {
     button.addEventListener("pointerdown", down);
     return () => {
       stop();
+      listen();
       button.removeEventListener("pointerdown", down);
     };
   }, []);

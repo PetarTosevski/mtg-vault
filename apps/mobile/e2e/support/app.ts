@@ -1,0 +1,84 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+/*
+ * Getting around the app in tests, the way a person does at either width: by
+ * the sidebar on a wide window, by the tab bar (and a deck's way back) on a
+ * phone.
+ */
+
+/** From this width on the app has its sidebar (theme.ts, WIDE). */
+const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 900;
+
+/** Opens one of the main screens. */
+export async function go(page: Page, to: "Vault" | "Add cards" | "Import a list" | "Me") {
+  if (!isWide(page)) {
+    // A deck has the phone's screen to itself: back out of it first.
+    const back = page.getByRole("link", { name: "Back to the vault" });
+    const tabs = page.getByRole("navigation", { name: "Main" });
+    await expect(back.or(tabs).first()).toBeVisible({ timeout: 15_000 });
+    if (!(await tabs.isVisible())) await back.click();
+    if (to === "Import a list") await go(page, "Add cards");
+  }
+  await page.getByRole("link", { name: to, exact: true }).click();
+}
+
+/** Opens a deck, binder or box from the vault. */
+export async function openPlace(page: Page, kind: "deck" | "binder" | "box", name: string) {
+  if (!isWide(page)) {
+    await go(page, "Vault");
+    const tab = { deck: /^Decks/, binder: /^Binders/, box: /^Bulk/ }[kind];
+    await page.getByRole("tab", { name: tab }).click();
+  }
+  await page
+    .getByRole("link", { name: `Open ${kind} ${name}`, exact: true })
+    .click({ timeout: 15_000 });
+}
+
+/** Opens the form for a new deck, or a new binder or box. */
+export async function startNew(page: Page, what: "New deck" | "New binder or box") {
+  if (!isWide(page)) {
+    await go(page, "Vault");
+    await page.getByRole("button", { name: "Add a deck, binder or box" }).click();
+  }
+  await page.getByRole("link", { name: what }).click();
+}
+
+export async function createBinder(page: Page, name: string) {
+  await startNew(page, "New binder or box");
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+export async function createDeck(
+  page: Page,
+  deck: { name: string; format: string; kind: "Built" | "List" },
+) {
+  await startNew(page, "New deck");
+  await page.getByRole("button", { name: deck.format, exact: true }).click();
+  await page.getByRole("button", { name: `${deck.kind} deck` }).click();
+  await page.getByLabel("Deck name").fill(deck.name);
+  await page.getByRole("button", { name: "Create deck" }).click();
+  await expect(page.getByRole("heading", { name: deck.name })).toBeVisible();
+}
+
+const cards = (count: number) => `Unfiled: ${count} ${count === 1 ? "card" : "cards"}`;
+
+/** The Unfiled pile, on the screens that show it. */
+const unfiled = (page: Page) => page.getByLabel(/^Unfiled: \d+ cards?$/);
+
+/** Checks how many cards are in Unfiled, on the screen that is open. */
+export const expectUnfiled = (page: Page, count: number) =>
+  expect(unfiled(page)).toHaveAccessibleName(cards(count), { timeout: 15_000 });
+
+/** Adds a card to Unfiled by search, and waits until it has landed. */
+export async function addCard(page: Page, query: string, printing: string, nowUnfiled: number) {
+  await go(page, "Add cards");
+  await page.getByLabel("Search cards", { exact: true }).fill(query);
+  await page.getByRole("button", { name: `Add ${printing} to Unfiled` }).click();
+  await expectUnfiled(page, nowUnfiled);
+}
+
+export const addSolRing = (page: Page, nowUnfiled = 1) =>
+  addCard(page, "Sol Ring", "Sol Ring (CMM)", nowUnfiled);

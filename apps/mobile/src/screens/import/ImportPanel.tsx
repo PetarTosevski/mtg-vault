@@ -4,7 +4,7 @@ import type { CardPrinting, DeckId } from "@mtg/protocol";
 import { useState } from "react";
 import { canPickFiles, pickTextFile } from "../../pick-file";
 import { useVault } from "../../vault-context.tsx";
-import { Button, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, Field, Muted, Panel, Row } from "../places/ui.tsx";
 import { CollectionImport } from "./CollectionImport.tsx";
 import { DeckImport } from "./DeckImport.tsx";
 import { Review } from "./Review.tsx";
@@ -58,7 +58,6 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
   if (!preview)
     return (
       <Panel>
-        <Heading>Import cards or a deck</Heading>
         <Muted>
           {ready
             ? "A deck list, or a collection CSV from Moxfield or ManaBox. You see what's in it before anything is added."
@@ -91,7 +90,6 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
   const cards = matched.reduce((sum, { row }) => sum + row.count, 0);
   return (
     <Panel>
-      <Heading>Import cards or a deck</Heading>
       <Muted>{`${read.format}: ${cards} ${cards === 1 ? "card" : "cards"} found.`}</Muted>
       {read.kind === "deck" ? (
         <Row>

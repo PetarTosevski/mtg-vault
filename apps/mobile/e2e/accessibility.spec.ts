@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
+import { go } from "./support/app.ts";
 
 // Rule U2: no axe violations (WCAG 2.2 A and AA) in the states a person sees.
 // "Incomplete" results (axe could not decide) fail too: each needs a fix or a
@@ -26,6 +27,7 @@ test("sign-in and the vault screen have no accessibility violations", async ({ p
   await expect(unfiled).toHaveAccessibleName("Unfiled: 0 cards");
   expect(await scan()).toEqual([]);
 
+  await go(page, "Add cards");
   await page.getByLabel("Search cards").fill("Sol Ring");
   await page.getByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" }).click();
   await expect(unfiled).toHaveAccessibleName("Unfiled: 1 card");

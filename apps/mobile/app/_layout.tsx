@@ -1,4 +1,3 @@
-import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
@@ -7,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountGate } from "../src/account-gate.tsx";
 import { tokenStorage } from "../src/auth/token-storage";
 import { config } from "../src/config.ts";
+import { Shell } from "../src/shell/Shell.tsx";
 import { colors, fonts } from "../src/theme.ts";
 import { useNightVaultFonts } from "../src/use-night-vault-fonts.ts";
 
@@ -50,9 +50,7 @@ export default function RootLayout() {
             </View>
           }
         >
-          <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}
-          />
+          <Shell />
         </AccountGate>
       </ConvexAuthProvider>
     </SafeAreaProvider>

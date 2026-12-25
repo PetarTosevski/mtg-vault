@@ -1,0 +1,149 @@
+import type { Vault } from "@mtg/core";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { StyleSheet } from "react-native";
+import { ScreenHeader } from "../shell/ScreenHeader.tsx";
+import { useSession } from "../shell/session.tsx";
+import { colors, fonts } from "../theme.ts";
+import { useVault } from "../vault-context.tsx";
+import { DeckView } from "./decks/DeckView.tsx";
+import { FIRST_LAYOUT } from "./decks/layouts.tsx";
+import { NewDeck } from "./decks/NewDeck.tsx";
+import { DeckList, HolderList } from "./home/PlaceLists.tsx";
+import { NewPlace } from "./places/NewPlace.tsx";
+import { BinderView, BoxView } from "./places/PlaceView.tsx";
+import { Heading, Muted } from "./places/ui.tsx";
+
+const HOME = { href: "/", name: "Back to the vault" } as const;
+
+export function BuildScreen() {
+  return (
+    <>
+      <ScreenHeader title="Build">
+        <Link href="/new/deck" style={styles.link}>
+          New deck
+        </Link>
+      </ScreenHeader>
+      <DeckList />
+    </>
+  );
+}
+
+export function BindersScreen() {
+  return (
+    <>
+      <ScreenHeader title="Binders and bulk">
+        <Link href="/new/place" style={styles.link}>
+          New binder or box
+        </Link>
+      </ScreenHeader>
+      <HolderList kind="binder" />
+      <Heading>Bulk</Heading>
+      <HolderList kind="box" />
+    </>
+  );
+}
+
+export function NewDeckScreen() {
+  const router = useRouter();
+  return (
+    <>
+      <ScreenHeader title="New deck" back={HOME} />
+      <NewDeck
+        onCreated={(id) => router.replace(`/deck/${id}`)}
+        onCancel={() => router.replace("/")}
+      />
+    </>
+  );
+}
+
+export function NewPlaceScreen() {
+  const router = useRouter();
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  return (
+    <>
+      <ScreenHeader title="New binder or box" back={HOME} />
+      <NewPlace
+        first={kind === "box" ? "box" : "binder"}
+        onCreated={(made) => router.replace(`/${made.kind}/${made.id}`)}
+        onCancel={() => router.replace("/")}
+      />
+    </>
+  );
+}
+
+/** The place an address names, among those in the vault; undefined for a deleted or mistyped one. */
+function useNamed<T extends { readonly id: string }>(all: (vault: Vault) => readonly T[]) {
+  const { vault } = useVault();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return all(vault).find((place) => place.id === id);
+}
+
+export function DeckScreen() {
+  const router = useRouter();
+  const deck = useNamed((vault) => vault.decks());
+  const { nameOf, setOpened, layouts, setLayout } = useSession();
+  if (!deck) return <NotHere what="deck" />;
+  return (
+    <>
+      <ScreenHeader title={deck.name} back={HOME} />
+      <DeckView
+        key={deck.id}
+        deck={deck}
+        nameOf={nameOf}
+        onOpen={setOpened}
+        onDeleted={() => router.replace("/")}
+        layout={layouts.get(deck.id) ?? FIRST_LAYOUT}
+        onLayout={(layout) => setLayout(deck.id, layout)}
+      />
+    </>
+  );
+}
+
+export function BinderScreen() {
+  const binder = useNamed((vault) => vault.binders());
+  const { vault } = useVault();
+  const { nameOf, setOpened } = useSession();
+  if (!binder) return <NotHere what="binder" />;
+  return (
+    <>
+      <ScreenHeader title={binder.name} detail="9 pockets a page" back={HOME} />
+      <BinderView
+        key={binder.id}
+        vault={vault}
+        binderId={binder.id}
+        nameOf={nameOf}
+        onOpen={setOpened}
+      />
+    </>
+  );
+}
+
+export function BoxScreen() {
+  const box = useNamed((vault) => vault.boxes());
+  const { vault } = useVault();
+  const { nameOf, setOpened } = useSession();
+  if (!box) return <NotHere what="box" />;
+  return (
+    <>
+      <ScreenHeader title={box.name} back={HOME} />
+      <BoxView vault={vault} box={box} nameOf={nameOf} onOpen={setOpened} />
+    </>
+  );
+}
+
+const NotHere = ({ what }: { what: string }) => (
+  <>
+    <ScreenHeader title="Not here" back={HOME} />
+    <Muted>{`That ${what} isn't in your vault. It may have been deleted.`}</Muted>
+  </>
+);
+
+const styles = StyleSheet.create({
+  link: {
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    fontFamily: fonts.bodySemibold,
+    fontSize: 14,
+    color: colors.accent,
+  },
+});

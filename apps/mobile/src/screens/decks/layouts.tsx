@@ -112,7 +112,7 @@ export function DeckCards<T>(props: {
   return groupCards(items, order, (item) => stackOf(props.rulesOf(item))).map(
     ({ group, cards }) => (
       <View key={group} style={styles.stack}>
-        <Text role="heading" style={styles.title}>
+        <Text role="heading" aria-level={3} style={styles.title}>
           {`${group} `}
           <Text style={styles.count}>
             {cards.reduce((sum, item) => sum + props.countOf(item), 0)}

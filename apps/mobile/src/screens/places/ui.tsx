@@ -10,7 +10,7 @@ export function Panel({ children }: { children: ReactNode }) {
 
 export function Heading({ children }: { children: string }) {
   return (
-    <Text role="heading" style={styles.heading}>
+    <Text role="heading" aria-level={2} style={styles.heading}>
       {children}
     </Text>
   );

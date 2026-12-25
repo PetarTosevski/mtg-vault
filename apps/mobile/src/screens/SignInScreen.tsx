@@ -45,7 +45,7 @@ export function SignInScreen({ actions }: { actions: SignInActions }) {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.panel}>
-        <Text role="heading" style={styles.title}>
+        <Text role="heading" aria-level={1} style={styles.title}>
           MTG Vault
         </Text>
         {step === "email" ? (

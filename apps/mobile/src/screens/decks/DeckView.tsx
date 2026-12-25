@@ -9,7 +9,7 @@ import { useCardRules } from "../../use-card-rules.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
-import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Field, Muted, Panel, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
@@ -37,7 +37,7 @@ export interface DeckViewProps {
   deck: DeckState;
   nameOf: (id: PrintingId) => string;
   onOpen: (copy: CopyState) => void;
-  onClose: () => void;
+  onDeleted: () => void;
   /** The view the deck is shown in (tracer 8g): kept by the screen while the app is open. */
   layout: DeckLayout;
   onLayout: (layout: DeckLayout) => void;
@@ -85,7 +85,6 @@ function BuiltDeckView(props: DeckViewProps) {
   ];
   return (
     <Panel>
-      <Heading>{deck.name}</Heading>
       <DeckExport deck={deck} entries={entries} />
       {hasSlots(deck.format) ? (
         <View style={styles.face}>
@@ -154,10 +153,7 @@ function BuiltDeckView(props: DeckViewProps) {
         ))}
       </SideCards>
       <OwnedSearch deck={deck} nameOf={nameOf} />
-      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onClose} />
-      <Row>
-        <Button label="Close" name={`Close deck ${deck.name}`} onPress={props.onClose} />
-      </Row>
+      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onDeleted} />
     </Panel>
   );
 }

@@ -1,19 +1,9 @@
-import { describe, expect, it, jest } from "@jest/globals";
-import type { VaultDeps } from "@mtg/core";
-import {
-  FixtureCatalog,
-  InMemoryEventStore,
-  ManualClock,
-  SequentialIds,
-  fixturePrintings,
-} from "@mtg/core/fakes";
+import { describe, expect, it } from "@jest/globals";
+import type { EventStore } from "@mtg/core";
+import { fixturePrintings } from "@mtg/core/fakes";
 import { VaultEvent } from "@mtg/protocol";
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccountContext } from "../../account-context.tsx";
-import { VaultProvider } from "../../vault-context.tsx";
-import { VaultScreen } from "../VaultScreen.tsx";
+import { screen, userEvent } from "@testing-library/react-native";
+import { renderApp } from "../../testing/render-app.tsx";
 
 const [sol, boltLea, , boltM10] = fixturePrintings as [
   (typeof fixturePrintings)[number],
@@ -23,50 +13,10 @@ const [sol, boltLea, , boltM10] = fixturePrintings as [
 ];
 
 async function renderScreen() {
-  const store = new InMemoryEventStore();
-  const deps: VaultDeps = {
-    store,
-    catalog: new FixtureCatalog(fixturePrintings),
-    clock: new ManualClock(),
-    ids: new SequentialIds(),
-  };
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
-      }}
-    >
-      <AccountContext
-        value={{
-          pendingChanges: () => Promise.resolve(0),
-          signOut: jest.fn(() => Promise.resolve()),
-        }}
-      >
-        <VaultProvider
-          services={Promise.resolve({
-            deps,
-            onExternalChange: () => () => undefined,
-            onRefused: () => () => undefined,
-            catalogStatus: {
-              current: () => ({ state: "ready", version: "fixture" }) as const,
-              onChange: () => () => undefined,
-            },
-            device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
-            close: () => {},
-          })}
-          loading={<Text>Loading</Text>}
-          failed={<Text>Could not open</Text>}
-        >
-          <VaultScreen />
-        </VaultProvider>
-      </AccountContext>
-    </SafeAreaProvider>,
-  );
-  return store;
+  return (await renderApp()).store;
 }
 
-const events = async (store: InMemoryEventStore) =>
+const events = async (store: EventStore) =>
   (await store.readAll()).map((event) => VaultEvent.parse(event));
 
 async function addCard(user: ReturnType<typeof userEvent.setup>, query: string, button: string) {

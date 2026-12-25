@@ -1,14 +1,18 @@
 import { COLOUR_SECTIONS, isVaultError } from "@mtg/core";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
-import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "./ui.tsx";
+import { Button, ErrorText, Field, Muted, Panel, Row } from "./ui.tsx";
 
 type Sections = "colours" | "none" | "own";
 
 /** Create a binder (3×3 pockets per page, no page limit) or a bulk box with its sections. */
-export function NewPlace({ onDone }: { onDone: () => void }) {
+export function NewPlace(props: {
+  first: "binder" | "box";
+  onCreated: (made: { kind: "binder" | "box"; id: string }) => void;
+  onCancel: () => void;
+}) {
   const { run } = useVault();
-  const [kind, setKind] = useState<"binder" | "box">("binder");
+  const [kind, setKind] = useState(props.first);
   const [name, setName] = useState("");
   const [sections, setSections] = useState<Sections>("colours");
   const [own, setOwn] = useState("");
@@ -17,8 +21,10 @@ export function NewPlace({ onDone }: { onDone: () => void }) {
   async function create() {
     setError(null);
     try {
-      if (kind === "binder") await run((v) => v.createBinder(name.trim()));
-      else {
+      if (kind === "binder") {
+        const id = await run((v) => v.createBinder(name.trim()));
+        props.onCreated({ kind, id });
+      } else {
         const names =
           sections === "colours"
             ? [...COLOUR_SECTIONS]
@@ -28,9 +34,9 @@ export function NewPlace({ onDone }: { onDone: () => void }) {
                   .split(",")
                   .map((s) => s.trim())
                   .filter((s) => s !== "");
-        await run((v) => v.createBox(name.trim(), names));
+        const id = await run((v) => v.createBox(name.trim(), names));
+        props.onCreated({ kind, id });
       }
-      onDone();
     } catch (e) {
       // Invalid names (empty, too long) are refused by the event schema.
       if (isVaultError(e)) setError(e.message);
@@ -40,7 +46,6 @@ export function NewPlace({ onDone }: { onDone: () => void }) {
 
   return (
     <Panel>
-      <Heading>{kind === "binder" ? "New binder" : "New box"}</Heading>
       <Row>
         <Button label="Binder" selected={kind === "binder"} onPress={() => setKind("binder")} />
         <Button label="Box" selected={kind === "box"} onPress={() => setKind("box")} />
@@ -91,7 +96,7 @@ export function NewPlace({ onDone }: { onDone: () => void }) {
           disabled={name.trim() === ""}
           onPress={() => void create()}
         />
-        <Button label="Cancel" onPress={onDone} />
+        <Button label="Cancel" onPress={props.onCancel} />
       </Row>
       <ErrorText>{error}</ErrorText>
     </Panel>
