@@ -336,4 +336,29 @@ describe("the app", () => {
     expect(await screen.findByText("Now: Unfiled")).toBeOnTheScreen();
     expect(screen.queryByText(/^Your copies/)).toBeNull();
   });
+
+  it("leads from a colour on a phone to its cards, and filters by any number of colours (tracer S2a)", async () => {
+    const user = userEvent.setup();
+    const [sol, bolt, counterspell] = fixturePrintings;
+    const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+    await renderApp({
+      at: "/",
+      width: 390,
+      seed: async (vault) => {
+        for (const printing of [sol!, bolt!, bolt!, counterspell!])
+          await vault.addCopy({ printingId: printing.id, attributes: nm });
+      },
+    });
+    await user.press(await screen.findByRole("link", { name: "Red, 2 cards" }));
+    expect(
+      await screen.findByRole("button", { name: "Lightning Bolt, 2 copies, Unfiled" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Counterspell/ })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Blue, 1 card" }));
+    expect(screen.getByRole("button", { name: /^Counterspell/ })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Sol Ring/ })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Red, 2 cards" }));
+    await user.press(screen.getByRole("button", { name: "Blue, 1 card" }));
+    expect(screen.getByRole("button", { name: /^Sol Ring/ })).toBeOnTheScreen();
+  });
 });

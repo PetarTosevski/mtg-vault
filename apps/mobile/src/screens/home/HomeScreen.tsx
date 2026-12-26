@@ -6,9 +6,12 @@ import { Icon } from "../../shell/icons.tsx";
 import { WIDE, colors, fonts } from "../../theme.ts";
 import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
+import { Heading, Muted } from "../places/ui.tsx";
 import { AllCards } from "./AllCards.tsx";
+import { ColourBar, ColourLinks } from "./Colours.tsx";
 import { DeckList, HolderList } from "./PlaceLists.tsx";
 import { FromTrade, Unfiled } from "./Unfiled.tsx";
+import { useColours } from "./use-colours.ts";
 
 type Kind = "decks" | "binders" | "boxes";
 
@@ -82,7 +85,12 @@ export function HomeScreen() {
       )}
       <Unfiled />
       <FromTrade />
-      {wide ? <AllCards /> : null}
+      {wide ? (
+        <>
+          <Heading>All cards</Heading>
+          <AllCards />
+        </>
+      ) : null}
     </>
   );
 }
@@ -91,6 +99,8 @@ export function HomeScreen() {
 function Stats() {
   const { vault } = useVault();
   const copies = vault.copies();
+  const wide = useWindowDimensions().width >= WIDE;
+  const { counts } = useColours();
   const printings = usePrintings(copies.map((copy) => copy.printingId));
   const unique = new Set(
     copies.map((copy) => printings?.get(copy.printingId)?.oracleId ?? copy.printingId),
@@ -102,13 +112,27 @@ function Stats() {
     { label: "in decks", value: inDecks },
   ];
   return (
-    <View role="group" aria-label="Your collection in figures" style={styles.stats}>
-      {figures.map(({ label, value }) => (
-        <View key={label} style={styles.figure}>
-          <Text style={styles.value}>{value.toLocaleString("en")}</Text>
-          <Text style={styles.label}>{label}</Text>
-        </View>
-      ))}
+    <View style={styles.summary}>
+      <View role="group" aria-label="Your collection in figures" style={styles.stats}>
+        {figures.map(({ label, value }) => (
+          <View key={label} style={styles.figure}>
+            <Text style={styles.value}>{value.toLocaleString("en")}</Text>
+            <Text style={styles.label}>{label}</Text>
+          </View>
+        ))}
+      </View>
+      {copies.length > 0 ? (
+        <>
+          <ColourBar counts={counts} />
+          {/* A wide window has the same choice above its grid of cards. */}
+          {wide ? null : (
+            <>
+              <Muted>By colour · tap to see them</Muted>
+              <ColourLinks counts={counts} />
+            </>
+          )}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -133,9 +157,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.text,
   },
-  stats: {
-    flexDirection: "row",
-    gap: 8,
+  stats: { flexDirection: "row", gap: 8 },
+  summary: {
+    gap: 12,
     padding: 16,
     borderRadius: 16,
     backgroundColor: colors.surface,

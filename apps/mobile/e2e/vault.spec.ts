@@ -112,6 +112,7 @@ test("every screen has no accessibility violations (tracer D1)", async ({ page }
   for (const address of [
     "/",
     "/add",
+    "/cards",
     "/binders",
     "/build",
     "/me",

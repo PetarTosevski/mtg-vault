@@ -15,6 +15,7 @@ export {
   type DeckCheck,
   type DeckSign,
 } from "./deck-check.ts";
+export { COLOUR_GROUPS, colourGroupOf, countColours, type ColourGroup } from "./colours.ts";
 export { DECK_RULES, hasPart, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
 export {
   DECK_LAYOUTS,

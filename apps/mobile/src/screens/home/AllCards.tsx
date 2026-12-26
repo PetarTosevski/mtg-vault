@@ -1,4 +1,5 @@
-import type { CopyState } from "@mtg/core";
+import { colourGroupOf } from "@mtg/core";
+import type { ColourGroup, CopyState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,35 +9,56 @@ import { colors, fonts } from "../../theme.ts";
 import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
-import { Button, Heading, Muted, Row } from "../places/ui.tsx";
+import { Button, Muted, Row } from "../places/ui.tsx";
+import { ColourFilter } from "./Colours.tsx";
+import { useColours } from "./use-colours.ts";
 
 /** Printings drawn at a time: a vault can hold thousands. */
 const STEP = 60;
 
 /**
  * Every printing in the vault as a grid of cards (tracer D4, canvas "Desktop ·
- * Collection"), by name; pressing one opens it beside the grid. Filters and
- * search come with S1.
+ * Collection"), by name; pressing one opens it beside the grid. Any number of
+ * colours narrows it down (tracer S2a); search and other filters come with S1.
  */
-export function AllCards() {
+export function AllCards({ first }: { first?: ColourGroup }) {
   const { vault } = useVault();
   const { nameOf, opened, setOpened } = useSession();
   const [shown, setShown] = useState(STEP);
+  const { counts, rulesOf } = useColours();
+  const [chosen, setChosen] = useState<ReadonlySet<ColourGroup>>(new Set(first ? [first] : []));
   const byPrinting = new Map<PrintingId, CopyState[]>();
   for (const copy of vault.copies()) {
     const alike = byPrinting.get(copy.printingId);
     if (alike) alike.push(copy);
     else byPrinting.set(copy.printingId, [copy]);
   }
-  const cards = [...byPrinting].sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)));
+  const wanted = (id: PrintingId) => {
+    const group = colourGroupOf(rulesOf(id));
+    return chosen.size === 0 || (group !== undefined && chosen.has(group));
+  };
+  const cards = [...byPrinting]
+    .filter(([id]) => wanted(id))
+    .sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)));
   const drawn = cards.slice(0, shown);
   const printings = usePrintings(drawn.map(([id]) => id));
   const more = Math.min(STEP, cards.length - shown);
 
   return (
     <View role="group" aria-label="All cards" style={styles.all}>
-      <Heading>All cards</Heading>
-      {cards.length === 0 ? <Muted>No cards yet: add some, or import a list.</Muted> : null}
+      {byPrinting.size === 0 ? (
+        <Muted>No cards yet: add some, or import a list.</Muted>
+      ) : (
+        <ColourFilter
+          counts={counts}
+          chosen={chosen}
+          onChoose={(next) => {
+            setChosen(next);
+            setShown(STEP);
+          }}
+        />
+      )}
+      {byPrinting.size > 0 && cards.length === 0 ? <Muted>No cards of these colours.</Muted> : null}
       <View style={styles.grid}>
         {drawn.map(([id, copies]) => {
           const [first] = copies;

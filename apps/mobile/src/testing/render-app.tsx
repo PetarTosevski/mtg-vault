@@ -14,6 +14,7 @@ import type { ComponentType, ReactNode } from "react";
 import { Dimensions, Text } from "react-native";
 import { AccountContext, type Account } from "../account-context.tsx";
 import { AddScreen } from "../screens/AddScreen.tsx";
+import { CardsScreen } from "../screens/home/CardsScreen.tsx";
 import { HomeScreen } from "../screens/home/HomeScreen.tsx";
 import { ImportScreen } from "../screens/import/ImportScreen.tsx";
 import { MeScreen } from "../screens/MeScreen.tsx";
@@ -49,6 +50,7 @@ const routes = {
   _layout: Shell,
   index: HomeScreen,
   add: AddScreen,
+  cards: CardsScreen,
   binders: BindersScreen,
   build: BuildScreen,
   me: MeScreen,
