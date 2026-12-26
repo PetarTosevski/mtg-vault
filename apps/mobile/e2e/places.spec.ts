@@ -162,3 +162,28 @@ test("a binder's page turns by dragging it or with the buttons, and a foil card 
   await card.click();
   await expect(page.getByRole("heading", { name: "Sol Ring" })).toBeVisible();
 });
+
+test("new cards go into the binder chosen for them, which another device remembers (tracer F1)", async ({
+  browser,
+}) => {
+  const email = newEmail();
+  const phone = await (await browser.newContext()).newPage();
+  await signIn(phone, email);
+  await createBinder(phone, "Rares");
+  await go(phone, "Add cards");
+  await phone.getByRole("button", { name: "Change where new cards go" }).click();
+  await phone.getByRole("button", { name: "New cards go to Rares" }).click();
+  await phone.getByLabel("Search cards", { exact: true }).fill("Sol Ring");
+  const add = phone.getByRole("button", { name: "Add Sol Ring (CMM) to Rares" });
+  await add.click();
+  await expect(phone.getByText("Sol Ring is in Rares, page 1, row 1, column 1.")).toBeVisible();
+  await add.click();
+  await expect(phone.getByText("Sol Ring is in Rares, page 1, row 1, column 2.")).toBeVisible();
+
+  const laptop = await (await browser.newContext()).newPage();
+  await signIn(laptop, email);
+  await go(laptop, "Add cards");
+  await expect(laptop.getByText("New cards go to: Rares, page 1, row 1, column 3")).toBeVisible({
+    timeout: 15_000,
+  });
+});

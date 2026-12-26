@@ -90,6 +90,10 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "wish.removed":
         wishes.add(event.wishId);
         break;
+      case "intake.destination-chosen":
+        if (event.to.kind === "binder") binders.add(event.to.binderId);
+        if (event.to.kind === "box") boxes.add(event.to.boxId);
+        break;
       case "copy.moved":
         copies.add(event.copyId);
         place(event.from);
@@ -117,7 +121,10 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
           copies.add(given.copyId);
           place(given.from);
         }
-        for (const got of event.received) copies.add(got.copyId);
+        for (const got of event.received) {
+          copies.add(got.copyId);
+          if (got.to) place(got.to);
+        }
         break;
       case "trade.undone":
         for (const given of event.gave) {
@@ -142,7 +149,8 @@ export interface CollectionRows {
 
 /**
  * A collection from stored rows, with its pocket index. `applied` starts
- * empty: whoever stores the rows also keeps which events it already has.
+ * empty: whoever stores the rows also keeps which events it already has. So do
+ * the destinations of new cards: no rule depends on them, so no row keeps them.
  */
 export function collectionOf(rows: CollectionRows): CollectionState {
   const copies = new Map<CopyId, CopyState>();

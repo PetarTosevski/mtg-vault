@@ -11,7 +11,7 @@ import {
   SectionId,
   WishId,
 } from "./ids.ts";
-import { DeckFace, DeckLine, DeckPart, Location } from "./location.ts";
+import { DeckFace, DeckLine, DeckPart, Intake, IntakeDestination, Location } from "./location.ts";
 import { Money } from "./money.ts";
 import { Wish, WishDetails } from "./wish.ts";
 
@@ -245,9 +245,10 @@ export const MAX_TRADE_CARDS = 100;
 
 /**
  * A trade (decisions mtg-i1y.40, .80): the copies given leave the collection
- * from where the device saw them, and the copies received enter it in From
- * Trade, linked to this trade by its event id. One event, so a trade is
- * never half recorded.
+ * from where the device saw them, and the copies received enter it at `to`,
+ * linked to this trade by its event id. One event, so a trade is never half
+ * recorded. Without a `to` a copy goes to From Trade, as in every trade
+ * written before destinations (tracer F1; rule 7: widened).
  */
 export const TradeMade = z.strictObject({
   ...envelope,
@@ -257,7 +258,14 @@ export const TradeMade = z.strictObject({
     .min(1)
     .max(MAX_TRADE_CARDS),
   received: z
-    .array(z.strictObject({ copyId: CopyId, printingId: PrintingId, attributes: CopyAttributes }))
+    .array(
+      z.strictObject({
+        copyId: CopyId,
+        printingId: PrintingId,
+        attributes: CopyAttributes,
+        to: Location.optional(),
+      }),
+    )
     .min(1)
     .max(MAX_TRADE_CARDS),
 });
@@ -334,6 +342,15 @@ export const WishRemoved = z.strictObject({
 });
 export type WishRemoved = z.infer<typeof WishRemoved>;
 
+/** The user chose where new cards of one kind of intake go, from now on (tracer F1, mtg-i1y.88). */
+export const IntakeDestinationChosen = z.strictObject({
+  ...envelope,
+  type: z.literal("intake.destination-chosen"),
+  intake: Intake,
+  to: IntakeDestination,
+});
+export type IntakeDestinationChosen = z.infer<typeof IntakeDestinationChosen>;
+
 /** Every event in the collection log (rule 8). Readers dispatch on `type` and `schemaVersion` (rule 7). */
 export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
@@ -356,5 +373,6 @@ export const VaultEvent = z.discriminatedUnion("type", [
   WishAdded,
   WishChanged,
   WishRemoved,
+  IntakeDestinationChosen,
 ]);
 export type VaultEvent = z.infer<typeof VaultEvent>;

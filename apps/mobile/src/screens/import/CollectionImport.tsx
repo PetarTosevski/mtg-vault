@@ -7,6 +7,8 @@ import { useVault } from "../../vault-context.tsx";
 import { CardRow } from "../decks/CardRow.tsx";
 import { Tick } from "../decks/Tick.tsx";
 import { describeAttributes } from "../places/copy-details.tsx";
+import { DestinationPicker } from "../places/DestinationPicker.tsx";
+import { describeDestination, destinationName } from "../places/describe.ts";
 import { Button, ErrorText, Muted, Row } from "../places/ui.tsx";
 
 /** Rows shown before confirming; the counts cover the rest. */
@@ -14,7 +16,7 @@ const MAX_ROWS = 30;
 const cards = (count: number) => `${count} ${count === 1 ? "card" : "cards"}`;
 
 /**
- * Loose cards into Unfiled (tracer I2): by default only those the vault does
+ * Loose cards into the destination chosen for imports (tracers I2, F1): by default only those the vault does
  * not have yet (decision mtg-i1y.86), or all of them as new copies (.48).
  */
 export function CollectionImport(props: {
@@ -26,6 +28,7 @@ export function CollectionImport(props: {
   const [allNew, setAllNew] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const to = vault.destinationFor("import");
   const owned = vault.copies();
   const printings = usePrintings(owned.map((copy) => copy.printingId));
   if (!printings) return <Muted>Comparing with your vault…</Muted>;
@@ -38,6 +41,9 @@ export function CollectionImport(props: {
 
   async function add() {
     setBusy(true);
+    // Before adding: in a binder, the pocket the first card takes.
+    const at = describeDestination(vault, to);
+    const where = to.kind === "binder" && total > 1 ? `, the first in ${at}` : ` to ${at}`;
     setError(null);
     try {
       await run((v) =>
@@ -49,10 +55,10 @@ export function CollectionImport(props: {
               details: row.details,
             })),
           ),
-          { kind: "unfiled" },
+          to,
         ),
       );
-      onDone(`Added ${cards(total)} to Unfiled.`);
+      onDone(`Added ${cards(total)}${where}.`);
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
@@ -90,10 +96,11 @@ export function CollectionImport(props: {
       {adding.length > MAX_ROWS ? (
         <Muted>{`And ${adding.length - MAX_ROWS} more lines.`}</Muted>
       ) : null}
+      <DestinationPicker intake="import" />
       <ErrorText>{error}</ErrorText>
       <Row>
         <Button
-          label={busy ? "Adding…" : `Add ${cards(total)} to Unfiled`}
+          label={busy ? "Adding…" : `Add ${cards(total)} to ${destinationName(vault, to)}`}
           kind="primary"
           disabled={busy || total === 0}
           onPress={() => void add()}

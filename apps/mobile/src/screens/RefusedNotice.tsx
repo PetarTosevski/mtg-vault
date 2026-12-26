@@ -55,6 +55,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "trade.undone":
       return event.gave.map((given) => given.copyId);
     case "copy.added":
+    case "intake.destination-chosen":
     case "binder.created":
     case "box.created":
     case "deck.created":
@@ -149,6 +150,8 @@ function changeOf(
     case "wish.changed":
     case "wish.removed":
       return "Changing the wishlist";
+    case "intake.destination-chosen":
+      return "Choosing where new cards go";
     case "deck.became-list":
       return `Taking ${deckName(event.deckId)} apart`;
     case "deck.face-chosen":

@@ -63,6 +63,22 @@ export const Location = z.discriminatedUnion("kind", [
 ]);
 export type Location = z.infer<typeof Location>;
 
+/** The ways new cards come in, each with its own remembered destination (tracer F1, mtg-i1y.88). */
+export const Intake = z.enum(["search", "import", "trade"]);
+export type Intake = z.infer<typeof Intake>;
+
+/**
+ * Where new cards go. A binder is named without a pocket: each card takes the
+ * next one after the last filled pocket (mtg-i1y.88).
+ */
+export const IntakeDestination = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("unfiled") }),
+  z.strictObject({ kind: z.literal("from-trade") }),
+  z.strictObject({ kind: z.literal("binder"), binderId: BinderId }),
+  BoxSection,
+]);
+export type IntakeDestination = z.infer<typeof IntakeDestination>;
+
 /** The card a user picked as a deck's face, and the printing whose picture shows (tracer 8h). */
 export const DeckFace = z.strictObject({ oracleId: OracleId, printingId: PrintingId });
 export type DeckFace = z.infer<typeof DeckFace>;

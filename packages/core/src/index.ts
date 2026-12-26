@@ -101,3 +101,4 @@ export {
   wishedPrinting,
   type CardPrintings,
 } from "./wishes.ts";
+export { sameDestination } from "./destinations.ts";

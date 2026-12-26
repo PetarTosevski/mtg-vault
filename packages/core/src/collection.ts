@@ -15,6 +15,8 @@ import type {
   DeckLine,
   DeckPart,
   EventId,
+  Intake,
+  IntakeDestination,
   Location,
   PrintingId,
   SectionId,
@@ -90,6 +92,8 @@ export interface CollectionState {
   readonly boxes: ReadonlyMap<BoxId, BoxState>;
   readonly decks: ReadonlyMap<DeckId, DeckState>;
   readonly wishes: ReadonlyMap<WishId, WishState>;
+  /** Where new cards go, for each kind of intake the user chose a destination for (tracer F1). */
+  readonly destinations: ReadonlyMap<Intake, IntakeDestination>;
   /** Which copy is in each binder pocket (`pocketKey`): one copy per pocket (D5). */
   readonly pockets: ReadonlyMap<string, CopyId>;
   readonly applied: ReadonlySet<EventId>;
@@ -101,6 +105,7 @@ export const emptyCollection: CollectionState = {
   boxes: new Map(),
   decks: new Map(),
   wishes: new Map(),
+  destinations: new Map(),
   pockets: new Map(),
   applied: new Set(),
 };
@@ -154,7 +159,7 @@ export function isFree(state: CollectionState, location: Location): boolean {
 }
 
 /** Refuses a place that does not exist: an unknown binder, box, section or deck (a section in a box without sections, or a commander slot the format does not have). */
-function requirePlace(state: CollectionState, location: Location): void {
+function requirePlace(state: CollectionState, location: Location | IntakeDestination): void {
   switch (location.kind) {
     case "unfiled":
     case "from-trade":
@@ -384,6 +389,13 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const wish: WishState = { ...liveWish(state, event.wishId), removed: true };
       return { ...state, wishes: copyOf(state.wishes).set(wish.id, wish), applied };
     }
+    case "intake.destination-chosen":
+      requirePlace(state, event.to);
+      return {
+        ...state,
+        destinations: copyOf(state.destinations).set(event.intake, event.to),
+        applied,
+      };
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);
       if (sameLocation(event.from, event.to)) fail("SAME_PLACE");
@@ -414,7 +426,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       // Only the removal that took it out can be undone, and only once.
       if (copy.gone?.by !== event.undoes) fail("UNDO_NOT_POSSIBLE");
       const next = editable(state);
-      putBack(state, next, copy, event.to);
+      putAt(state, next, copy, event.to);
       return { ...state, ...next, applied };
     }
     case "trade.made": {
@@ -425,7 +437,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       }
       for (const got of event.received) {
         if (next.copies.has(got.copyId)) fail("COPY_ALREADY_EXISTS");
-        next.copies.set(got.copyId, {
+        const copy: CopyState = {
           id: got.copyId,
           printingId: got.printingId,
           attributes: got.attributes,
@@ -434,7 +446,8 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           gone: null,
           receivedIn: event.id,
           details: NO_DETAILS,
-        });
+        };
+        putAt(state, next, copy, got.to ?? copy.location);
       }
       return { ...state, ...next, applied };
     }
@@ -458,7 +471,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       for (const given of event.gave) {
         const copy = next.copies.get(given.copyId) ?? fail("COPY_NOT_FOUND");
         if (copy.gone?.by !== event.undoes) fail("UNDO_NOT_POSSIBLE");
-        putBack(state, next, copy, given.to);
+        putAt(state, next, copy, given.to);
       }
       return { ...state, ...next, applied };
     }
@@ -514,8 +527,8 @@ function takeOut(
   next.copies.set(copy.id, { ...copy, gone });
 }
 
-/** A copy that left comes back at `to`, which must exist and, for a pocket, be empty. */
-function putBack(
+/** A copy that left, or was just received, is in the collection at `to`, which must exist and, for a pocket, be empty. */
+function putAt(
   state: CollectionState,
   next: ReturnType<typeof editable>,
   copy: CopyState,

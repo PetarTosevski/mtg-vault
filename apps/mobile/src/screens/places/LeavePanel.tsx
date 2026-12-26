@@ -7,6 +7,7 @@ import { formatMoney, parseEuros } from "../../money.ts";
 import { useVault } from "../../vault-context.tsx";
 import { NEW_COPY } from "../../shell/session.tsx";
 import { CardSearch } from "../CardSearch.tsx";
+import { DestinationPicker } from "./DestinationPicker.tsx";
 import { Button, ErrorText, Field, Heading, Muted, Panel, Row } from "./ui.tsx";
 
 /** The ways a card leaves the collection, as the card panel offers them (decision mtg-i1y.80). */
@@ -137,6 +138,7 @@ export function LeavePanel(props: {
               const trade = await vault.trade(
                 [copy.id],
                 received.map((printing) => ({ printingId: printing.id, attributes: NEW_COPY })),
+                vault.destinationFor("trade"),
               );
               return {
                 key: trade,
@@ -197,7 +199,8 @@ function TradeForm(props: {
   return (
     <Panel>
       <Heading>{`Trade ${props.name}`}</Heading>
-      <Muted>{`Add the cards you got for it; they go to From Trade.${props.pocketNote}`}</Muted>
+      <Muted>{`Add the cards you got for it.${props.pocketNote}`}</Muted>
+      <DestinationPicker intake="trade" />
       <CardSearch
         label="Search cards you got"
         into={{ name: "the trade", pick: (printing) => setReceived((r) => [...r, printing]) }}

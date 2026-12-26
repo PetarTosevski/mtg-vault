@@ -410,6 +410,37 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(JSON.parse(place!.body)).toMatchObject({ format: "oathbreaker", face });
   });
 
+  it("takes a destination for new cards, and refuses one that does not exist (tracer F1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const chosen = (n: number, binderId: string) => ({
+      ...envelope(n),
+      type: "intake.destination-chosen",
+      intake: "search",
+      to: { kind: "binder", binderId },
+    });
+    expect(
+      await as.mutation(api.events.push, {
+        events: [binder, chosen(95, id(100)), chosen(96, id(999))],
+      }),
+    ).toEqual({ stored: 2, refused: [{ eventId: id(96), code: "PLACE_UNKNOWN" }] });
+  });
+
+  it("puts a card received in a trade in a pocket, and refuses a pocket that is taken (tracer F1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, { events: [binder, event(1), event(2)] });
+    const into = (n: number, gave: number, got: number) => {
+      const trade = tradeMade(n, [{ copy: gave, from: unfiled }], [got]);
+      return { ...trade, received: trade.received.map((card) => ({ ...card, to: pocket })) };
+    };
+    expect(await as.mutation(api.events.push, { events: [into(97, 1, 5)] })).toEqual(stored(1));
+    expect(await as.mutation(api.events.push, { events: [into(98, 2, 6)] })).toEqual({
+      stored: 0,
+      refused: [{ eventId: id(98), code: "POCKET_TAKEN" }],
+    });
+  });
+
   it("keeps the wishlist, and refuses a change to a wish another device took off (tracer W1)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

@@ -62,6 +62,7 @@ export {
   DeckDeleted,
   DeckLineAdded,
   DeckLineRemoved,
+  IntakeDestinationChosen,
   Removal,
   TradeMade,
   TradeUndone,
@@ -90,6 +91,8 @@ export {
   DeckLine,
   DeckPart,
   DeckSlot,
+  Intake,
+  IntakeDestination,
   Location,
 } from "./location.ts";
 export { Money } from "./money.ts";

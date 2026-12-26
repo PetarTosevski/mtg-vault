@@ -20,6 +20,8 @@ import type {
   DeckKind,
   DeckLine,
   DeckPart,
+  Intake,
+  IntakeDestination,
   Location,
   OracleId,
   PrintingId,
@@ -36,6 +38,7 @@ import type {
   SkippedEvent,
   WishState,
 } from "./collection.ts";
+import { DEFAULT_DESTINATIONS, pocketsAfterLast, sameDestination } from "./destinations.ts";
 import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
 import type { Return, TakeApartChoice } from "./take-apart.ts";
@@ -53,8 +56,11 @@ export interface VaultDeps {
 export interface AddCopyIntent {
   printingId: PrintingId;
   attributes: CopyAttributes;
-  /** Defaults to Unfiled (decision: Unfiled is the default destination). */
-  to?: Location;
+  /**
+   * Defaults to Unfiled (decision: Unfiled is the default destination). A
+   * binder without a pocket: after its last filled one.
+   */
+  to?: Location | IntakeDestination;
 }
 
 /** A card received in a trade: which printing, and the copy's details. */
@@ -156,23 +162,28 @@ export class Vault {
     const printing = await this.#deps.catalog.getPrinting(intent.printingId);
     if (!printing) throw new VaultError("PRINTING_UNKNOWN");
     const copyId = CopyId.parse(this.#deps.ids.next());
+    const [to] = this.#placesFor(intent.to ?? { kind: "unfiled" }, 1);
     const event = VaultEvent.parse({
       ...this.#envelope(),
       type: "copy.added",
       copyId,
       printingId: printing.id,
       attributes: intent.attributes,
-      to: intent.to ?? { kind: "unfiled" },
+      to,
     });
     await this.#commit(event);
     return copyId;
   }
 
   /** Adds every card of an imported file at `to`, or none (tracer I2). */
-  importCopies(copies: readonly ImportedCopy[], to: Location): Promise<void> {
+  importCopies(copies: readonly ImportedCopy[], to: Location | IntakeDestination): Promise<void> {
     return this.#serial(async () => {
       const events: VaultEvent[] = [];
-      for (const copy of copies) events.push(...(await this.#added(copy, to)));
+      const places = this.#placesFor(to, copies.length);
+      for (const [i, place] of places.entries()) {
+        const copy = copies[i];
+        if (copy) events.push(...(await this.#added(copy, place)));
+      }
       await this.#commitAll(events);
     });
   }
@@ -544,19 +555,27 @@ export class Vault {
 
   /**
    * A trade (decision mtg-i1y.80): the copies given leave from where this
-   * device sees them; the cards received come in, in From Trade, linked to the
-   * trade. Returns the trade's id, for `undoTrade`.
+   * device sees them; the cards received come in at `to`, linked to the trade.
+   * In a binder they go after the last pocket filled before the trade, so a
+   * pocket a given card leaves stays empty (mtg-i1y.39). Returns the trade's id, for `undoTrade`.
    */
-  trade(gave: readonly CopyId[], received: readonly ReceivedCard[]): Promise<EventId> {
+  trade(
+    gave: readonly CopyId[],
+    received: readonly ReceivedCard[],
+    to: IntakeDestination = DEFAULT_DESTINATIONS.trade,
+  ): Promise<EventId> {
     return this.#serial(async () => {
       const incoming = [];
-      for (const card of received) {
+      const places = this.#placesFor(to, received.length);
+      for (const [i, card] of received.entries()) {
         const printing = await this.#deps.catalog.getPrinting(card.printingId);
         if (!printing) throw new VaultError("PRINTING_UNKNOWN");
         incoming.push({
           copyId: CopyId.parse(this.#deps.ids.next()),
           printingId: printing.id,
           attributes: card.attributes,
+          // Trades into From Trade are written as before destinations existed.
+          ...(to.kind === "from-trade" ? {} : { to: places[i] }),
         });
       }
       const envelope = this.#envelope();
@@ -635,6 +654,26 @@ export class Vault {
     });
   }
 
+  /** Where new cards of this kind of intake go: the user's last choice (tracer F1). */
+  destinationFor(intake: Intake): IntakeDestination {
+    return this.#state.destinations.get(intake) ?? DEFAULT_DESTINATIONS[intake];
+  }
+
+  /** Remembers where new cards of this kind of intake go; nothing if that is so already. */
+  chooseDestination(intake: Intake, to: IntakeDestination): Promise<void> {
+    return this.#serial(async () => {
+      if (sameDestination(this.destinationFor(intake), to)) return;
+      await this.#commit({ ...this.#envelope(), type: "intake.destination-chosen", intake, to });
+    });
+  }
+
+  /** The pocket the next new card takes in a binder: after its last filled one. */
+  nextPocket(binderId: BinderId): BinderPocket {
+    const [pocket] = pocketsAfterLast(this.#state.copies.values(), binderId, 1);
+    if (!pocket) throw new Error("a binder always has a next pocket");
+    return pocket;
+  }
+
   /** Where a copy in the collection is. A copy that left throws COPY_GONE. */
   whereIs(copyId: CopyId): Location {
     const copy = this.#state.copies.get(copyId);
@@ -689,6 +728,13 @@ export class Vault {
   /** Events from other devices that could not be applied here (a stale move); shown as a notice. */
   skippedEvents(): readonly SkippedEvent[] {
     return this.#skipped;
+  }
+
+  /** A place for each of `count` new cards. */
+  #placesFor(to: Location | IntakeDestination, count: number): Location[] {
+    if (to.kind === "binder" && !("page" in to))
+      return pocketsAfterLast(this.#state.copies.values(), to.binderId, count);
+    return Array.from({ length: count }, () => to);
   }
 
   #serial<T>(task: () => Promise<T>): Promise<T> {

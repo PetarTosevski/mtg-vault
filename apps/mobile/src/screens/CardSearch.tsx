@@ -10,9 +10,11 @@ import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
+import { DestinationPicker } from "./places/DestinationPicker.tsx";
+import { describeLocation, destinationName } from "./places/describe.ts";
 import { Button, Muted, Row } from "./places/ui.tsx";
 
-/** Where a found card goes instead of Unfiled: e.g. the list of cards received in a trade. */
+/** Where a found card goes instead of the chosen destination: e.g. the list of cards received in a trade. */
 export interface SearchTarget {
   /** As the Add buttons name it: "Add Sol Ring (CMM) to <name>". */
   name: string;
@@ -21,21 +23,22 @@ export interface SearchTarget {
 }
 
 /**
- * Find a card and add it to Unfiled (decision mtg-i1y.75), or hand it to
- * `into`: each card shows once, as its default printing; "More printings"
- * lists the others, and any of them can be added. Each printing shows its
+ * Find a card and add it to the destination chosen for searched cards
+ * (decisions mtg-i1y.75, .88; Unfiled by default), or hand it to `into`: each
+ * card shows once, as its default printing; "More printings" lists the others, and any of them can be added. Each printing shows its
  * price from the source the device's region picks (mtg-i1y.51, .78, .82).
- * Adding to Unfiled shows the finish, condition and language new cards get;
- * they can be changed and hold until the page reloads (tracer C1, mtg-i1y.82).
+ * Adding shows where new cards go, and the finish, condition and language they
+ * get; the destination is remembered (tracer F1), the details hold until the page reloads (tracer C1, mtg-i1y.82).
  */
 export function CardSearch(props: { label?: string; into?: SearchTarget }) {
   const label = props.label ?? "Search cards";
-  const target = props.into?.name ?? "Unfiled";
-  const { catalog, run, catalogStatus } = useVault();
+  const { vault, catalog, run, catalogStatus } = useVault();
+  const target = props.into?.name ?? destinationName(vault, vault.destinationFor("search"));
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CardPrinting[]>([]);
   const [open, setOpen] = useState<{ card: OracleId; printings: CardPrinting[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const latestQuery = useRef("");
   const [source] = useState(() => priceSourceFor(deviceRegion()));
   // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
@@ -72,9 +75,15 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
 
   async function add(printing: CardPrinting, named = false) {
     setError(null);
+    setAdded(null);
     if (props.into) return props.into.pick(printing, named);
     try {
-      await run((v) => v.addCopy({ printingId: printing.id, attributes: defaults }));
+      const at = await run(async (v) => {
+        const to = v.destinationFor("search");
+        return v.whereIs(await v.addCopy({ printingId: printing.id, attributes: defaults, to }));
+      });
+      // The Unfiled pile shows its own new cards; elsewhere, say where the card belongs.
+      if (at.kind !== "unfiled") setAdded(`${printing.name} is in ${describeLocation(vault, at)}.`);
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
@@ -83,7 +92,12 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
 
   return (
     <View style={styles.search}>
-      {props.into ? null : <NewCardDefaults value={defaults} onChange={setDefaults} />}
+      {props.into ? null : (
+        <>
+          <NewCardDefaults value={defaults} onChange={setDefaults} />
+          <DestinationPicker intake="search" />
+        </>
+      )}
       <TextInput
         accessibilityLabel={label}
         placeholder={label}
@@ -97,6 +111,11 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
       {error ? (
         <Text role="alert" style={styles.error}>
           {error}
+        </Text>
+      ) : null}
+      {added ? (
+        <Text role="status" style={styles.muted}>
+          {added}
         </Text>
       ) : null}
       {query.trim() && results.length === 0 && catalogStatus.state === "ready" ? (
