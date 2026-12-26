@@ -5,6 +5,7 @@ import {
   addSolRing,
   createBinder,
   createDeck,
+  deckTab,
   expectUnfiled,
   go,
   openPlace,
@@ -96,6 +97,7 @@ test("a deck has its own address: reload and back work, and a deleted one says s
   await page.goBack();
   await openPlace(page, "deck", "Burn");
   const address = page.url();
+  await deckTab(page, "More");
   await page.getByRole("button", { name: "Delete deck Burn" }).click();
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await page.goto(address);

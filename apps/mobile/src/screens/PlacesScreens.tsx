@@ -6,6 +6,7 @@ import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
+import { FORMAT_NAMES } from "./decks/formats.ts";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
@@ -86,7 +87,11 @@ export function DeckScreen() {
   if (!deck) return <NotHere what="deck" />;
   return (
     <>
-      <ScreenHeader title={deck.name} back={HOME} />
+      <ScreenHeader
+        eyebrow={`${FORMAT_NAMES[deck.format]} · ${deck.deckKind === "list" ? "list" : "built"}`}
+        title={deck.name}
+        back={HOME}
+      />
       <DeckView
         key={deck.id}
         deck={deck}

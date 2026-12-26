@@ -1,6 +1,13 @@
 import { CardRules } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import { MANA_GROUPS, TYPE_GROUPS, groupCards, manaGroupOf, typeGroupOf } from "./deck-groups.ts";
+import {
+  MANA_GROUPS,
+  TYPE_GROUPS,
+  groupCards,
+  manaCurve,
+  manaGroupOf,
+  typeGroupOf,
+} from "./deck-groups.ts";
 
 const card = (typeLine: string, manaValue = 2) =>
   CardRules.parse({
@@ -74,5 +81,34 @@ describe("groupCards", () => {
       "3",
       "land",
     ]);
+  });
+});
+
+describe("the mana curve (tracer D3)", () => {
+  it("counts spells by mana value, lands apart, and leaves out cards without facts", () => {
+    const curve = manaCurve([
+      card("Instant", 1),
+      card("Instant", 1),
+      card("Sorcery", 4),
+      card("Creature", 9),
+      card("Basic Land — Island", 0),
+      undefined,
+    ]);
+    expect(curve.bars.map(({ group, count }) => `${group}:${count}`)).toEqual([
+      "0:0",
+      "1:2",
+      "2:0",
+      "3:0",
+      "4:1",
+      "5:0",
+      "6:0",
+      "7+:1",
+    ]);
+    expect(curve.average).toBe(3.75);
+    expect(curve.lands).toBe(1);
+  });
+
+  it("has no average without spells", () => {
+    expect(manaCurve([card("Land", 0)])).toMatchObject({ average: null, lands: 1 });
   });
 });

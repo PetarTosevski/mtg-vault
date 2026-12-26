@@ -91,3 +91,32 @@ export function groupCards<G extends string, T>(
     .filter(([, list]) => list.length > 0)
     .map(([group, list]) => ({ group, cards: list }));
 }
+
+/** A deck's spells by mana value, as a curve shows them (tracer D3, canvas "Deck builder"). */
+export interface ManaCurve {
+  /** How many spells there are at 0 to 6 and at 7 or more, in that order. */
+  readonly bars: readonly { readonly group: ManaGroup; readonly count: number }[];
+  /** The spells' average mana value; null without any. */
+  readonly average: number | null;
+  readonly lands: number;
+}
+
+/** The curve of a deck's cards, one entry per card; cards without facts on this device are left out. */
+export function manaCurve(cards: readonly (CardRules | undefined)[]): ManaCurve {
+  const counts = new Map<ManaGroup, number>();
+  let total = 0;
+  for (const rules of cards) {
+    const group = manaGroupOf(rules);
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+    if (rules && group !== "land") total += rules.manaValue;
+  }
+  const bars = MANA_GROUPS.filter((group) => group !== "land" && group !== "unknown").map(
+    (group) => ({ group, count: counts.get(group) ?? 0 }),
+  );
+  const spells = bars.reduce((sum, { count }) => sum + count, 0);
+  return {
+    bars,
+    average: spells === 0 ? null : total / spells,
+    lands: counts.get("land") ?? 0,
+  };
+}

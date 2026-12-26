@@ -21,10 +21,12 @@ export {
   MANA_GROUPS,
   TYPE_GROUPS,
   groupCards,
+  manaCurve,
   manaGroupOf,
   typeGroupOf,
   type DeckLayout,
   type Group,
+  type ManaCurve,
   type ManaGroup,
   type TypeGroup,
 } from "./deck-groups.ts";

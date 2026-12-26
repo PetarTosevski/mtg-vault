@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { addCard, createDeck } from "./support/app.ts";
+import { addCard, createDeck, deckTab } from "./support/app.ts";
 
 async function download(page: Page, button: string) {
   const downloading = page.waitForEvent("download");
@@ -22,6 +22,7 @@ test("a deck shows as stacks by type, by mana value or as a list, and downloads 
 
   await createDeck(page, { name: "Goblins", format: "Commander", kind: "Built" });
   await expect(page.getByText("Commander · 0/99")).toBeVisible();
+  await deckTab(page, "Add");
   await page.getByLabel("Search cards you own").fill("o");
   // Each step waits for the last one to show: a press while the deck redraws is cancelled.
   await page.getByRole("button", { name: "Add Krenko, Mob Boss from Unfiled to Goblins" }).click();
@@ -30,6 +31,7 @@ test("a deck shows as stacks by type, by mana value or as a list, and downloads 
   await expect(page.getByText("Commander · 2/99")).toBeVisible();
   await page.getByRole("button", { name: "Add Sol Ring from Unfiled to Goblins" }).click();
   await expect(page.getByText("Commander · 3/99")).toBeVisible();
+  await deckTab(page, "Cards");
   await page.getByRole("button", { name: "Open Krenko, Mob Boss in Goblins" }).click();
   await page.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }).click();
   await expect(page.getByText("Commander · 2/99")).toBeVisible();
@@ -50,6 +52,7 @@ test("a deck shows as stacks by type, by mana value or as a list, and downloads 
   await expect(page.getByRole("heading", { name: /^Mana value/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open Counterspell in Goblins" })).toBeVisible();
 
+  await deckTab(page, "More");
   const text = await download(page, "Download Goblins as Text");
   expect(text.name).toMatch(/^mtg-vault-goblins-text-\d{4}-\d{2}-\d{2}\.txt$/);
   expect(text.text).toBe(
@@ -70,6 +73,7 @@ test("a list deck's missing cards show in every view, a tap still brings one in,
   await addCard(page, "Sol Ring", "Sol Ring (CMM)", 1);
   await createDeck(page, { name: "Burn", format: "Casual", kind: "List" });
   await expect(page.getByText("Casual · 0 cards")).toBeVisible();
+  await deckTab(page, "Add");
   const list = page.getByLabel("Search all cards to list in Burn");
   await list.fill("Lightning Bolt");
   await page.getByRole("button", { name: "Add Lightning Bolt (LEA) to Burn" }).click();
@@ -78,6 +82,7 @@ test("a list deck's missing cards show in every view, a tap still brings one in,
   await page.getByRole("button", { name: "Add Sol Ring (CMM) to Burn" }).click();
   await expect(page.getByText("Casual · 2 cards · 2 missing")).toBeVisible();
 
+  await deckTab(page, "Cards");
   await expect(page.getByRole("heading", { name: "Instants 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Artifacts 1" })).toBeVisible();
   await page.getByRole("button", { name: "By mana value" }).click();
@@ -89,6 +94,7 @@ test("a list deck's missing cards show in every view, a tap still brings one in,
   await expect(page.getByRole("heading", { name: "Mana value 1 2" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Sol Ring in Burn" })).toBeVisible();
 
+  await deckTab(page, "More");
   const sites = await download(page, "Download Burn as Moxfield/Archidekt");
   expect(sites.text).toBe("1x Lightning Bolt\n1x Sol Ring (cmm) 410\n");
 });

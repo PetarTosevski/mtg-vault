@@ -508,7 +508,7 @@ describe("list decks (tracer 8c)", () => {
     await renderWithCards(0);
     await createDeck(user, "Commander", "Goblins", "List");
     expect(
-      await screen.findByText("No commander yet: search all cards below to list one."),
+      await screen.findByText("No commander yet: search all cards to list one."),
     ).toBeOnTheScreen();
     await list(
       user,
