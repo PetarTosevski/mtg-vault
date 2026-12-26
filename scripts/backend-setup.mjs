@@ -46,7 +46,8 @@ const running =
     (res) => res.ok,
     () => false,
   ));
-if (!running) convex("dev", "--once", "--tail-logs", "disable");
+if (!running)
+  execFileSync("pnpm", ["--filter", "@mtg/backend", "deploy:local"], { stdio: "inherit" });
 const { CONVEX_URL, CONVEX_SITE_URL } = readEnv(join(BACKEND, ".env.local"));
 if (!CONVEX_URL || !CONVEX_SITE_URL) throw new Error("convex dev did not write the local URLs");
 

@@ -17,6 +17,8 @@ describe("the wishlist (tracer W1)", () => {
     await press(user, "Add Lightning Bolt (LEA) to the wishlist");
     await press(user, "Change the wish for Lightning Bolt");
     expect(screen.getByRole("button", { name: "Any printing" })).toBeSelected();
+    // Any printing has no one price: the detail line and the button say only that.
+    expect(screen.getAllByText("Any printing")).toHaveLength(2);
     await press(user, "Cheapest");
     await press(user, "LP or better");
     await press(user, "High priority");

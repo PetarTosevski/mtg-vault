@@ -82,7 +82,9 @@ function WishRow(props: {
   const [source] = useState(() => priceSourceFor(deviceRegion()));
   const name = card?.usual?.name ?? "…";
   const printing = card && wishedPrinting(wish.target, card, source);
-  const price = printing && shownPrice(printing, source);
+  // "Any printing" has no one price: the picture shown for it is only one of many.
+  const any = wish.target.kind === "rule" && wish.target.rule === "any";
+  const price = printing && !any ? shownPrice(printing, source) : undefined;
   const decks = vault.decks().filter((deck) => wish.decks.includes(deck.id));
 
   const picks =
@@ -92,9 +94,7 @@ function WishRow(props: {
         ? RULES[wish.target.rule]
         : "Cheapest: no price known yet";
   const shownSet =
-    printing && !(wish.target.kind === "rule" && wish.target.rule === "any")
-      ? `${printing.set.toUpperCase()} #${printing.collectorNumber}`
-      : null;
+    printing && !any ? `${printing.set.toUpperCase()} #${printing.collectorNumber}` : null;
   const detail = [
     picks,
     shownSet,

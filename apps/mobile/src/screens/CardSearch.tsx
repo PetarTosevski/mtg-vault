@@ -226,8 +226,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   result: { borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 6, gap: 6 },
-  row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10 },
-  rowText: { flex: 1, gap: 2 },
+  row: {
+    minHeight: 54,
+    flexDirection: "row",
+    // In a narrow column the buttons go below the name instead of squeezing it away.
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+  },
+  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 60, gap: 2 },
   printings: { gap: 4, paddingLeft: 12 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
   price: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.text },
