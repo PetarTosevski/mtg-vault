@@ -1,6 +1,7 @@
 import type { BoxState, CopyState, Vault } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { View } from "react-native";
+import { describeMarks, marksAfterName } from "./marks.tsx";
 import { Button, Muted, Panel, Row } from "./ui.tsx";
 
 /** One box, section by section in divider order (mtg-i1y.71). */
@@ -23,8 +24,8 @@ export function BoxView(props: {
               {cards.map((copy) => (
                 <Button
                   key={copy.id}
-                  label={props.nameOf(copy.printingId)}
-                  name={`Open ${props.nameOf(copy.printingId)} in ${box.name}, ${part.name}`}
+                  label={[props.nameOf(copy.printingId), ...describeMarks(copy)].join(" · ")}
+                  name={`Open ${props.nameOf(copy.printingId)} in ${box.name}, ${part.name}${marksAfterName(copy)}`}
                   onPress={() => props.onOpen(copy)}
                 />
               ))}

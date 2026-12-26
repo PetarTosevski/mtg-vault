@@ -7,6 +7,7 @@ import { useVault } from "../../vault-context.tsx";
 import { sideOf, slotName } from "../decks/formats.ts";
 import { describeAttributes, describeDetails } from "./copy-details.tsx";
 import { describeLocation } from "./describe.ts";
+import { CopyMarks } from "./CopyMarks.tsx";
 import { DetailsForm, edition } from "./DetailsForm.tsx";
 import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
 import type { Removed, WayOut } from "./LeavePanel.tsx";
@@ -121,6 +122,7 @@ export function CardPanel(props: {
           onPress={() => setEditing(true)}
         />
       </Row>
+      <CopyMarks copy={copy} name={name} />
       <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (
         <Muted>Create a binder, a box or a deck first.</Muted>

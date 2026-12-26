@@ -1,6 +1,6 @@
 import type { CopyState } from "@mtg/core";
 
-/** Copies that are alike (printing, attributes and details, tracer C1) in the same place, shown as one row: "×4". */
+/** Copies that are alike (printing, attributes, details and marks, tracers C1, C2) in the same place, shown as one row: "×4". */
 export interface Stack {
   readonly key: string;
   /** Any of them will do; the first stands for the rest. */
@@ -23,6 +23,7 @@ export function stacksOf(
       condition,
       language,
       copy.details,
+      copy.marks,
       Object.entries(copy.location).sort(),
       apart(copy),
     ]);

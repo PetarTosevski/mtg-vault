@@ -11,12 +11,13 @@ import { describeAttributes } from "../places/copy-details.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, Muted } from "../places/ui.tsx";
 
-/** Where a copy is, saying so when that is a deck: "Unfiled", "deck Azula". */
+/** Where a copy is, saying so when that is a deck: "Unfiled", "deck Azula"; and that it is lent. */
 export function useWhere(): (copy: CopyState) => string {
   const { vault } = useVault();
-  return ({ location }) => {
+  return ({ location, marks }) => {
     const place = describeLocation(vault, location);
-    return location.kind === "deck" ? `deck ${place}` : place;
+    const lent = marks.lent ? `, lent${marks.lent.to ? ` to ${marks.lent.to}` : ""}` : "";
+    return `${location.kind === "deck" ? `deck ${place}` : place}${lent}`;
   };
 }
 

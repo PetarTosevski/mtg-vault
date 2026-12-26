@@ -28,6 +28,7 @@ import {
   NewPlaceScreen,
 } from "../screens/PlacesScreens.tsx";
 import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
+import { TradePileScreen } from "../screens/trade/TradePileScreen.tsx";
 import type { AppServices } from "../services.ts";
 import { Shell } from "../shell/Shell.tsx";
 import { VaultProvider } from "../vault-context.tsx";
@@ -53,6 +54,7 @@ const routes = {
   add: AddScreen,
   cards: CardsScreen,
   wishlist: WishlistScreen,
+  "trade-pile": TradePileScreen,
   binders: BindersScreen,
   build: BuildScreen,
   me: MeScreen,

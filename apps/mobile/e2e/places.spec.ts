@@ -187,3 +187,44 @@ test("new cards go into the binder chosen for them, which another device remembe
     timeout: 15_000,
   });
 });
+
+test("a card for sale in a trade binder shows its badge and is in the trade pile on another device (tracer C2)", async ({
+  browser,
+}) => {
+  const email = newEmail();
+  const phone = await (await browser.newContext()).newPage();
+  await signIn(phone, email);
+  const scan = async (page: typeof phone) => {
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    return [...result.violations, ...result.incomplete].map((rule) => rule.id);
+  };
+  await createBinder(phone, "Trades");
+  await phone.getByRole("checkbox", { name: "Trade binder" }).click();
+  await expect(phone.getByRole("checkbox", { name: "Trade binder" })).toBeChecked();
+  await addSolRing(phone);
+  await phone.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
+  await phone.getByRole("button", { name: "Put Sol Ring up for sale" }).click();
+  await phone.getByLabel("Asking price in euros (optional)").fill("2,50");
+  await phone.getByLabel("Where it is for sale (optional)").fill("Cardmarket");
+  expect(await scan(phone)).toEqual([]);
+  await phone.getByRole("button", { name: "Save the listing" }).click();
+  await expect(phone.getByRole("button", { name: "Sol Ring is no longer for sale" })).toBeVisible();
+  await phone.getByRole("button", { name: "Page 1, row 1, column 1: empty" }).click();
+  await expectUnfiled(phone, 0);
+
+  const laptop = await (await browser.newContext()).newPage();
+  await signIn(laptop, email);
+  await openPlace(laptop, "binder", "Trades");
+  await expect(
+    laptop.getByRole("button", {
+      name: "Page 1, row 1, column 1: Sol Ring, for sale for €2.50, Cardmarket",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  expect(await scan(laptop)).toEqual([]);
+  await go(laptop, "Vault");
+  await laptop.getByRole("link", { name: /^Trade pile/ }).click();
+  await expect(laptop.getByText("For sale for €2.50, Cardmarket")).toBeVisible();
+  expect(await scan(laptop)).toEqual([]);
+});

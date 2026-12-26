@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CopyAttributes, CopyDetails } from "./copy.ts";
+import { CopyAttributes, CopyDetails, CopyMarks } from "./copy.ts";
 import {
   BinderId,
   BoxId,
@@ -313,6 +313,27 @@ export const CopyEdited = z.strictObject({
 });
 export type CopyEdited = z.infer<typeof CopyEdited>;
 
+/** The user marked a copy as lent, for sale or for trade, or took a mark off (tracer C2): only what changed. */
+export const CopyMarked = z.strictObject({
+  ...envelope,
+  type: z.literal("copy.marked"),
+  copyId: CopyId,
+  changes: CopyMarks.partial().refine(
+    (changes) => Object.keys(changes).length > 0,
+    "a mark changes something",
+  ),
+});
+export type CopyMarked = z.infer<typeof CopyMarked>;
+
+/** Whether a binder is a trade binder, whose cards are all for trade (tracer C2, mtg-i1y.59). */
+export const BinderMarked = z.strictObject({
+  ...envelope,
+  type: z.literal("binder.marked"),
+  binderId: BinderId,
+  forTrade: z.boolean(),
+});
+export type BinderMarked = z.infer<typeof BinderMarked>;
+
 /** The user wished for a card (tracer W1, decisions mtg-i1y.42, .88). */
 export const WishAdded = z.strictObject({
   ...envelope,
@@ -370,6 +391,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   TradeMade,
   TradeUndone,
   CopyEdited,
+  CopyMarked,
+  BinderMarked,
   WishAdded,
   WishChanged,
   WishRemoved,

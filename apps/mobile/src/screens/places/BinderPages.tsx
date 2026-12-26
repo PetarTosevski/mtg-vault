@@ -16,6 +16,7 @@ import type { PanResponderGestureState, ViewStyle } from "react-native";
 import { cardImageUrl } from "../../card-image.tsx";
 import { colors, fonts } from "../../theme.ts";
 import { useReducedMotion } from "../../use-reduced-motion.ts";
+import { marksAfterName } from "./marks.tsx";
 import { Button, Muted } from "./ui.tsx";
 
 type Direction = "next" | "previous";
@@ -253,7 +254,7 @@ function Sheet(props: {
               <Pressable
                 key={column}
                 role="button"
-                aria-label={`${place}: ${name}`}
+                aria-label={`${place}: ${name}${marksAfterName(copy)}`}
                 onPress={() => onOpen(copy)}
                 style={styles.sleeve}
               >
@@ -269,6 +270,12 @@ function Sheet(props: {
 
 function Card({ copy, name }: { copy: CopyState; name: string }) {
   const { finish } = copy.attributes;
+  const { lent, forSale, forTrade } = copy.marks;
+  const badges = [
+    ...(lent ? ["LENT"] : []),
+    ...(forSale ? ["SALE"] : []),
+    ...(forTrade ? ["TRADE"] : []),
+  ];
   const [failed, setFailed] = useState(false);
   return (
     <View style={styles.card}>
@@ -289,6 +296,15 @@ function Card({ copy, name }: { copy: CopyState; name: string }) {
       {finish === "nonfoil" ? null : (
         <Text style={styles.foil}>{finish === "foil" ? "FOIL" : "ETCHED"}</Text>
       )}
+      {badges.length > 0 ? (
+        <View style={styles.badges}>
+          {badges.map((badge) => (
+            <Text key={badge} style={styles.badge}>
+              {badge}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -392,6 +408,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemibold,
     fontSize: 9,
     color: colors.onAccent,
+  },
+  badges: { position: "absolute", left: 3, top: 3, gap: 2, alignItems: "flex-start" },
+  badge: {
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 3,
+    overflow: "hidden",
+    backgroundColor: colors.ground,
+    fontFamily: fonts.bodySemibold,
+    fontSize: 9,
+    color: colors.text,
   },
   rings: {
     position: "absolute",

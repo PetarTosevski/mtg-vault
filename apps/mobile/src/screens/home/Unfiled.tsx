@@ -5,6 +5,7 @@ import { CardImage } from "../../card-image.tsx";
 import { useSession } from "../../shell/session.tsx";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
+import { Marks } from "../places/marks.tsx";
 import { Button, Muted, Row } from "../places/ui.tsx";
 
 /** Unfiled cards drawn at a time: an import can leave thousands there (mtg-e3t.37). */
@@ -69,7 +70,10 @@ function CopyRows({ copies, place }: { copies: readonly CopyState[]; place: stri
   return copies.map((copy) => (
     <View key={copy.id} style={styles.row}>
       <CardImage id={copy.printingId} />
-      <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+      <View style={styles.text}>
+        <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+        <Marks copy={copy} />
+      </View>
       <Button
         label="Open"
         name={`Open ${nameOf(copy.printingId)} in ${place}`}
@@ -101,5 +105,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  name: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  text: { flex: 1, gap: 2 },
+  name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
 });

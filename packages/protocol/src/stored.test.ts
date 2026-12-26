@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_DETAILS, StoredCopy, StoredPlace } from "./index.ts";
+import { NO_DETAILS, NO_MARKS, StoredCopy, StoredPlace } from "./index.ts";
 
 const copy = {
   schemaVersion: 1,
@@ -33,6 +33,7 @@ describe("stored collection rows", () => {
       cameFrom: null,
       receivedIn: null,
       details: NO_DETAILS,
+      marks: NO_MARKS,
     });
     const traded = {
       ...copy,
@@ -47,11 +48,17 @@ describe("stored collection rows", () => {
         grading: { company: "PSA", grade: 9.5 },
         note: "From the prerelease",
       },
+      marks: {
+        lent: { to: "Marko" },
+        forSale: { price: { amount: 1250, currency: "EUR" }, where: null },
+        forTrade: true,
+      },
     };
     expect(StoredCopy.parse(traded)).toEqual(traded);
     expect(StoredPlace.parse(box)).toEqual(box);
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
-    expect(StoredPlace.parse(binder)).toEqual(binder);
+    // One written before tracer C2 is no trade binder.
+    expect(StoredPlace.parse(binder)).toEqual({ ...binder, forTrade: false });
     const deck = { schemaVersion: 1, kind: "deck", id: box.id, name: "Azula", format: "modern" };
     // A deck row written before list decks (tracer 8c) is a built deck with no lines.
     expect(StoredPlace.parse(deck)).toEqual({

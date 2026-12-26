@@ -21,6 +21,7 @@ import { WIDE, colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
+import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Muted, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
@@ -181,6 +182,7 @@ export function ListDeckView(props: DeckViewProps) {
       >
         <Muted>{describeCopy(first, list.printingOf(first))}</Muted>
         <Signs signs={signsOf(first.id)} format={deck.format} />
+        <Marks copy={first} />
         <View style={styles.actions}>
           {change}
           <Button
@@ -223,6 +225,7 @@ export function ListDeckView(props: DeckViewProps) {
                             <CardImage id={copy.printingId} width={120} />
                             <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
                             <Signs signs={signsOf(copy.id)} format={deck.format} />
+                            <Marks copy={copy} />
                             <View style={styles.actions}>
                               <Button
                                 label="Open"

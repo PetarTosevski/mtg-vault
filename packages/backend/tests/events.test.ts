@@ -441,6 +441,45 @@ describe("events.push: places and moves (tracer 5)", () => {
     });
   });
 
+  it("keeps a copy's marks and a trade binder, and refuses marking a card that left (tracer C2)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const marked = (n: number, copy: number, changes: object) => ({
+      ...envelope(n),
+      type: "copy.marked",
+      copyId: event(copy).copyId,
+      changes,
+    });
+    const tradeBinder = {
+      ...envelope(101),
+      type: "binder.marked",
+      binderId: id(100),
+      forTrade: true,
+    };
+    const lent = { to: "Marko" };
+    await as.mutation(api.events.push, {
+      events: [binder, event(1), event(2), marked(102, 1, { lent }), tradeBinder],
+    });
+    // A later push starts from the stored rows: moving keeps the marks.
+    const result = await as.mutation(api.events.push, {
+      events: [
+        moved(103, 1, unfiled, pocket),
+        marked(104, 1, { forTrade: true }),
+        removed(105, 2, unfiled),
+        marked(106, 2, { forTrade: true }),
+      ],
+    });
+    expect(result).toEqual({ stored: 3, refused: [{ eventId: id(106), code: "COPY_GONE" }] });
+    const rows = await t.run((ctx) => ctx.db.query("copies").collect());
+    const kept = rows.find((row) => row.copyId === event(1).copyId);
+    expect(JSON.parse(kept!.body)).toMatchObject({
+      location: pocket,
+      marks: { lent, forSale: null, forTrade: true },
+    });
+    const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(place!.body)).toMatchObject({ kind: "binder", forTrade: true });
+  });
+
   it("keeps the wishlist, and refuses a change to a wish another device took off (tracer W1)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

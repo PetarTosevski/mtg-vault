@@ -50,6 +50,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "copy.removed":
     case "copy.restored":
     case "copy.edited":
+    case "copy.marked":
       return [event.copyId];
     case "trade.made":
     case "trade.undone":
@@ -57,6 +58,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "copy.added":
     case "intake.destination-chosen":
     case "binder.created":
+    case "binder.marked":
     case "box.created":
     case "deck.created":
     case "deck.line.added":
@@ -141,6 +143,10 @@ function changeOf(
       return `Undoing the trade of ${event.gave.map((given) => cardName(given.copyId)).join(", ")}`;
     case "copy.edited":
       return `Editing the details of ${cardName(event.copyId)}`;
+    case "copy.marked":
+      return `Marking ${cardName(event.copyId)}`;
+    case "binder.marked":
+      return "Changing a trade binder";
     case "deck.line.added":
       return `Listing a card in ${deckName(event.deckId)}`;
     case "deck.line.removed":

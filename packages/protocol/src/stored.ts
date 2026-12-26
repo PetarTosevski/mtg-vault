@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CopyAttributes, CopyDetails, NO_DETAILS } from "./copy.ts";
+import { CopyAttributes, CopyDetails, CopyMarks, NO_DETAILS, NO_MARKS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
 import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, WishId } from "./ids.ts";
 import { Wish } from "./wish.ts";
@@ -33,7 +33,8 @@ export type CopyGone = z.infer<typeof CopyGone>;
  * it left from (`location`) and says how it left (`gone`); rows written
  * before tracer 7 have neither `gone` nor `receivedIn` and read as null;
  * rows written before tracer C1 have no `details` and read as `NO_DETAILS`;
- * rows written before tracer 8e have no `cameFrom` and read as null.
+ * rows written before tracer 8e have no `cameFrom` and read as null; rows
+ * written before tracer C2 have no `marks` and read as `NO_MARKS`.
  */
 export const StoredCopy = z.strictObject({
   schemaVersion: z.literal(1),
@@ -48,6 +49,8 @@ export const StoredCopy = z.strictObject({
   receivedIn: EventId.nullable().default(null),
   /** Purchase, flags, grading and note (tracer C1). */
   details: CopyDetails.default(() => ({ ...NO_DETAILS })),
+  /** Lent, for sale, for trade (tracer C2). */
+  marks: CopyMarks.default(() => ({ ...NO_MARKS })),
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 
@@ -58,6 +61,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     kind: z.literal("binder"),
     id: BinderId,
     name: PlaceName,
+    /** A trade binder (tracer C2). */
+    forTrade: z.boolean().default(false),
   }),
   z.strictObject({
     schemaVersion: z.literal(1),

@@ -75,3 +75,29 @@ export const NO_DETAILS: CopyDetails = Object.freeze({
   grading: null,
   note: null,
 });
+
+/** Free text naming a person or a site: who a card is lent to, where it is for sale. */
+export const ShortText = z.string().trim().min(1).max(80);
+
+/**
+ * What the user marks a copy with while it stays in its place (tracer C2,
+ * decisions mtg-i1y.43, .59, .88): lent to someone, for sale somewhere at an
+ * asking price in euros, for trade. Who, where and the price may be left out.
+ */
+export const CopyMarks = z.strictObject({
+  lent: z.strictObject({ to: ShortText.nullable() }).nullable(),
+  forSale: z
+    .strictObject({
+      price: Money.refine(
+        (money) => money.currency === "EUR" && money.amount >= 0,
+        "an asking price is in euros and never negative",
+      ).nullable(),
+      where: ShortText.nullable(),
+    })
+    .nullable(),
+  forTrade: z.boolean(),
+});
+export type CopyMarks = z.infer<typeof CopyMarks>;
+
+/** A copy's marks until the user sets any. */
+export const NO_MARKS: CopyMarks = Object.freeze({ lent: null, forSale: null, forTrade: false });

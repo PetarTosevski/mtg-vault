@@ -6,6 +6,7 @@ import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeAttributes } from "./copy-details.tsx";
 import { describeLocation } from "./describe.ts";
+import { Marks } from "./marks.tsx";
 import { Button } from "./ui.tsx";
 
 /**
@@ -35,6 +36,7 @@ export function YourCopies(props: { copy: CopyState; onOpen: (copy: CopyState) =
             <View style={styles.text}>
               <Text style={styles.what}>{count > 1 ? `${what} ×${count}` : what}</Text>
               <Text style={styles.where}>{where}</Text>
+              <Marks copy={first} />
             </View>
             <Button
               label={here ? "Shown" : "Show"}

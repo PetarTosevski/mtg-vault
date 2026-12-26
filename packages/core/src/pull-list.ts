@@ -5,8 +5,8 @@ import type { FilledLine, FilledList } from "./deck-list.ts";
 /*
  * The pull list of a list deck (tracer 8d, decision mtg-i1y.83): for every
  * card the deck misses, which of the user's copies to fetch. Unfiled first,
- * then From Trade, bulk boxes and binders; a copy in a deck is offered but
- * never picked by itself. The user can pick another copy for any card.
+ * then From Trade, bulk boxes and binders; a copy in a deck, or lent
+ * to someone, is offered but never picked by itself. The user can pick another copy for any card.
  */
 
 /** Which copies the user picked, or passed over, on this pull list. Never stored: only the moves are. */
@@ -36,7 +36,9 @@ const PLACE_ORDER: Readonly<Record<Location["kind"], number | null>> = {
   deck: null,
 };
 
-const isLoose = (copy: CopyState) => PLACE_ORDER[copy.location.kind] !== null;
+/** A lent copy is not there to fetch: like one in a deck, it is offered but never picked by itself. */
+const isLoose = (copy: CopyState) =>
+  PLACE_ORDER[copy.location.kind] !== null && copy.marks.lent === null;
 
 /** The order to walk past places in: by kind of place, then place by place, and page by page in a binder. */
 export function comparePlaces(a: Location, b: Location): number {
@@ -56,7 +58,7 @@ export const byPlace = (a: CopyState, b: CopyState) => comparePlaces(a.location,
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The copies not in any deck, in fetching order. */
+/** The copies not in any deck and not lent, in fetching order. */
 export const looseCopies = (copies: readonly CopyState[]): CopyState[] =>
   copies.filter(isLoose).sort(byPlace);
 

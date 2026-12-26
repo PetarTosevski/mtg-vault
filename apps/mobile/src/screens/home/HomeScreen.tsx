@@ -76,9 +76,14 @@ export function HomeScreen() {
               );
             })}
           </View>
-          <Link href="/wishlist" style={styles.choice}>
-            {`Wishlist · ${vault.wishes().length}`}
-          </Link>
+          <View style={styles.menu}>
+            <Link href="/wishlist" style={styles.choice}>
+              {`Wishlist · ${vault.wishes().length}`}
+            </Link>
+            <Link href="/trade-pile" style={styles.choice}>
+              {`Trade pile · ${vault.tradePile().length}`}
+            </Link>
+          </View>
           {kind === "decks" ? (
             <DeckList />
           ) : (

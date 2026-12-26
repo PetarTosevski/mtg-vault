@@ -15,6 +15,7 @@ import type {
   BinderPocket,
   CopyAttributes,
   CopyDetails,
+  CopyMarks,
   DeckFace,
   DeckFormat,
   DeckKind,
@@ -672,6 +673,40 @@ export class Vault {
     const [pocket] = pocketsAfterLast(this.#state.copies.values(), binderId, 1);
     if (!pocket) throw new Error("a binder always has a next pocket");
     return pocket;
+  }
+
+  /** Marks a copy, or takes marks off with null or false (tracer C2): an event with only what differs. */
+  markCopy(copyId: CopyId, marks: Partial<CopyMarks>): Promise<void> {
+    return this.#serial(async () => {
+      const copy = this.#state.copies.get(copyId);
+      if (!copy) throw new VaultError("COPY_NOT_FOUND");
+      const changes = Object.fromEntries(
+        Object.entries(marks).filter(
+          ([mark, value]) =>
+            value !== undefined &&
+            JSON.stringify(value) !== JSON.stringify(copy.marks[mark as keyof CopyMarks]),
+        ),
+      );
+      if (Object.keys(changes).length === 0) return;
+      await this.#commit({ ...this.#envelope(), type: "copy.marked", copyId, changes });
+    });
+  }
+
+  /** Makes a binder a trade binder, or an ordinary one again (tracer C2). */
+  markBinder(binderId: BinderId, forTrade: boolean): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.binders.get(binderId)?.forTrade === forTrade) return;
+      await this.#commit({ ...this.#envelope(), type: "binder.marked", binderId, forTrade });
+    });
+  }
+
+  /** Every copy for trade: marked so itself, or in a trade binder (mtg-i1y.59). */
+  tradePile(): CopyState[] {
+    return this.copies().filter(
+      ({ marks, location }) =>
+        marks.forTrade ||
+        (location.kind === "binder" && this.#state.binders.get(location.binderId)?.forTrade),
+    );
   }
 
   /** Where a copy in the collection is. A copy that left throws COPY_GONE. */

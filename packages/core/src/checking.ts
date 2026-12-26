@@ -68,6 +68,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         place(event.to);
         break;
       case "binder.created":
+      case "binder.marked":
         binders.add(event.binderId);
         break;
       case "box.created":
@@ -114,6 +115,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         place(event.to);
         break;
       case "copy.edited":
+      case "copy.marked":
         copies.add(event.copyId);
         break;
       case "trade.made":

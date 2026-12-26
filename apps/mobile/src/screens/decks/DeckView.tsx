@@ -9,6 +9,7 @@ import { useCardRules } from "../../use-card-rules.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
+import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Field, Muted, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
@@ -104,6 +105,7 @@ function BuiltDeckView(props: DeckViewProps) {
                       <CardImage id={copy.printingId} width={120} />
                       <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
                       <Signs signs={signsOf(copy)} format={deck.format} />
+                      <Marks copy={copy} />
                       <Button
                         label="Open"
                         name={`Open ${nameOf(copy.printingId)}, ${slot} of ${deck.name}`}
@@ -159,6 +161,7 @@ function BuiltDeckView(props: DeckViewProps) {
                 count={count}
               >
                 <Signs signs={signsOf(first)} format={deck.format} />
+                <Marks copy={first} />
                 <Button
                   label="Open"
                   name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
@@ -176,6 +179,7 @@ function BuiltDeckView(props: DeckViewProps) {
                 count={count}
               >
                 <Signs signs={signsOf(first)} format={deck.format} />
+                <Marks copy={first} />
                 <Button
                   label="Open"
                   name={`Open ${nameOf(first.printingId)} beside ${deck.name}`}
@@ -258,6 +262,7 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
         const place = describeLocation(vault, first.location);
         return (
           <CardRow key={key} id={first.printingId} name={name} count={count} detail={place}>
+            <Marks copy={first} />
             <Button
               label="Add"
               kind="primary"

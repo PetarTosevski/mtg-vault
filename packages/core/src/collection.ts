@@ -1,5 +1,5 @@
 import { addedTo, copyOf, inOneCopy as workOn } from "./working-copy.ts";
-import { NO_DETAILS } from "@mtg/protocol";
+import { NO_DETAILS, NO_MARKS } from "@mtg/protocol";
 import type {
   BinderId,
   BoxId,
@@ -8,6 +8,7 @@ import type {
   CopyDetails,
   CopyGone,
   CopyId,
+  CopyMarks,
   DeckFace,
   DeckFormat,
   DeckId,
@@ -45,6 +46,11 @@ export interface CopyState {
   readonly receivedIn: EventId | null;
   /** Purchase, flags, grading and note (tracer C1); `NO_DETAILS` until edited. */
   readonly details: CopyDetails;
+  /**
+   * Lent, for sale, for trade (tracer C2). They follow the copy when it moves,
+   * and one that left keeps them, so undoing that brings them back.
+   */
+  readonly marks: CopyMarks;
 }
 
 /** The pocket a copy holds: none once it left the collection (its pocket stays empty, mtg-i1y.39). */
@@ -55,6 +61,8 @@ export function heldPocket(copy: CopyState): string | null {
 export interface BinderState {
   readonly id: BinderId;
   readonly name: string;
+  /** A trade binder: every card in it is for trade (tracer C2). */
+  readonly forTrade: boolean;
 }
 
 export interface BoxState {
@@ -266,6 +274,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         gone: null,
         receivedIn: null,
         details: NO_DETAILS,
+        marks: NO_MARKS,
       };
       return {
         ...state,
@@ -282,9 +291,15 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         binders: copyOf(state.binders).set(event.binderId, {
           id: event.binderId,
           name: event.name,
+          forTrade: false,
         }),
         applied,
       };
+    case "binder.marked": {
+      const binder = state.binders.get(event.binderId) ?? fail("PLACE_UNKNOWN");
+      const marked: BinderState = { ...binder, forTrade: event.forTrade };
+      return { ...state, binders: copyOf(state.binders).set(binder.id, marked), applied };
+    }
     case "box.created":
       if (state.boxes.has(event.boxId)) fail("PLACE_ALREADY_EXISTS");
       return {
@@ -446,6 +461,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           gone: null,
           receivedIn: event.id,
           details: NO_DETAILS,
+          marks: NO_MARKS,
         };
         putAt(state, next, copy, got.to ?? copy.location);
       }
@@ -459,6 +475,17 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         copies: copyOf(state.copies).set(copy.id, edit(copy, event.changes)),
         applied,
       };
+    }
+    case "copy.marked": {
+      const copy = state.copies.get(event.copyId) ?? fail("COPY_NOT_FOUND");
+      if (copy.gone) fail("COPY_GONE");
+      const { lent, forSale, forTrade } = event.changes;
+      const marks: CopyMarks = {
+        lent: or(lent, copy.marks.lent),
+        forSale: or(forSale, copy.marks.forSale),
+        forTrade: forTrade ?? copy.marks.forTrade,
+      };
+      return { ...state, copies: copyOf(state.copies).set(copy.id, { ...copy, marks }), applied };
     }
     case "trade.undone": {
       const next = editable(state);

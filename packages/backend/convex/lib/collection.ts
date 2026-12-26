@@ -122,8 +122,10 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     if (!row) continue;
     // Data read from storage is parsed like any other boundary input (rule 6).
     const place = StoredPlace.parse(JSON.parse(row.body));
-    if (place.kind === "binder") binders.push({ id: place.id, name: place.name });
-    else if (place.kind === "deck") {
+    if (place.kind === "binder") {
+      const { id, name, forTrade } = place;
+      binders.push({ id, name, forTrade });
+    } else if (place.kind === "deck") {
       const { id, name, format, deckKind, lines, face, deleted } = place;
       decks.push({ id, name, format, deckKind, lines, face, deleted });
     } else if (place.kind === "wish") {
@@ -145,9 +147,9 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
 }
 
 function toCopy(body: string): CopyState {
-  const { id, printingId, attributes, location, cameFrom, gone, receivedIn, details } =
+  const { id, printingId, attributes, location, cameFrom, gone, receivedIn, details, marks } =
     StoredCopy.parse(JSON.parse(body));
-  return { id, printingId, attributes, location, cameFrom, gone, receivedIn, details };
+  return { id, printingId, attributes, location, cameFrom, gone, receivedIn, details, marks };
 }
 
 /** Writes new and changed copies and places (nothing is ever removed). */

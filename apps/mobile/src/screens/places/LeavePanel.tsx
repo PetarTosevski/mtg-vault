@@ -115,7 +115,14 @@ export function LeavePanel(props: {
       );
     case "sold":
       return (
-        <SoldForm name={name} pocketNote={pocketNote} error={error} back={back} onError={setError}>
+        <SoldForm
+          name={name}
+          asking={copy.marks.forSale?.price ?? null}
+          pocketNote={pocketNote}
+          error={error}
+          back={back}
+          onError={setError}
+        >
           {(price, buyer) =>
             void record(async (vault) => {
               await vault.removeCopy(copy.id, { kind: "sold", price, buyer });
@@ -154,13 +161,15 @@ export function LeavePanel(props: {
 
 function SoldForm(props: {
   name: string;
+  /** The asking price, if it was for sale (tracer C2): what it fetched, unless changed. */
+  asking: Money | null;
   pocketNote: string;
   error: string | null;
   back: ReactNode;
   onError: (error: string) => void;
   children: (price: Money | null, buyer: string | null) => void;
 }) {
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(props.asking ? formatMoney(props.asking) : "");
   const [buyer, setBuyer] = useState("");
   function submit() {
     const amount = parseEuros(price);

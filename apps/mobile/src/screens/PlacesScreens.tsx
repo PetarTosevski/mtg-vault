@@ -9,11 +9,12 @@ import { DeckView } from "./decks/DeckView.tsx";
 import { FORMAT_NAMES } from "./decks/formats.ts";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
+import { Tick } from "./decks/Tick.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { BinderPages } from "./places/BinderPages.tsx";
 import { BoxView } from "./places/PlaceView.tsx";
-import { Heading, Muted } from "./places/ui.tsx";
+import { Heading, Muted, Row } from "./places/ui.tsx";
 
 const HOME = { href: "/", name: "Back to the vault" } as const;
 
@@ -107,7 +108,7 @@ export function DeckScreen() {
 
 export function BinderScreen() {
   const binder = useNamed((vault) => vault.binders());
-  const { vault } = useVault();
+  const { vault, run } = useVault();
   const { nameOf, setOpened } = useSession();
   if (!binder) return <NotHere what="binder" />;
   const cards = vault
@@ -122,6 +123,14 @@ export function BinderScreen() {
         detail={`9-pocket · ${cards} ${cards === 1 ? "card" : "cards"}`}
         back={HOME}
       />
+      <Row>
+        <Tick
+          on={binder.forTrade}
+          name="Trade binder"
+          label="Trade binder: every card in it is for trade"
+          onPress={() => void run((v) => v.markBinder(binder.id, !binder.forTrade))}
+        />
+      </Row>
       <BinderPages
         key={binder.id}
         vault={vault}
