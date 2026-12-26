@@ -18,7 +18,7 @@ function tabOf(path: string): string {
   if (/^\/(binders?|box)(\/|$)/.test(path)) return "/binders";
   if (/^\/(build|deck)(\/|$)/.test(path)) return "/build";
   if (path === "/import") return "/add";
-  if (path === "/cards" || path === "/wishlist" || path === "/trade-pile") return "/";
+  if (/^\/(cards|wishlist|trade-pile|lent|for-sale)$/.test(path)) return "/";
   return path;
 }
 

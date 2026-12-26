@@ -31,6 +31,13 @@ export function Sidebar({ path }: { path: string }) {
           count={String(vault.tradePile().length)}
           path={path}
         />
+        <Item href="/lent" label="Lent" count={String(vault.lentOut().length)} path={path} />
+        <Item
+          href="/for-sale"
+          label="For sale"
+          count={String(vault.forSale().length)}
+          path={path}
+        />
         <Item href="/import" label="Import a list" path={path} />
         <Item href="/me" label="Me" path={path} />
       </View>

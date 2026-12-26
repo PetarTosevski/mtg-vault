@@ -83,6 +83,12 @@ export function HomeScreen() {
             <Link href="/trade-pile" style={styles.choice}>
               {`Trade pile · ${vault.tradePile().length}`}
             </Link>
+            <Link href="/lent" style={styles.choice}>
+              {`Lent · ${vault.lentOut().length}`}
+            </Link>
+            <Link href="/for-sale" style={styles.choice}>
+              {`For sale · ${vault.forSale().length}`}
+            </Link>
           </View>
           {kind === "decks" ? (
             <DeckList />

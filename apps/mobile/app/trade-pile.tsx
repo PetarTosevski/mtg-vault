@@ -1,1 +1,1 @@
-export { TradePileScreen as default } from "../src/screens/trade/TradePileScreen.tsx";
+export { TradePileScreen as default } from "../src/screens/trade/MarkedScreens.tsx";

@@ -77,4 +77,34 @@ describe("lent, for sale, for trade (tracer C2)", () => {
     expect(await screen.findByText("For trade: it is in a trade binder.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Lightning Bolt is for trade" })).toBeNull();
   });
+
+  it("lists lent cards by who has them, and cards for sale (tracer C2b)", async () => {
+    const user = userEvent.setup();
+    await renderApp({
+      seed: async (vault) => {
+        const [sol, bolt, counterspell] = fixturePrintings;
+        const lend = async (printing: typeof sol, to: string | null) => {
+          const copy = await vault.addCopy({ printingId: printing!.id, attributes });
+          await vault.markCopy(copy, { lent: { to } });
+        };
+        await lend(sol, "Marko");
+        await lend(bolt, "Ana");
+        const listed = await vault.addCopy({ printingId: counterspell!.id, attributes });
+        await vault.markCopy(listed, { forSale: { price: null, where: "Cardmarket" } });
+      },
+    });
+    await go(user, "Lent");
+    const people = await screen.findAllByRole("heading", { name: /^(Ana|Marko)$/ });
+    expect(people[0]).toHaveTextContent("Ana");
+    expect(people[1]).toHaveTextContent("Marko");
+    expect(screen.queryByRole("button", { name: "Open Counterspell in Unfiled" })).toBeNull();
+    await press(user, "Open Sol Ring in Unfiled");
+    await press(user, "Sol Ring was returned");
+    expect(await screen.findByText("1 card")).toBeOnTheScreen();
+    await go(user, "For sale");
+    expect(await screen.findByText("For sale, Cardmarket")).toBeOnTheScreen();
+    await press(user, "Open Counterspell in Unfiled");
+    await press(user, "Counterspell is no longer for sale");
+    expect(await screen.findByText(/^Nothing is for sale\./)).toBeOnTheScreen();
+  });
 });

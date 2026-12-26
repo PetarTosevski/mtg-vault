@@ -700,6 +700,16 @@ export class Vault {
     });
   }
 
+  /** Every copy lent to someone. */
+  lentOut(): CopyState[] {
+    return this.copies().filter(({ marks }) => marks.lent !== null);
+  }
+
+  /** Every copy for sale somewhere. */
+  forSale(): CopyState[] {
+    return this.copies().filter(({ marks }) => marks.forSale !== null);
+  }
+
   /** Every copy for trade: marked so itself, or in a trade binder (mtg-i1y.59). */
   tradePile(): CopyState[] {
     return this.copies().filter(

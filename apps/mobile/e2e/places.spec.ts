@@ -227,4 +227,11 @@ test("a card for sale in a trade binder shows its badge and is in the trade pile
   await laptop.getByRole("link", { name: /^Trade pile/ }).click();
   await expect(laptop.getByText("For sale for €2.50, Cardmarket")).toBeVisible();
   expect(await scan(laptop)).toEqual([]);
+  await go(laptop, "Vault");
+  await laptop.getByRole("link", { name: /^For sale/ }).click();
+  await expect(laptop.getByText("For sale for €2.50, Cardmarket")).toBeVisible();
+  expect(await scan(laptop)).toEqual([]);
+  await go(laptop, "Vault");
+  await laptop.getByRole("link", { name: /^Lent/ }).click();
+  await expect(laptop.getByText(/^Nothing is lent out\./)).toBeVisible();
 });
