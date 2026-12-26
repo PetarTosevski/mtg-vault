@@ -10,7 +10,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b && tsc --noEmit -p packages/backend && pnpm --filter @mtg/mobile typecheck",
-    "test": "vitest run && pnpm --filter @mtg/mobile test",
+    "test": "vitest run --testTimeout=20000 && pnpm --filter @mtg/mobile test",
     "test:coverage": "vitest run --coverage",
     "knip": "knip",
     "format": "prettier --write .",

@@ -78,5 +78,5 @@ describe("applying many events to one copy", () => {
     const events = Array.from({ length: 10_000 }, (_, n) => added(n + 1));
     // Copying per event took about 10 s, past the test's time limit.
     expect(replay(events).state.copies.size).toBe(10_000);
-  });
+  }, 5_000);
 });

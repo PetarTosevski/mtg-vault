@@ -51,7 +51,7 @@ sections that apply before you change code. Keep this list identical in
 pnpm install          # also points git at .beads/hooks (pre-commit lint + typecheck, commit-msg W5)
 pnpm check            # format check + lint + typecheck + tests + knip: run before calling anything done
 pnpm test:coverage    # with thresholds (only ever raised)
-pnpm e2e              # sets up the backend, then Playwright on the exported web build, 390px and 1440px
+pnpm e2e              # E2E_WORKERS=1 on a busy machine; sets up the backend, then Playwright on the exported web build, 390px and 1440px
 pnpm backend:setup    # once: local Convex backend in test mode (keys, secret); idempotent
 pnpm backend:dev      # run it (no account, no cloud); prints test sign-in codes
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
