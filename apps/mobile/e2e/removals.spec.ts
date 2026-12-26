@@ -17,7 +17,7 @@ test("a card taken out by mistake from its pocket disappears on every device, an
   await phone.getByRole("button", { name: "Page 1, row 1, column 1: empty" }).click();
   await openPlace(laptop, "binder", "Rares");
   const laptopPocket = (card: string) =>
-    laptop.getByRole("button", { name: `Page 1, row 1, column 1: ${card}` });
+    laptop.getByLabel(`Page 1, row 1, column 1: ${card}`, { exact: true });
   await expect(laptopPocket("Sol Ring")).toBeVisible({ timeout: 15_000 });
 
   await openPlace(phone, "binder", "Rares");

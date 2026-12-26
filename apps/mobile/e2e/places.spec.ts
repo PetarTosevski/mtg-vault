@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
 import { addSolRing, createBinder, expectUnfiled, go, openPlace } from "./support/app.ts";
@@ -80,7 +81,7 @@ test("when two devices move one card while apart, the later move is undone with 
   await expect(
     phone.getByRole("button", { name: "Page 1, row 1, column 2: Sol Ring" }),
   ).toBeVisible();
-  await expect(phone.getByRole("button", { name: "Page 1, row 1, column 1: empty" })).toBeVisible();
+  await expect(phone.getByRole("img", { name: "Page 1, row 1, column 1: empty" })).toBeVisible();
   await phone.getByRole("button", { name: "Dismiss the undone changes notice" }).click();
   await expect(phone.getByRole("alert")).toHaveCount(0);
 
@@ -105,4 +106,59 @@ test("a binder page fits a wide window, its pockets no wider than the card image
   // Scryfall's small image is 146 px wide: wider pockets only blur it.
   expect((await first.boundingBox())?.width).toBeLessThanOrEqual(146);
   await expect(last).toBeInViewport({ ratio: 1 });
+});
+
+test("a binder's page turns by dragging it or with the buttons, and a foil card says so (tracer D2)", async ({
+  page,
+}) => {
+  await signIn(page, newEmail());
+  await createBinder(page, "Rares");
+  await go(page, "Add cards");
+  await page.getByRole("button", { name: "Change what new cards are" }).click();
+  await page.getByRole("button", { name: "New cards: Foil" }).click();
+  await addSolRing(page);
+  await page.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
+  await page.getByRole("button", { name: "Page 1, row 1, column 1: empty" }).click();
+  await expectUnfiled(page, 0);
+  await openPlace(page, "binder", "Rares");
+  const card = page.getByRole("button", { name: "Page 1, row 1, column 1: Sol Ring" });
+  await expect(card).toBeVisible();
+  await expect(page.getByText("FOIL", { exact: true })).toBeVisible();
+  const status = page.getByText(/^Page \d of \d$/);
+  await expect(status).toHaveText("Page 1 of 2");
+
+  /** Drags across the page, starting on the card, and lets go. */
+  const drag = async (from: number, to: number) => {
+    const box = (await page.getByRole("group", { name: /^Page \d of \d$/ }).boundingBox())!;
+    const y = box.y + box.height * 0.2;
+    await page.mouse.move(box.x + box.width * from, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * ((from + to) / 2), y, { steps: 6 });
+    await page.mouse.move(box.x + box.width * to, y, { steps: 6 });
+    await page.mouse.up();
+  };
+  // A small pull springs back, and is not a tap on the card under it.
+  await drag(0.4, 0.3);
+  await expect(card).toBeVisible();
+  await expect(status).toHaveText("Page 1 of 2");
+  await expect(page.getByRole("heading", { name: "Sol Ring" })).toHaveCount(0);
+
+  await drag(0.9, 0.2);
+  await expect(status).toHaveText("Page 2 of 2");
+  await drag(0.2, 0.9);
+  await expect(status).toHaveText("Page 1 of 2");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(status).toHaveText("Page 2 of 2");
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+
+  // With reduced motion the page changes at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(card).toBeVisible();
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Sol Ring" })).toBeVisible();
 });
