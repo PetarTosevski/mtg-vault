@@ -14,6 +14,7 @@ import type { ComponentType, ReactNode } from "react";
 import { Dimensions, Text } from "react-native";
 import { AccountContext, type Account } from "../account-context.tsx";
 import { AddScreen } from "../screens/AddScreen.tsx";
+import { CardsScreen } from "../screens/home/CardsScreen.tsx";
 import { HomeScreen } from "../screens/home/HomeScreen.tsx";
 import { ImportScreen } from "../screens/import/ImportScreen.tsx";
 import { MeScreen } from "../screens/MeScreen.tsx";
@@ -26,6 +27,7 @@ import {
   NewDeckScreen,
   NewPlaceScreen,
 } from "../screens/PlacesScreens.tsx";
+import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import type { AppServices } from "../services.ts";
 import { Shell } from "../shell/Shell.tsx";
 import { VaultProvider } from "../vault-context.tsx";
@@ -49,6 +51,8 @@ const routes = {
   _layout: Shell,
   index: HomeScreen,
   add: AddScreen,
+  cards: CardsScreen,
+  wishlist: WishlistScreen,
   binders: BindersScreen,
   build: BuildScreen,
   me: MeScreen,

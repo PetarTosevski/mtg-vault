@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { createDeck, expectUnfiled, go } from "./support/app.ts";
+import { createDeck, deckTab, expectUnfiled, go, openPullList } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -32,6 +32,7 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
 
   await createDeck(page, { name: "Burn", format: "Casual", kind: "List" });
   await expect(page.getByText("Casual · 0 cards")).toBeVisible();
+  await deckTab(page, "Add");
   const list = page.getByLabel("Search all cards to list in Burn");
   await list.fill("Lightning Bolt");
   await page.getByRole("button", { name: "Add Lightning Bolt (LEA) to Burn" }).click();
@@ -40,7 +41,7 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
   await page.getByRole("button", { name: "Add Sol Ring (CMM) to Burn" }).click();
   await expect(page.getByText("Casual · 2 cards · 2 missing")).toBeVisible();
 
-  await page.getByRole("button", { name: "Build this deck · 2 to fetch" }).click();
+  await openPullList(page);
   const pulls = page.getByRole("group", { name: "Pull list for Burn" });
   await expect(pulls.getByRole("checkbox")).toHaveCount(2);
 
@@ -65,6 +66,7 @@ test("a list deck is built from its pull list, and a card's copy is changed on t
   await pulls.getByRole("button", { name: "Move 1 ticked into the deck" }).click();
   await expect(page.getByText("Casual · 2 cards", { exact: true })).toBeVisible();
   // The Bolt in the deck gives way to the other one, which goes back to Unfiled.
+  await deckTab(page, "Cards");
   await page.getByRole("button", { name: "Change the copy of Lightning Bolt in Burn" }).click();
   await page.getByRole("button", { name: /^Use the copy in Unfiled, LEA #161 · Non-foil/ }).click();
   // Each step waits for the last one to show: a press while the deck redraws is lost.

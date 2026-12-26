@@ -1,6 +1,13 @@
-import type { BinderId, BoxId, CopyId, DeckId, Location, VaultEvent } from "@mtg/protocol";
+import type { BinderId, BoxId, CopyId, DeckId, Location, VaultEvent, WishId } from "@mtg/protocol";
 import { emptyCollection, heldPocket, pocketKey } from "./collection.ts";
-import type { BinderState, BoxState, CollectionState, CopyState, DeckState } from "./collection.ts";
+import type {
+  BinderState,
+  BoxState,
+  CollectionState,
+  CopyState,
+  DeckState,
+  WishState,
+} from "./collection.ts";
 
 /*
  * Checking events against part of the collection (tracer 5b). The server keeps
@@ -17,6 +24,7 @@ export interface Footprint {
   readonly binders: ReadonlySet<BinderId>;
   readonly boxes: ReadonlySet<BoxId>;
   readonly decks: ReadonlySet<DeckId>;
+  readonly wishes: ReadonlySet<WishId>;
   /** Decks checked as a whole: every copy in them must be loaded (tracers 8e, 8h). */
   readonly wholeDecks: ReadonlySet<DeckId>;
   /** Pocket keys (`pocketKey`) whose occupant, if any, must be loaded. */
@@ -33,6 +41,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
   const binders = new Set<BinderId>();
   const boxes = new Set<BoxId>();
   const decks = new Set<DeckId>();
+  const wishes = new Set<WishId>();
   const wholeDecks = new Set<DeckId>();
   const pockets = new Set<string>();
   const place = (location: Location) => {
@@ -76,6 +85,11 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         decks.add(event.deckId);
         wholeDecks.add(event.deckId);
         break;
+      case "wish.added":
+      case "wish.changed":
+      case "wish.removed":
+        wishes.add(event.wishId);
+        break;
       case "copy.moved":
         copies.add(event.copyId);
         place(event.from);
@@ -114,7 +128,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         break;
     }
   }
-  return { copies, binders, boxes, decks, wholeDecks, pockets };
+  return { copies, binders, boxes, decks, wishes, wholeDecks, pockets };
 }
 
 /** The rows a collection is kept as: every copy, binder, box and deck (or some of them). */
@@ -123,6 +137,7 @@ export interface CollectionRows {
   readonly binders: Iterable<BinderState>;
   readonly boxes: Iterable<BoxState>;
   readonly decks: Iterable<DeckState>;
+  readonly wishes: Iterable<WishState>;
 }
 
 /**
@@ -144,6 +159,7 @@ export function collectionOf(rows: CollectionRows): CollectionState {
     binders: new Map([...rows.binders].map((binder) => [binder.id, binder])),
     boxes: new Map([...rows.boxes].map((box) => [box.id, box])),
     decks: new Map([...rows.decks].map((deck) => [deck.id, deck])),
+    wishes: new Map([...rows.wishes].map((wish) => [wish.id, wish])),
   };
 }
 
@@ -161,5 +177,6 @@ export function changedSince(before: CollectionState, after: CollectionState): C
     binders: changed(before.binders, after.binders),
     boxes: changed(before.boxes, after.boxes),
     decks: changed(before.decks, after.decks),
+    wishes: changed(before.wishes, after.wishes),
   };
 }

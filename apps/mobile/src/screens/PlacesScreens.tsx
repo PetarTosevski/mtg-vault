@@ -6,11 +6,13 @@ import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
+import { FORMAT_NAMES } from "./decks/formats.ts";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
-import { BinderView, BoxView } from "./places/PlaceView.tsx";
+import { BinderPages } from "./places/BinderPages.tsx";
+import { BoxView } from "./places/PlaceView.tsx";
 import { Heading, Muted } from "./places/ui.tsx";
 
 const HOME = { href: "/", name: "Back to the vault" } as const;
@@ -85,7 +87,11 @@ export function DeckScreen() {
   if (!deck) return <NotHere what="deck" />;
   return (
     <>
-      <ScreenHeader title={deck.name} back={HOME} />
+      <ScreenHeader
+        eyebrow={`${FORMAT_NAMES[deck.format]} · ${deck.deckKind === "list" ? "list" : "built"}`}
+        title={deck.name}
+        back={HOME}
+      />
       <DeckView
         key={deck.id}
         deck={deck}
@@ -104,13 +110,23 @@ export function BinderScreen() {
   const { vault } = useVault();
   const { nameOf, setOpened } = useSession();
   if (!binder) return <NotHere what="binder" />;
+  const cards = vault
+    .copies()
+    .filter(({ location }) => location.kind === "binder" && location.binderId === binder.id).length;
+  // The pages with cards, and one empty page after them.
+  const lastPage = vault.lastUsedPage(binder.id) + 1;
   return (
     <>
-      <ScreenHeader title={binder.name} detail="9 pockets a page" back={HOME} />
-      <BinderView
+      <ScreenHeader
+        title={binder.name}
+        detail={`9-pocket · ${cards} ${cards === 1 ? "card" : "cards"}`}
+        back={HOME}
+      />
+      <BinderPages
         key={binder.id}
         vault={vault}
         binderId={binder.id}
+        lastPage={lastPage}
         nameOf={nameOf}
         onOpen={setOpened}
       />

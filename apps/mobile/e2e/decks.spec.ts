@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { createDeck, expectUnfiled, go, openPlace } from "./support/app.ts";
+import { createDeck, deckTab, expectUnfiled, go, openPlace } from "./support/app.ts";
 
 test("a card brought into a deck from its search leaves Unfiled on every device (tracer 8)", async ({
   browser,
@@ -19,6 +19,7 @@ test("a card brought into a deck from its search leaves Unfiled on every device 
   await createDeck(phone, { name: "Azula", format: "Commander", kind: "Built" });
   await expect(phone.getByText("Commander · 0/99")).toBeVisible();
 
+  await deckTab(phone, "Add");
   await phone.getByLabel("Search cards you own").fill("sol");
   await expect(
     phone.getByRole("button", { name: "Add Sol Ring from Unfiled to Azula" }),
@@ -56,9 +57,11 @@ test("the commander shows as the deck's face on every device, and a card outside
   await phone.getByRole("button", { name: "Add Counterspell (MH2) to Unfiled" }).click();
   await expectUnfiled(phone, 2);
   await createDeck(phone, { name: "Goblins", format: "Commander", kind: "Built" });
+  await deckTab(phone, "Add");
   await phone.getByLabel("Search cards you own").fill("o");
   await phone.getByRole("button", { name: "Add Krenko, Mob Boss from Unfiled to Goblins" }).click();
   await phone.getByRole("button", { name: "Add Counterspell from Unfiled to Goblins" }).click();
+  await deckTab(phone, "Cards");
   await phone.getByRole("button", { name: "Open Krenko, Mob Boss in Goblins" }).click();
   await phone.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }).click();
 
@@ -92,6 +95,7 @@ test("a list deck lists cards you don't own, shows where your other copy is, and
   await createDeck(phone, { name: "Goblins", format: "Commander", kind: "List" });
   await expect(phone.getByText("Commander · 0/99")).toBeVisible();
 
+  await deckTab(phone, "Add");
   await phone.getByLabel("Search all cards for the commander of Goblins").fill("Krenko");
   await phone
     .getByRole("button", { name: "Add Krenko, Mob Boss (FDN) to the commander slot of Goblins" })
@@ -106,6 +110,7 @@ test("a list deck lists cards you don't own, shows where your other copy is, and
   await phone.getByRole("button", { name: "Add Sol Ring (CMM) to Goblins" }).click();
   await expect(phone.getByText("Commander · 2/99 · 3 missing")).toBeVisible();
   await expect(phone.getByText("○ Missing commander")).toBeVisible();
+  await deckTab(phone, "Cards");
   await expect(phone.getByText("● Illegal: outside the colours of the commander")).toBeVisible();
   await expect(phone.getByText("In Unfiled")).toBeVisible();
   const scan = await new AxeBuilder({ page: phone })

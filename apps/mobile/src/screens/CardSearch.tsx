@@ -16,7 +16,8 @@ import { Button, Muted, Row } from "./places/ui.tsx";
 export interface SearchTarget {
   /** As the Add buttons name it: "Add Sol Ring (CMM) to <name>". */
   name: string;
-  pick: (printing: CardPrinting) => void;
+  /** `named` when the user chose this very printing from the card's others. */
+  pick: (printing: CardPrinting, named: boolean) => void;
 }
 
 /**
@@ -69,9 +70,9 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
     setOpen({ card: card.oracleId, printings: await catalog.printingsOf(card.oracleId) });
   }
 
-  async function add(printing: CardPrinting) {
+  async function add(printing: CardPrinting, named = false) {
     setError(null);
-    if (props.into) return props.into.pick(printing);
+    if (props.into) return props.into.pick(printing, named);
     try {
       await run((v) => v.addCopy({ printingId: printing.id, attributes: defaults }));
     } catch (e) {
@@ -142,7 +143,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
                     <Button
                       label="Add"
                       name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to ${target}`}
-                      onPress={() => void add(printing)}
+                      onPress={() => void add(printing, true)}
                     />
                   </View>
                 ))}
@@ -225,8 +226,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   result: { borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 6, gap: 6 },
-  row: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 10 },
-  rowText: { flex: 1, gap: 2 },
+  row: {
+    minHeight: 54,
+    flexDirection: "row",
+    // In a narrow column the buttons go below the name instead of squeezing it away.
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+  },
+  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 60, gap: 2 },
   printings: { gap: 4, paddingLeft: 12 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
   price: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.text },

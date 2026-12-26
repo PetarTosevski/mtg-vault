@@ -47,7 +47,7 @@ export default defineSchema({
     .index("by_owner_pocket", ["ownerId", "pocket"])
     .index("by_owner_deck", ["ownerId", "deck"]),
 
-  /** An account's binders, boxes and decks; see `copies`. */
+  /** An account's binders, boxes, decks and wishes; see `copies`. */
   places: defineTable({
     ownerId: v.id("users"),
     placeId: v.string(),

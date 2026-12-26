@@ -1,4 +1,4 @@
-import type { CardCatalog } from "@mtg/core";
+import type { CardCatalog, CardPrintings } from "@mtg/core";
 import type { OracleId, PrintingId } from "@mtg/protocol";
 import { useEffect, useState } from "react";
 import { useVault } from "./vault-context.tsx";
@@ -49,4 +49,21 @@ const newest = async (catalog: CardCatalog, id: OracleId) => (await catalog.prin
 /** A printing for each card (its newest), to show a card nobody owns; null while loading. */
 export function useCards(ids: readonly OracleId[]) {
   return useCatalogLookup(ids, newest);
+}
+
+const everyPrinting = async (
+  catalog: CardCatalog,
+  id: OracleId,
+): Promise<CardPrintings | undefined> => {
+  const all = await catalog.printingsOf(id);
+  const [newestOne] = all;
+  if (!newestOne) return undefined;
+  // Found by name, a card comes as the printing the card list shows by default.
+  const usual = await catalog.findByName(newestOne.name);
+  return { all, usual: usual?.oracleId === id ? usual : newestOne };
+};
+
+/** Every printing of each card and its usual one, to work out what a wish is for; null while loading. */
+export function useCardPrintings(ids: readonly OracleId[]) {
+  return useCatalogLookup(ids, everyPrinting);
 }

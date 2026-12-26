@@ -21,6 +21,8 @@ export function MissingCard(props: {
   printing: CardPrinting | undefined;
   printingOf: (copy: CopyState) => CardPrinting | undefined;
   signs: readonly DeckSign[];
+  /** On the wishlist for this deck (tracer W1). */
+  wished: boolean;
   onChoose: (copy: CopyState, instead: CopyState) => void;
   attempt: (work: (v: Vault) => Promise<void>) => Promise<void>;
 }) {
@@ -40,6 +42,7 @@ export function MissingCard(props: {
         <View style={styles.text}>
           <Text style={styles.name}>{line.missing > 1 ? `${name} ×${line.missing}` : name}</Text>
           <Text style={styles.missingText}>{`○ ${what}`}</Text>
+          {props.wished ? <Text style={styles.wished}>★ Wishlisted</Text> : null}
           <Signs signs={props.signs} format={deck.format} />
           {!picked && options.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
         </View>
@@ -89,5 +92,6 @@ const styles = StyleSheet.create({
   // Wide enough for "page 3, row 1, column 2": on a phone the buttons go below it instead.
   place: { flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  wished: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.accent },
   missingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
 });

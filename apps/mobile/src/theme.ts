@@ -34,6 +34,9 @@ export const manaColors: Readonly<Record<string, { fill: string; text: string }>
   B: { fill: "#4A4150", text: "#EDEAE3" },
   R: { fill: "#C23E24", text: "#FFFFFF" },
   G: { fill: "#2A7D46", text: "#FFFFFF" },
+  /** Several colours, and none. */
+  M: { fill: "#C9A646", text: "#1A1206" },
+  C: { fill: "#8D8C93", text: "#111014" },
 };
 
 /** From this window width on, the sidebar replaces the tab bar (canvas "Desktop · Collection"). */

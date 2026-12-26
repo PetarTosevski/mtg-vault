@@ -82,3 +82,18 @@ export async function addCard(page: Page, query: string, printing: string, nowUn
 
 export const addSolRing = (page: Page, nowUnfiled = 1) =>
   addCard(page, "Sol Ring", "Sol Ring (CMM)", nowUnfiled);
+
+/** Shows a part of the open deck: a tab on a phone, all side by side on a wide window. */
+export async function deckTab(page: Page, part: "Cards" | "To get" | "Add" | "More") {
+  if (isWide(page)) return;
+  await page
+    .getByRole("tablist", { name: "Deck view" })
+    .getByRole("tab", { name: new RegExp(`^${part}`) })
+    .click();
+}
+
+/** Opens a list deck's pull list: its own tab on a phone, a button on a wide window. */
+export async function openPullList(page: Page) {
+  if (isWide(page)) await page.getByRole("button", { name: /^Build this deck/ }).click();
+  else await deckTab(page, "To get");
+}

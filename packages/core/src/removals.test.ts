@@ -169,6 +169,7 @@ describe("checking removals against stored rows (the server)", () => {
     await vault.removeCopy(copy, mistake);
     const { state } = replay(await store.readAll());
     const rows = collectionOf({
+      wishes: [],
       copies: state.copies.values(),
       binders: state.binders.values(),
       boxes: [],

@@ -128,9 +128,7 @@ describe("taking out a card added by mistake (tracer 7a)", () => {
     expect(await screen.findByText(/Its pocket stays empty/)).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Take out Sol Ring" }));
 
-    expect(
-      await screen.findByRole("button", { name: "Page 1, row 1, column 2: empty" }),
-    ).toBeOnTheScreen();
+    expect(await screen.findByLabelText("Page 1, row 1, column 2: empty")).toBeOnTheScreen();
     await go(user, "Add cards");
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
   });
@@ -510,7 +508,7 @@ describe("list decks (tracer 8c)", () => {
     await renderWithCards(0);
     await createDeck(user, "Commander", "Goblins", "List");
     expect(
-      await screen.findByText("No commander yet: search all cards below to list one."),
+      await screen.findByText("No commander yet: search all cards to list one."),
     ).toBeOnTheScreen();
     await list(
       user,

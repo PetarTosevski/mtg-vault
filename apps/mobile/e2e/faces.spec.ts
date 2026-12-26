@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { createDeck, openPlace } from "./support/app.ts";
+import { createDeck, deckTab, openPlace } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -23,6 +23,7 @@ test("an Oathbreaker list deck fills its slots, changes format, gets a face and 
   await createDeck(phone, { name: "Fire", format: "Oathbreaker", kind: "List" });
   await expect(phone.getByText("Oathbreaker · 0/58")).toBeVisible();
 
+  await deckTab(phone, "Add");
   await phone.getByLabel("Search all cards for the Oathbreaker of Fire").fill("Chandra");
   await phone
     .getByRole("button", {
@@ -35,14 +36,18 @@ test("an Oathbreaker list deck fills its slots, changes format, gets a face and 
     .getByRole("button", { name: "Add Counterspell (MH2) to the signature spell slot of Fire" })
     .click();
   await expect(phone.getByText("○ Missing signature spell")).toBeVisible();
+  await deckTab(phone, "Cards");
   await expect(phone.getByText("● Illegal: outside the colours of the Oathbreaker")).toBeVisible();
   await expect(phone.getByText("Oathbreaker · 0/58 · 2 missing")).toBeVisible();
 
+  await deckTab(phone, "More");
   await phone.getByRole("button", { name: "Change the format of Fire" }).click();
   await phone.getByRole("button", { name: "Change Fire to Vintage" }).click();
   await expect(phone.getByText("Vintage · 2/60 · 2 missing")).toBeVisible();
+  await deckTab(phone, "Cards");
   await expect(phone.getByText("● Illegal: outside the colours of the Oathbreaker")).toHaveCount(0);
 
+  await deckTab(phone, "Add");
   await phone.getByLabel("Search all cards for the sideboard of Fire").fill("Lurrus");
   await phone
     .getByRole("button", { name: "Add Lurrus of the Dream-Den (IKO) to the sideboard of Fire" })

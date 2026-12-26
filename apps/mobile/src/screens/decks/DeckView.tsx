@@ -1,4 +1,4 @@
-import { checkDeck, isVaultError, slotsOf } from "@mtg/core";
+import { checkDeck, deckTarget, isVaultError, slotsOf } from "@mtg/core";
 import type { CopyState, DeckCard, DeckLayout, DeckState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useState } from "react";
@@ -9,11 +9,12 @@ import { useCardRules } from "../../use-card-rules.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
-import { Button, ErrorText, Field, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Field, Muted, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { DeckExport } from "./DeckExport.tsx";
+import { DeckFrame } from "./DeckFrame.tsx";
 import { DeckFace } from "./DeckFace.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { ListDeckView } from "./ListDeckView.tsx";
@@ -83,78 +84,117 @@ function BuiltDeckView(props: DeckViewProps) {
     ...cards.map((copy) => ({ part: "main" as const, printingId: copy.printingId })),
     ...side.map((copy) => ({ part: "side" as const, printingId: copy.printingId })),
   ];
+  const target = deckTarget(deck.format, commanders.length, signature.length);
   return (
-    <Panel>
-      <DeckExport deck={deck} entries={entries} />
-      {hasSlots(deck.format) ? (
-        <View style={styles.face}>
-          {slotsOf(deck.format).map((part) => {
-            const slot = slotName(deck.format, part);
-            return slots[part].length === 0 ? (
-              <Muted
-                key={part}
-              >{`No ${slot} yet: open a card in this deck to make it the ${slot}.`}</Muted>
-            ) : (
-              slots[part].map((copy) => (
-                <View key={copy.id} style={styles.commander}>
-                  <CardImage id={copy.printingId} width={120} />
-                  <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
-                  <Signs signs={signsOf(copy)} format={deck.format} />
-                  <Button
-                    label="Open"
-                    name={`Open ${nameOf(copy.printingId)}, ${slot} of ${deck.name}`}
-                    onPress={() => props.onOpen(copy)}
-                  />
-                </View>
-              ))
-            );
-          })}
-        </View>
-      ) : null}
-      <DeckFace deck={deck} />
-      <Text style={[styles.counter, check.tooLarge && styles.tooLarge]}>
-        {`${FORMAT_NAMES[deck.format]} · ${counter}${check.tooLarge ? " · ● Illegal: too many cards" : ""}`}
-      </Text>
-      <ChangeFormat deck={deck} />
-      {unchecked ? (
-        <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
-      ) : null}
-      {stacks.length === 0 ? (
-        <Muted>No cards in this deck yet.</Muted>
-      ) : (
-        <LayoutPicker layout={props.layout} onPick={props.onLayout} />
-      )}
-      <DeckCards
-        layout={props.layout}
-        items={stacks}
-        rulesOf={(stack) => rules?.get(stack.first.printingId)}
-        countOf={(stack) => stack.count}
-        render={({ key, first, count }) => (
-          <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
-            <Signs signs={signsOf(first)} format={deck.format} />
-            <Button
-              label="Open"
-              name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
-              onPress={() => props.onOpen(first)}
-            />
-          </CardRow>
-        )}
-      />
-      <SideCards deck={deck} count={side.length} tooLarge={check.sideTooLarge}>
-        {stacksOf(side, (copy) => signsOf(copy).join()).map(({ key, first, count }) => (
-          <CardRow key={key} id={first.printingId} name={nameOf(first.printingId)} count={count}>
-            <Signs signs={signsOf(first)} format={deck.format} />
-            <Button
-              label="Open"
-              name={`Open ${nameOf(first.printingId)} beside ${deck.name}`}
-              onPress={() => props.onOpen(first)}
-            />
-          </CardRow>
-        ))}
-      </SideCards>
-      <OwnedSearch deck={deck} nameOf={nameOf} />
-      <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onDeleted} />
-    </Panel>
+    <DeckFrame
+      deck={deck}
+      face={
+        <>
+          {hasSlots(deck.format) ? (
+            <View style={styles.face}>
+              {slotsOf(deck.format).map((part) => {
+                const slot = slotName(deck.format, part);
+                return slots[part].length === 0 ? (
+                  <Muted
+                    key={part}
+                  >{`No ${slot} yet: open a card in this deck to make it the ${slot}.`}</Muted>
+                ) : (
+                  slots[part].map((copy) => (
+                    <View key={copy.id} style={styles.commander}>
+                      <CardImage id={copy.printingId} width={120} />
+                      <Text style={styles.name}>{nameOf(copy.printingId)}</Text>
+                      <Signs signs={signsOf(copy)} format={deck.format} />
+                      <Button
+                        label="Open"
+                        name={`Open ${nameOf(copy.printingId)}, ${slot} of ${deck.name}`}
+                        onPress={() => props.onOpen(copy)}
+                      />
+                    </View>
+                  ))
+                );
+              })}
+            </View>
+          ) : null}
+          <DeckFace deck={deck} />
+        </>
+      }
+      counter={`${FORMAT_NAMES[deck.format]} · ${counter}${check.tooLarge ? " · ● Illegal: too many cards" : ""}`}
+      tooLarge={check.tooLarge}
+      figures={[
+        { label: "in the deck", value: cards.length + commanders.length + signature.length },
+        ...(target === null
+          ? []
+          : [
+              {
+                label: "to go",
+                value: Math.max(0, target - cards.length),
+                wanted: cards.length < target,
+              },
+            ]),
+        { label: sideOf(deck.format).place, value: side.length },
+      ]}
+      played={[...commanders, ...signature, ...cards].map((copy) => rules?.get(copy.printingId))}
+      notices={
+        unchecked ? (
+          <Muted>Some cards aren't checked yet: their details come with the next card list.</Muted>
+        ) : null
+      }
+      cards={
+        <>
+          {stacks.length === 0 ? (
+            <Muted>No cards in this deck yet.</Muted>
+          ) : (
+            <LayoutPicker layout={props.layout} onPick={props.onLayout} />
+          )}
+          <DeckCards
+            layout={props.layout}
+            items={stacks}
+            rulesOf={(stack) => rules?.get(stack.first.printingId)}
+            countOf={(stack) => stack.count}
+            render={({ key, first, count }) => (
+              <CardRow
+                key={key}
+                id={first.printingId}
+                name={nameOf(first.printingId)}
+                count={count}
+              >
+                <Signs signs={signsOf(first)} format={deck.format} />
+                <Button
+                  label="Open"
+                  name={`Open ${nameOf(first.printingId)} in ${deck.name}`}
+                  onPress={() => props.onOpen(first)}
+                />
+              </CardRow>
+            )}
+          />
+          <SideCards deck={deck} count={side.length} tooLarge={check.sideTooLarge}>
+            {stacksOf(side, (copy) => signsOf(copy).join()).map(({ key, first, count }) => (
+              <CardRow
+                key={key}
+                id={first.printingId}
+                name={nameOf(first.printingId)}
+                count={count}
+              >
+                <Signs signs={signsOf(first)} format={deck.format} />
+                <Button
+                  label="Open"
+                  name={`Open ${nameOf(first.printingId)} beside ${deck.name}`}
+                  onPress={() => props.onOpen(first)}
+                />
+              </CardRow>
+            ))}
+          </SideCards>
+        </>
+      }
+      add={<OwnedSearch deck={deck} nameOf={nameOf} />}
+      more={
+        <>
+          <DeckExport deck={deck} entries={entries} />
+          <ChangeFormat deck={deck} />
+          <EndDeck deck={deck} nameOf={nameOf} onDeleted={props.onDeleted} />
+        </>
+      }
+    />
   );
 }
 
@@ -237,7 +277,5 @@ function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingI
 const styles = StyleSheet.create({
   face: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   commander: { gap: 6, alignItems: "flex-start", maxWidth: 160 },
-  counter: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  tooLarge: { color: colors.danger, fontFamily: fonts.bodyMedium },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
 });

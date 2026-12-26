@@ -93,6 +93,36 @@ describe("deck views (tracer 8g)", () => {
   });
 });
 
+describe("the deck screen on a phone (tracer D3)", () => {
+  it("shows the deck's figures and curve, and its parts as tabs", async () => {
+    const user = userEvent.setup();
+    await renderApp({
+      width: 390,
+      at: "/",
+      seed: async (vault) => {
+        await vault.addCopy({ printingId: sol!.id, attributes: nm });
+        const deckId = await vault.createDeck("Burn", "vintage", "list");
+        await vault.listCard(deckId, sol!.id);
+        await vault.listCard(deckId, leaBolt!.id);
+      },
+    });
+    await go(user, "Open deck Burn");
+    const figures = await screen.findByLabelText("The deck in figures");
+    expect(figures).toHaveTextContent("2in the list0owned2to get");
+    expect(await screen.findByLabelText("Spells by mana value: 2 at 1")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Search all cards to list in Burn")).toBeNull();
+
+    await user.press(screen.getByRole("tab", { name: "To get · 2" }));
+    expect(
+      await screen.findByRole("checkbox", { name: "Fetched Sol Ring from Unfiled" }),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole("tab", { name: "Add" }));
+    expect(screen.getByLabelText("Search all cards to list in Burn")).toBeOnTheScreen();
+    await user.press(screen.getByRole("tab", { name: "More" }));
+    expect(screen.getByRole("button", { name: "Delete deck Burn" })).toBeOnTheScreen();
+  });
+});
+
 describe("the pull list (tracer 8d)", () => {
   /** "Goblins" lists a Sol Ring, two Bolts and a Krenko; the user owns copies in Unfiled, a binder and a deck. */
   async function goblins(vault: Vault) {

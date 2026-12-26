@@ -18,6 +18,8 @@ export const CollectionErrors = {
   NOT_A_BUILT_DECK: "That deck is a list deck already.",
   DECK_NOT_EMPTY: "That deck still holds cards. Take them out first.",
   DECK_SLOT_IN_USE: "A card is in a slot the new format does not have.",
+  WISH_UNKNOWN: "That card is no longer on the wishlist.",
+  WISH_ALREADY_EXISTS: "That wish is already on the wishlist.",
   NOT_ON_THE_LIST: "That card is not on the deck's list.",
 } as const satisfies Record<string, string>;
 

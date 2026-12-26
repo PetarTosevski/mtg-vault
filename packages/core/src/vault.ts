@@ -5,9 +5,11 @@ import {
   CopyId,
   DeckId,
   EventId,
+  MAX_WISH_COUNT,
   NO_DETAILS,
   SectionId,
   VaultEvent,
+  WishId,
 } from "@mtg/protocol";
 import type {
   BinderPocket,
@@ -22,6 +24,7 @@ import type {
   OracleId,
   PrintingId,
   Removal,
+  WishDetails,
 } from "@mtg/protocol";
 import { applyAll, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
@@ -31,11 +34,13 @@ import type {
   CopyState,
   DeckState,
   SkippedEvent,
+  WishState,
 } from "./collection.ts";
 import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
 import type { Return, TakeApartChoice } from "./take-apart.ts";
 import { hasPart } from "./decks.ts";
+import { byPriority } from "./wishes.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
 export interface VaultDeps {
@@ -84,11 +89,22 @@ export interface DeckImport {
   }[];
 }
 
+/** A wish as the user makes it: by default any printing, one copy, normal priority, any condition. */
+export type WishIntent = { readonly printingId: PrintingId } & Partial<WishDetails>;
+
 /** Where one copy goes when its deck is taken apart (tracer 8e). */
 export interface CopyDestination {
   readonly copyId: CopyId;
   readonly to: Location;
 }
+
+const PLAIN_WISH: WishDetails = {
+  target: { kind: "rule", rule: "any" },
+  count: 1,
+  priority: "normal",
+  minCondition: null,
+  decks: [],
+};
 
 /** The colour sections a box can be created with (decision mtg-i1y.71), in divider order. */
 export const COLOUR_SECTIONS = [
@@ -411,6 +427,78 @@ export class Vault {
         { ...this.#envelope(), type: "deck.deleted", deckId },
       ]);
     });
+  }
+
+  /** Wishes for the printing's card (tracer W1). */
+  addWish({ printingId, ...details }: WishIntent): Promise<WishId> {
+    return this.#serial(async () => {
+      const printing = await this.#deps.catalog.getPrinting(printingId);
+      if (!printing) throw new VaultError("PRINTING_UNKNOWN");
+      const wishId = WishId.parse(this.#deps.ids.next());
+      const wish = { ...PLAIN_WISH, ...details, oracleId: printing.oracleId };
+      await this.#commit({ ...this.#envelope(), type: "wish.added", wishId, wish });
+      return wishId;
+    });
+  }
+
+  /** Changes a wish: an event with only what differs, none if nothing does. */
+  changeWish(wishId: WishId, details: Partial<WishDetails>): Promise<void> {
+    return this.#serial(async () => {
+      const wish = this.#state.wishes.get(wishId);
+      if (!wish || wish.removed) throw new VaultError("WISH_UNKNOWN");
+      const changes = Object.fromEntries(
+        Object.entries(details).filter(
+          ([field, value]) =>
+            value !== undefined &&
+            JSON.stringify(value) !== JSON.stringify(wish[field as keyof WishDetails]),
+        ),
+      );
+      if (Object.keys(changes).length === 0) return;
+      await this.#commit({ ...this.#envelope(), type: "wish.changed", wishId, changes });
+    });
+  }
+
+  removeWish(wishId: WishId): Promise<void> {
+    return this.#serial(async () => {
+      await this.#commit({ ...this.#envelope(), type: "wish.removed", wishId });
+    });
+  }
+
+  /**
+   * Wishes for cards a deck lacks (tracer W1, mtg-i1y.44), any printing. A card
+   * already wished for the deck is only raised to the count needed, so doing it
+   * twice changes nothing; one wished for otherwise gets its own entry.
+   */
+  wishForDeck(
+    deckId: DeckId,
+    cards: readonly { readonly oracleId: OracleId; readonly count: number }[],
+  ): Promise<void> {
+    return this.#serial(async () => {
+      const events: VaultEvent[] = [];
+      for (const { oracleId, count: needed } of cards) {
+        const count = Math.min(needed, MAX_WISH_COUNT);
+        const had = this.wishes().find(
+          (wish) => wish.oracleId === oracleId && wish.decks.includes(deckId),
+        );
+        if (!had) {
+          const wishId = WishId.parse(this.#deps.ids.next());
+          const wish = { ...PLAIN_WISH, oracleId, count, decks: [deckId] };
+          events.push({ ...this.#envelope(), type: "wish.added", wishId, wish });
+        } else if (had.count < count)
+          events.push({
+            ...this.#envelope(),
+            type: "wish.changed",
+            wishId: had.id,
+            changes: { count },
+          });
+      }
+      await this.#commitAll(events);
+    });
+  }
+
+  /** The wishlist, the most wanted first. */
+  wishes(): WishState[] {
+    return [...this.#state.wishes.values()].filter((wish) => !wish.removed).sort(byPriority);
   }
 
   /** The two copies trade places in one action (decision mtg-i1y.70). */

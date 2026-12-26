@@ -66,6 +66,9 @@ export {
   TradeMade,
   TradeUndone,
   VaultEvent,
+  WishAdded,
+  WishChanged,
+  WishRemoved,
 } from "./events.ts";
 export {
   BinderId,
@@ -76,6 +79,7 @@ export {
   OracleId,
   PrintingId,
   SectionId,
+  WishId,
 } from "./ids.ts";
 export {
   BINDER_COLUMNS,
@@ -101,3 +105,4 @@ export { CopyGone, STORED_COLLECTION_VERSION, StoredCopy, StoredPlace } from "./
 export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";
 export { ImportPart, ImportRow, MAX_IMPORT_COUNT } from "./import.ts";
+export { MAX_WISH_COUNT, Wish, WishDetails, WishPriority, WishRule, WishTarget } from "./wish.ts";

@@ -13,6 +13,7 @@ import type {
   DeckState,
   Footprint,
   SkippedEvent,
+  WishState,
 } from "@mtg/core";
 import { STORED_COLLECTION_VERSION, StoredCopy, StoredPlace, VaultEvent } from "@mtg/protocol";
 import type { Id } from "../_generated/dataModel";
@@ -72,6 +73,7 @@ async function rebuildIfOutdated(ctx: MutationCtx, ownerId: Owner): Promise<void
     binders: state.binders.values(),
     boxes: state.boxes.values(),
     decks: state.decks.values(),
+    wishes: state.wishes.values(),
   });
 
   if (marker) await ctx.db.patch(marker._id, { schemaVersion: STORED_COLLECTION_VERSION });
@@ -111,7 +113,8 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
   const binders: BinderState[] = [];
   const boxes: BoxState[] = [];
   const decks: DeckState[] = [];
-  for (const placeId of [...need.binders, ...need.boxes, ...need.decks]) {
+  const wishes: WishState[] = [];
+  for (const placeId of [...need.binders, ...need.boxes, ...need.decks, ...need.wishes]) {
     const row = await ctx.db
       .query("places")
       .withIndex("by_owner_place", (q) => q.eq("ownerId", ownerId).eq("placeId", placeId))
@@ -123,9 +126,22 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     else if (place.kind === "deck") {
       const { id, name, format, deckKind, lines, face, deleted } = place;
       decks.push({ id, name, format, deckKind, lines, face, deleted });
+    } else if (place.kind === "wish") {
+      const { id, oracleId, target, count, priority, minCondition, decks: wantedBy } = place;
+      const { removed } = place;
+      wishes.push({
+        id,
+        oracleId,
+        target,
+        count,
+        priority,
+        minCondition,
+        decks: wantedBy,
+        removed,
+      });
     } else boxes.push({ id: place.id, name: place.name, sections: place.sections });
   }
-  return collectionOf({ copies: copies.values(), binders, boxes, decks });
+  return collectionOf({ copies: copies.values(), binders, boxes, decks, wishes });
 }
 
 function toCopy(body: string): CopyState {
@@ -152,6 +168,7 @@ async function save(ctx: MutationCtx, ownerId: Owner, rows: CollectionRows): Pro
     ...[...rows.binders].map((binder) => ({ kind: "binder" as const, ...binder })),
     ...[...rows.boxes].map((box) => ({ kind: "box" as const, ...box })),
     ...[...rows.decks].map((deck) => ({ kind: "deck" as const, ...deck })),
+    ...[...rows.wishes].map((wish) => ({ kind: "wish" as const, ...wish })),
   ];
   for (const place of places) {
     const body = JSON.stringify(StoredPlace.parse({ schemaVersion: 1, ...place }));

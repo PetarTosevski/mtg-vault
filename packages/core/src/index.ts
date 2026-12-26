@@ -5,6 +5,7 @@ export type {
   CopyState,
   DeckState,
   SkippedEvent,
+  WishState,
 } from "./collection.ts";
 export { heldPocket, pocketKey, replay } from "./collection.ts";
 export {
@@ -15,16 +16,19 @@ export {
   type DeckCheck,
   type DeckSign,
 } from "./deck-check.ts";
+export { COLOUR_GROUPS, colourGroupOf, countColours, type ColourGroup } from "./colours.ts";
 export { DECK_RULES, hasPart, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
 export {
   DECK_LAYOUTS,
   MANA_GROUPS,
   TYPE_GROUPS,
   groupCards,
+  manaCurve,
   manaGroupOf,
   typeGroupOf,
   type DeckLayout,
   type Group,
+  type ManaCurve,
   type ManaGroup,
   type TypeGroup,
 } from "./deck-groups.ts";
@@ -87,4 +91,13 @@ export {
   type Pull,
   type ReceivedCard,
   type VaultDeps,
+  type WishIntent,
 } from "./vault.ts";
+export {
+  byPriority,
+  isGoodEnough,
+  isWishedFor,
+  notOwned,
+  wishedPrinting,
+  type CardPrintings,
+} from "./wishes.ts";

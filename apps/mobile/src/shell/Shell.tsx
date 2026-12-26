@@ -5,6 +5,7 @@ import type { ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CardPanel } from "../screens/places/CardPanel.tsx";
 import { Button, Row } from "../screens/places/ui.tsx";
+import { YourCopies } from "../screens/places/YourCopies.tsx";
 import { RefusedNotice } from "../screens/RefusedNotice.tsx";
 import { UndoNotice } from "../screens/UndoNotice.tsx";
 import { WIDE, colors } from "../theme.ts";
@@ -79,6 +80,7 @@ function Frame() {
                 </Row>
               )}
               {card}
+              {opened ? <YourCopies copy={opened} onOpen={setOpened} /> : null}
             </ScrollView>
           ) : null}
         </View>

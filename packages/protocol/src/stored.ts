@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CopyAttributes, CopyDetails, NO_DETAILS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
-import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId } from "./ids.ts";
+import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, WishId } from "./ids.ts";
+import { Wish } from "./wish.ts";
 import { DeckFace, DeckLine, Location } from "./location.ts";
 
 /*
@@ -50,7 +51,7 @@ export const StoredCopy = z.strictObject({
 });
 export type StoredCopy = z.infer<typeof StoredCopy>;
 
-/** One binder, box or deck. Deck rows written before list decks (tracer 8c) read as built, with no lines. */
+/** One binder, box, deck or wish: whatever a collection keeps by id besides copies. Deck rows written before list decks (tracer 8c) read as built, with no lines. */
 export const StoredPlace = z.discriminatedUnion("kind", [
   z.strictObject({
     schemaVersion: z.literal(1),
@@ -77,6 +78,14 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     face: DeckFace.nullable().default(null),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
+  }),
+  z.strictObject({
+    schemaVersion: z.literal(1),
+    kind: z.literal("wish"),
+    id: WishId,
+    ...Wish.shape,
+    /** Taken off the wishlist (tracer W1): the row stays, as a deleted deck's does. */
+    removed: z.boolean(),
   }),
 ]);
 export type StoredPlace = z.infer<typeof StoredPlace>;

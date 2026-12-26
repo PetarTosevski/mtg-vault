@@ -17,6 +17,8 @@ export function usePlaces(): {
   const { vault } = useVault();
   const held = new Map<string, number>();
   for (const { location } of vault.copies()) {
+    // Cards beside a deck are not part of its count.
+    if (location.kind === "deck" && location.part === "side") continue;
     const id =
       location.kind === "deck"
         ? location.deckId
@@ -32,7 +34,9 @@ export function usePlaces(): {
   return {
     decks: vault.decks().map(({ id, name, deckKind, lines }) => {
       const real = held.get(id) ?? 0;
-      const listed = lines.reduce((sum, line) => sum + line.count, 0);
+      const listed = lines
+        .filter((line) => line.part !== "side")
+        .reduce((sum, line) => sum + line.count, 0);
       return {
         id,
         name,
