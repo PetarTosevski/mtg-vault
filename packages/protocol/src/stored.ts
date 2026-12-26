@@ -79,6 +79,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     format: DeckFormat,
     deckKind: DeckKind.default("built"),
     lines: z.array(DeckLine).default([]),
+    /** Stand-ins for cards the user does not have there (tracer C3). */
+    proxies: z.array(DeckLine).default([]),
     /** The card the user picked as its face (tracer 8h). */
     face: DeckFace.nullable().default(null),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */

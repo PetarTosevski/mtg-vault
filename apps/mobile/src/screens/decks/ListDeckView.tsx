@@ -7,6 +7,7 @@ import {
   notOwned,
   pullList,
   slotsOf,
+  proxiesPlayed,
 } from "@mtg/core";
 import type { CopyState, DeckCard, FilledLine, PullLine, Vault } from "@mtg/core";
 import type { DeckEntry } from "@mtg/export-deck";
@@ -33,6 +34,7 @@ import type { DeckViewProps } from "./DeckView.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
+import { ProxyCard, ProxyWarning, proxyKey } from "./Proxies.tsx";
 import { PullList } from "./PullList.tsx";
 import { SideCards } from "./SideCards.tsx";
 import { Signs } from "./signs.tsx";
@@ -68,23 +70,24 @@ export function ListDeckView(props: DeckViewProps) {
   const real = [...lines.flatMap((line) => line.copies), ...unlisted];
   const missingPulls = pulls.filter((pull) => pull.line.missing > 0);
   const missingLines = missingPulls.map((pull) => pull.line);
+  const proxied = lines.filter((line) => line.proxied > 0);
+  const proxies = proxiesPlayed(list.filled);
   const rules = useCardRules([
     ...real.map((copy) => copy.printingId),
-    ...missingLines.flatMap((line) => list.cardOf(line.oracleId)?.id ?? []),
+    ...[...missingLines, ...proxied].flatMap((line) => list.cardOf(line.oracleId)?.id ?? []),
   ]);
   const cardsIn = (part: DeckPart): DeckCard[] => [
     ...real
       .filter((copy) => partOf(copy) === part)
       .map((copy) => ({ id: copy.id, rules: rules?.get(copy.printingId) })),
-    ...missingLines
+    ...lines
       .filter((line) => line.part === part)
       .flatMap((line) => {
         const printing = list.cardOf(line.oracleId);
         const known = printing ? rules?.get(printing.id) : undefined;
-        return Array.from({ length: line.missing }, (_, n) => ({
-          id: missingKey(line, n),
-          rules: known,
-        }));
+        const cards = (count: number, keyOf: typeof missingKey) =>
+          Array.from({ length: count }, (_, n) => ({ id: keyOf(line, n), rules: known }));
+        return [...cards(line.proxied, proxyKey), ...cards(line.missing, missingKey)];
       }),
   ];
   const commanders = cardsIn("commander");
@@ -130,13 +133,22 @@ export function ListDeckView(props: DeckViewProps) {
   // The deck's cards in every view: real copies, then the cards it misses.
   const items: Item[] = [
     ...stacks.map((stack) => ({ stack })),
+    ...proxied.filter((line) => line.part === "main").map((proxy) => ({ proxy })),
     ...missingPulls.filter((pull) => pull.line.part === "main").map((pull) => ({ pull })),
   ];
   const printingOf = (item: Item) =>
-    "stack" in item ? item.stack.first.printingId : list.cardOf(item.pull.line.oracleId)?.id;
+    "stack" in item
+      ? item.stack.first.printingId
+      : list.cardOf(("proxy" in item ? item.proxy : item.pull.line).oracleId)?.id;
   const entries: DeckEntry[] = [
     ...real.map((copy) => ({ part: partOf(copy), printingId: copy.printingId })),
-    ...missingLines.map(({ part, oracleId, missing }) => ({ part, oracleId, count: missing })),
+    ...[...missingLines, ...proxied.filter((line) => line.missing === 0)].map(
+      ({ part, oracleId, missing, proxied: standIns }) => ({
+        part,
+        oracleId,
+        count: missing + standIns,
+      }),
+    ),
   ];
 
   const choose = (pull: PullLine, copy: CopyState, instead: CopyState) => {
@@ -145,6 +157,16 @@ export function ListDeckView(props: DeckViewProps) {
     setTicked(new Set([...ticked].filter((id) => id !== instead.id)));
   };
 
+  const proxyCard = (line: FilledLine) => (
+    <ProxyCard
+      key={`proxy:${line.part}:${line.oracleId}`}
+      deck={deck}
+      line={line}
+      printing={list.cardOf(line.oracleId)}
+      signs={signsOf(proxyKey(line, 0))}
+      attempt={attempt}
+    />
+  );
   const missingCard = (pull: PullLine) => (
     <MissingCard
       key={`${pull.line.part}:${pull.line.oracleId}`}
@@ -237,6 +259,7 @@ export function ListDeckView(props: DeckViewProps) {
                           </View>
                         )),
                       )}
+                    {proxied.filter((line) => line.part === part).map(proxyCard)}
                     {missingPulls.filter((pull) => pull.line.part === part).map(missingCard)}
                   </Fragment>
                 );
@@ -250,13 +273,14 @@ export function ListDeckView(props: DeckViewProps) {
       tooLarge={check.tooLarge}
       figures={[
         { label: "in the list", value: listing },
-        { label: "owned", value: listing - missing },
+        { label: "owned", value: listing - missing - proxies },
         { label: "to get", value: missing, wanted: missing > 0 },
       ]}
       played={[...commanders, ...signature, ...cards].map((card) => card.rules)}
       notices={
         <>
           <ErrorText>{error}</ErrorText>
+          <ProxyWarning count={proxies} />
           {unchecked ? (
             <Muted>
               Some cards aren't checked yet: their details come with the next card list.
@@ -278,11 +302,24 @@ export function ListDeckView(props: DeckViewProps) {
               const printing = printingOf(item);
               return printing ? rules?.get(printing) : undefined;
             }}
-            countOf={(item) => ("stack" in item ? item.stack.count : item.pull.line.missing)}
-            render={(item) => ("pull" in item ? missingCard(item.pull) : realCard(item.stack))}
+            countOf={(item) =>
+              "stack" in item
+                ? item.stack.count
+                : "proxy" in item
+                  ? item.proxy.proxied
+                  : item.pull.line.missing
+            }
+            render={(item) =>
+              "pull" in item
+                ? missingCard(item.pull)
+                : "proxy" in item
+                  ? proxyCard(item.proxy)
+                  : realCard(item.stack)
+            }
           />
           <SideCards deck={deck} count={sideCards.length} tooLarge={check.sideTooLarge}>
             {side.map(realCard)}
+            {proxied.filter((line) => line.part === "side").map(proxyCard)}
             {missingSide.map(missingCard)}
           </SideCards>
         </>
@@ -369,8 +406,9 @@ export function ListDeckView(props: DeckViewProps) {
   );
 }
 
-/** A row of the deck: alike real copies, or a card the list names that the deck misses. */
-type Item = { readonly stack: Stack } | { readonly pull: PullLine };
+/** A row of the deck: alike real copies, proxies of a card, or one the list names that the deck misses. */
+type Item =
+  { readonly stack: Stack } | { readonly proxy: FilledLine } | { readonly pull: PullLine };
 
 const styles = StyleSheet.create({
   face: { flexDirection: "row", flexWrap: "wrap", gap: 14 },

@@ -126,8 +126,8 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
       const { id, name, forTrade } = place;
       binders.push({ id, name, forTrade });
     } else if (place.kind === "deck") {
-      const { id, name, format, deckKind, lines, face, deleted } = place;
-      decks.push({ id, name, format, deckKind, lines, face, deleted });
+      const { id, name, format, deckKind, lines, proxies, face, deleted } = place;
+      decks.push({ id, name, format, deckKind, lines, proxies, face, deleted });
     } else if (place.kind === "wish") {
       const { id, oracleId, target, count, priority, minCondition, decks: wantedBy } = place;
       const { removed } = place;

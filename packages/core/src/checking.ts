@@ -77,6 +77,8 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.created":
       case "deck.line.added":
       case "deck.line.removed":
+      case "deck.proxy.added":
+      case "deck.proxy.removed":
       case "deck.became-list":
       case "deck.face-chosen":
         decks.add(event.deckId);

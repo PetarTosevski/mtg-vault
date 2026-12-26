@@ -65,6 +65,7 @@ describe("stored collection rows", () => {
       ...deck,
       deckKind: "built",
       lines: [],
+      proxies: [],
       face: null,
       deleted: false,
     });
@@ -72,6 +73,7 @@ describe("stored collection rows", () => {
       ...deck,
       deckKind: "list",
       lines: [{ oracleId: copy.printingId, part: "main", count: 2 }],
+      proxies: [{ oracleId: copy.printingId, part: "main", count: 1 }],
       face: { oracleId: copy.printingId, printingId: copy.printingId },
       deleted: true,
     };

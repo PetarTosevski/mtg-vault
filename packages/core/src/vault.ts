@@ -29,7 +29,7 @@ import type {
   Removal,
   WishDetails,
 } from "@mtg/protocol";
-import { applyAll, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
+import { applyAll, inFormat, isFree, pocketKey, replay, sameLocation } from "./collection.ts";
 import type {
   BinderState,
   BoxState,
@@ -301,16 +301,37 @@ export class Vault {
     });
   }
 
-  /** Lists one fewer of a card on a list deck; real copies in the deck stay (tracer 8c). */
+  /** Puts a proxy of a card in a deck (tracer C3): it counts as a card there, not as one you own. */
+  addProxy(deckId: DeckId, oracleId: OracleId, part: DeckPart = "main"): Promise<void> {
+    return this.#serial(() => this.#commit(this.#proxy("added", deckId, { oracleId, part })));
+  }
+
+  removeProxy(deckId: DeckId, oracleId: OracleId, part: DeckPart): Promise<void> {
+    return this.#serial(() => this.#commit(this.#proxy("removed", deckId, { oracleId, part })));
+  }
+
+  #proxy(
+    what: "added" | "removed",
+    deckId: DeckId,
+    { oracleId, part }: Pick<DeckLine, "oracleId" | "part">,
+  ): VaultEvent {
+    return { ...this.#envelope(), type: `deck.proxy.${what}`, deckId, oracleId, part };
+  }
+
+  /**
+   * Lists one fewer of a card on a list deck; real copies in the deck stay
+   * (tracer 8c). A proxy left with no card on the list to stand in for goes too.
+   */
   unlistCard(deckId: DeckId, oracleId: OracleId, part: DeckPart): Promise<void> {
     return this.#serial(async () => {
-      await this.#commit({
-        ...this.#envelope(),
-        type: "deck.line.removed",
-        deckId,
-        oracleId,
-        part,
-      });
+      const deck = this.#state.decks.get(deckId);
+      const countIn = (lines: readonly DeckLine[] = []) =>
+        lines.find((line) => line.oracleId === oracleId && line.part === part)?.count ?? 0;
+      const surplus = countIn(deck?.proxies) >= countIn(deck?.lines) && countIn(deck?.proxies) > 0;
+      await this.#commitAll([
+        { ...this.#envelope(), type: "deck.line.removed", deckId, oracleId, part },
+        ...(surplus ? [this.#proxy("removed", deckId, { oracleId, part })] : []),
+      ]);
     });
   }
 
@@ -413,16 +434,20 @@ export class Vault {
   /**
    * Takes a deck apart (tracer 8e, decision mtg-i1y.84): each copy moves to
    * the place the user confirmed, all or none. A built deck becomes a list
-   * deck of the cards it held; a list deck stays one, now missing them.
+   * deck of the cards it held, proxies too; a list deck stays one, now missing
+   * them. The proxies are gone either way (tracer C3).
    */
   takeApart(deckId: DeckId, destinations: readonly CopyDestination[]): Promise<void> {
     return this.#serial(async () => {
       const deck = this.#state.decks.get(deckId);
       const events: VaultEvent[] = [];
       if (deck?.deckKind === "built") {
-        const lines = await this.#linesOf(this.copiesInDeck(deckId));
+        const held = await this.#linesOf(this.copiesInDeck(deckId));
+        const lines = [...inFormat([...held, ...deck.proxies], deck.format)];
         events.push({ ...this.#envelope(), type: "deck.became-list", deckId, lines });
-      }
+      } else
+        for (const proxy of deck?.proxies ?? [])
+          for (let n = 0; n < proxy.count; n++) events.push(this.#proxy("removed", deckId, proxy));
       await this.#commitAll([...events, ...this.#movesOut(deckId, destinations)]);
     });
   }

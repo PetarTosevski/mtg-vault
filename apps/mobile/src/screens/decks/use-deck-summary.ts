@@ -1,4 +1,4 @@
-import { deckTarget } from "@mtg/core";
+import { deckTarget, proxiesPlayed } from "@mtg/core";
 import type { DeckState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useCardRules } from "../../use-card-rules.ts";
@@ -13,7 +13,7 @@ export interface DeckSummary {
   readonly companions: readonly PrintingId[];
   /** The colours of its commander, as letters in WUBRG order; "" without one. */
   readonly colours: string;
-  /** Real cards of a list deck out of those listed ("91/100"), or a built deck's cards out of its size. */
+  /** Real cards and proxies of a list deck out of those listed ("91/100"), or a built deck's cards out of its size. */
   readonly counter: string;
   /** The same as a share from 0 to 1. */
   readonly share: number;
@@ -27,13 +27,19 @@ export function useDeckSummary(deck: DeckState): DeckSummary {
   const leaders = [
     ...inDeck.filter((copy) => partOf(copy) === "commander").map((copy) => copy.printingId),
     ...list.filled.lines
-      .filter((line) => line.part === "commander" && line.missing > 0)
+      .filter((line) => line.part === "commander" && line.missing + line.proxied > 0)
       .flatMap((line) => list.cardOf(line.oracleId)?.id ?? []),
   ];
   const rules = useCardRules(leaders);
   const identity = new Set(leaders.flatMap((id) => [...(rules?.get(id)?.identity ?? "")]));
 
-  const slotted = inDeck.filter((copy) => partOf(copy) !== "main").length;
+  const proxies = proxiesPlayed(list.filled);
+  const held = inDeck.length + proxies;
+  const slotted =
+    inDeck.filter((copy) => partOf(copy) !== "main").length +
+    list.filled.lines
+      .filter(({ part }) => part === "commander" || part === "signature")
+      .reduce((sum, { proxied }) => sum + proxied, 0);
   const target = deckTarget(deck.format, 0);
   const whole =
     deck.deckKind === "list"
@@ -45,7 +51,7 @@ export function useDeckSummary(deck: DeckState): DeckSummary {
     faces: [...new Set([...leaders, ...(face ? [face] : [])])],
     companions,
     colours: [..."WUBRG"].filter((colour) => identity.has(colour)).join(""),
-    counter: whole === null ? String(inDeck.length) : `${inDeck.length}/${whole}`,
-    share: whole === null || whole === 0 ? 0 : Math.min(1, inDeck.length / whole),
+    counter: whole === null ? String(held) : `${held}/${whole}`,
+    share: whole === null || whole === 0 ? 0 : Math.min(1, held / whole),
   };
 }

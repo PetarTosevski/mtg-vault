@@ -23,7 +23,7 @@ export function useDeckFace(deck: DeckState): DeckFaces {
     ...new Set([
       ...inDeck.filter((copy) => partOf(copy) === part).map((copy) => copy.printingId),
       ...list.filled.lines
-        .filter((line) => line.part === part && line.missing > 0)
+        .filter((line) => line.part === part && line.missing + line.proxied > 0)
         .flatMap((line) => list.cardOf(line.oracleId)?.id ?? []),
     ]),
   ];

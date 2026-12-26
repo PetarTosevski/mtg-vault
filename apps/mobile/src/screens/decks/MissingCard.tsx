@@ -75,6 +75,11 @@ export function MissingCard(props: {
       {/* Its own line: beside the card's text it is squeezed on a phone-wide screen. */}
       <View style={styles.copy}>
         <Button
+          label="Use a proxy"
+          name={`Use a proxy of ${name} in ${deck.name}`}
+          onPress={() => void attempt((v) => v.addProxy(deck.id, line.oracleId, line.part))}
+        />
+        <Button
           label="Take off the list"
           name={`Take ${name} off the list of ${deck.name}`}
           onPress={() => void attempt((v) => v.unlistCard(deck.id, line.oracleId, line.part))}

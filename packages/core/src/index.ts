@@ -32,7 +32,7 @@ export {
   type ManaGroup,
   type TypeGroup,
 } from "./deck-groups.ts";
-export { fillList, type FilledLine, type FilledList } from "./deck-list.ts";
+export { fillList, proxiesPlayed, type FilledLine, type FilledList } from "./deck-list.ts";
 export {
   NO_CHOICES,
   byPlace,

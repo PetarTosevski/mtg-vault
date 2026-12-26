@@ -32,15 +32,20 @@ export function usePlaces(): {
   const counted = <Id extends string>(places: readonly { id: Id; name: string }[]) =>
     places.map(({ id, name }) => ({ id, name, count: String(held.get(id) ?? 0) }));
   return {
-    decks: vault.decks().map(({ id, name, deckKind, lines }) => {
+    decks: vault.decks().map(({ id, name, deckKind, lines, proxies }) => {
       const real = held.get(id) ?? 0;
-      const listed = lines
-        .filter((line) => line.part !== "side")
-        .reduce((sum, line) => sum + line.count, 0);
+      const played = (all: typeof lines) =>
+        all.filter((line) => line.part !== "side").reduce((sum, line) => sum + line.count, 0);
+      const listed = played(lines);
+      const there = real + played(proxies);
       return {
         id,
         name,
-        count: deckKind === "list" ? `${real}/${Math.max(real, listed)}` : `${real}`,
+        count:
+          deckKind === "list"
+            ? // A real copy may have taken a proxy's place on the list.
+              `${Math.min(there, Math.max(real, listed))}/${Math.max(real, listed)}`
+            : `${there}`,
       };
     }),
     binders: counted(vault.binders()),

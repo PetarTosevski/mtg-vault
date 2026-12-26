@@ -122,9 +122,34 @@ export const DeckLineRemoved = z.strictObject({
 export type DeckLineRemoved = z.infer<typeof DeckLineRemoved>;
 
 /**
+ * One more proxy of a card in a deck, built or list (tracer C3, decisions
+ * mtg-i1y.43, .88): a stand-in that counts as a card of the deck but is not
+ * a card the user owns.
+ */
+export const DeckProxyAdded = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.proxy.added"),
+  deckId: DeckId,
+  oracleId: OracleId,
+  part: DeckPart,
+});
+export type DeckProxyAdded = z.infer<typeof DeckProxyAdded>;
+
+/** One proxy fewer of a card in a deck. */
+export const DeckProxyRemoved = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.proxy.removed"),
+  deckId: DeckId,
+  oracleId: OracleId,
+  part: DeckPart,
+});
+export type DeckProxyRemoved = z.infer<typeof DeckProxyRemoved>;
+
+/**
  * A built deck became a list deck that lists `lines` (tracer 8e, mtg-i1y.84):
  * the cards it held when it was taken apart. One event, not a line at a time,
- * so two devices taking the same deck apart never list its cards twice.
+ * so two devices taking the same deck apart never list its cards twice. Its
+ * proxies are listed among them and are gone with it (tracer C3).
  */
 export const DeckBecameList = z.strictObject({
   ...envelope,
@@ -380,6 +405,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckCreated,
   DeckLineAdded,
   DeckLineRemoved,
+  DeckProxyAdded,
+  DeckProxyRemoved,
   DeckBecameList,
   DeckFaceChosen,
   DeckFormatChanged,

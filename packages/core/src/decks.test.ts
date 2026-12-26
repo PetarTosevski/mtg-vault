@@ -41,6 +41,7 @@ describe("built decks (tracer 8)", () => {
         format: "commander",
         deckKind: "built",
         lines: [],
+        proxies: [],
         face: null,
         deleted: false,
       },

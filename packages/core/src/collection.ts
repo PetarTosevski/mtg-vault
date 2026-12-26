@@ -80,6 +80,11 @@ export interface DeckState {
   readonly deckKind: DeckKind;
   /** A list deck's lines, in the order first listed; always empty for a built deck. */
   readonly lines: readonly DeckLine[];
+  /**
+   * Proxies, by card and part (tracer C3): cards of a built deck besides its
+   * copies; in a list deck they fill what no real copy fills (`fillList`).
+   */
+  readonly proxies: readonly DeckLine[];
   /** The card the user picked as its face (tracer 8h); null for none. */
   readonly face: DeckFace | null;
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
@@ -203,8 +208,21 @@ function listDeck(state: CollectionState, deckId: DeckId, part: DeckPart): DeckS
 const sameLine = (line: DeckLine, other: { oracleId: string; part: DeckPart }) =>
   line.oracleId === other.oracleId && line.part === other.part;
 
-/** A deck's lines in another format: those in a slot it lacks join the deck's cards. */
-function inFormat(lines: readonly DeckLine[], format: DeckFormat): readonly DeckLine[] {
+/** The lines with one more of a card, or one fewer; null if there is none to take off. */
+function counted(
+  lines: readonly DeckLine[],
+  { oracleId, part }: Pick<DeckLine, "oracleId" | "part">,
+  by: 1 | -1,
+): readonly DeckLine[] | null {
+  const line = lines.find((l) => sameLine(l, { oracleId, part }));
+  if (!line) return by === 1 ? [...lines, { oracleId, part, count: 1 }] : null;
+  return line.count + by === 0
+    ? lines.filter((l) => l !== line)
+    : lines.map((l) => (l === line ? { ...l, count: l.count + by } : l));
+}
+
+/** A deck's lines in another format: those in a slot it lacks join the deck's cards, alike ones as one. */
+export function inFormat(lines: readonly DeckLine[], format: DeckFormat): readonly DeckLine[] {
   const kept: DeckLine[] = [];
   for (const line of lines) {
     const part = hasPart(format, line.part) ? line.part : "main";
@@ -322,6 +340,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           // Decks created before list decks have no kind: they are built decks (rule 7).
           deckKind: event.deckKind ?? "built",
           lines: [],
+          proxies: [],
           face: null,
           deleted: false,
         }),
@@ -329,27 +348,29 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       };
     case "deck.line.added": {
       const deck = listDeck(state, event.deckId, event.part);
-      const line = deck.lines.find((l) => sameLine(l, event));
-      const lines = line
-        ? deck.lines.map((l) => (l === line ? { ...l, count: l.count + 1 } : l))
-        : [...deck.lines, { oracleId: event.oracleId, part: event.part, count: 1 }];
+      const lines = counted(deck.lines, event, 1) ?? deck.lines;
       return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, lines }), applied };
     }
     case "deck.line.removed": {
       const deck = listDeck(state, event.deckId, event.part);
-      const line = deck.lines.find((l) => sameLine(l, event)) ?? fail("NOT_ON_THE_LIST");
-      const lines =
-        line.count === 1
-          ? deck.lines.filter((l) => l !== line)
-          : deck.lines.map((l) => (l === line ? { ...l, count: l.count - 1 } : l));
+      const lines = counted(deck.lines, event, -1) ?? fail("NOT_ON_THE_LIST");
       return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, lines }), applied };
+    }
+    case "deck.proxy.added":
+    case "deck.proxy.removed": {
+      const { deckId, part } = event;
+      requirePlace(state, { kind: "deck", deckId, part });
+      const deck = liveDeck(state, deckId);
+      const by = event.type === "deck.proxy.added" ? 1 : -1;
+      const proxies = counted(deck.proxies, event, by) ?? fail("NO_SUCH_PROXY");
+      return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, proxies }), applied };
     }
     case "deck.became-list": {
       const deck = liveDeck(state, event.deckId);
       if (deck.deckKind !== "built") fail("NOT_A_BUILT_DECK");
       for (const { part } of event.lines)
         requirePlace(state, { kind: "deck", deckId: deck.id, part });
-      const list: DeckState = { ...deck, deckKind: "list", lines: event.lines };
+      const list: DeckState = { ...deck, deckKind: "list", lines: event.lines, proxies: [] };
       return { ...state, decks: copyOf(state.decks).set(deck.id, list), applied };
     }
     case "deck.face-chosen": {
@@ -368,9 +389,10 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         )
           fail("DECK_SLOT_IN_USE");
       const lines = inFormat(deck.lines, format);
+      const proxies = inFormat(deck.proxies, format);
       return {
         ...state,
-        decks: copyOf(state.decks).set(deck.id, { ...deck, format, lines }),
+        decks: copyOf(state.decks).set(deck.id, { ...deck, format, lines, proxies }),
         applied,
       };
     }
@@ -379,7 +401,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       for (const { gone, location } of state.copies.values())
         if (!gone && location.kind === "deck" && location.deckId === deck.id)
           fail("DECK_NOT_EMPTY");
-      const deleted: DeckState = { ...deck, lines: [], deleted: true };
+      const deleted: DeckState = { ...deck, lines: [], proxies: [], deleted: true };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deleted), applied };
     }
     case "wish.added": {

@@ -78,7 +78,7 @@ function push(groups: Map<string, CopyState[]>, key: string, copy: CopyState): v
 
 /**
  * The cards of a deck file that are not in the deck yet, by card and part: a
- * list deck's list says what it has, a built deck's copies do.
+ * list deck's list says what it has, a built deck's copies and proxies do.
  */
 export function newInDeck(
   matches: readonly MatchedRow[],
@@ -92,11 +92,13 @@ export function newInDeck(
     has.set(`${part}:${oracleId}`, (has.get(`${part}:${oracleId}`) ?? 0) + cards);
   if (deck.deckKind === "list")
     for (const line of deck.lines) count(line.part, line.oracleId, line.count);
-  else
+  else {
+    for (const proxy of deck.proxies) count(proxy.part, proxy.oracleId, proxy.count);
     for (const { location, printingId } of copies) {
       const oracleId = oracleOf(printingId);
       if (location.kind === "deck" && location.deckId === deck.id && oracleId)
         count(location.part, oracleId, 1);
     }
+  }
   return without(matches, has, (match) => `${partOf(match)}:${match.printing.oracleId}`);
 }

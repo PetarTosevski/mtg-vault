@@ -348,6 +348,7 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(list.find((place) => place.id === id(410))).toMatchObject({
       deckKind: "list",
       lines: [],
+      proxies: [],
     });
   });
 
@@ -478,6 +479,33 @@ describe("events.push: places and moves (tracer 5)", () => {
     });
     const [place] = await t.run((ctx) => ctx.db.query("places").collect());
     expect(JSON.parse(place!.body)).toMatchObject({ kind: "binder", forTrade: true });
+  });
+
+  it("keeps a deck's proxies between pushes, and refuses taking out one that is gone (tracer C3)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const created = {
+      ...envelope(110),
+      type: "deck.created",
+      deckId: id(410),
+      name: "Burn",
+      format: "modern",
+    };
+    const card = { oracleId: id(499), part: "main" };
+    const proxy = (n: number, what: "added" | "removed") => ({
+      ...envelope(n),
+      type: `deck.proxy.${what}`,
+      deckId: id(410),
+      ...card,
+    });
+    await as.mutation(api.events.push, { events: [created, proxy(111, "added")] });
+    const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(place!.body)).toMatchObject({ proxies: [{ ...card, count: 1 }] });
+    expect(
+      await as.mutation(api.events.push, {
+        events: [proxy(112, "removed"), proxy(113, "removed")],
+      }),
+    ).toEqual({ stored: 1, refused: [{ eventId: id(113), code: "NO_SUCH_PROXY" }] });
   });
 
   it("keeps the wishlist, and refuses a change to a wish another device took off (tracer W1)", async () => {

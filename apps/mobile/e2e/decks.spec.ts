@@ -132,3 +132,37 @@ test("a list deck lists cards you don't own, shows where your other copy is, and
   await go(laptop, "Vault");
   await expectUnfiled(laptop, 0);
 });
+
+test("proxies count toward a built deck with a warning, on every device, and are not owned (tracer C3)", async ({
+  browser,
+}) => {
+  const email = newEmail();
+  const phone = await (await browser.newContext()).newPage();
+  await signIn(phone, email);
+  await createDeck(phone, { name: "Burn", format: "Modern", kind: "Built" });
+  await deckTab(phone, "Add");
+  await phone.getByRole("button", { name: "Add a proxy to Burn" }).click();
+  await phone.getByLabel("Search all cards for a proxy in Burn").fill("Lightning Bolt");
+  await phone
+    .getByRole("button", { name: /^Add Lightning Bolt \(\w+\) to Burn as a proxy$/ })
+    .click();
+  await expect(phone.getByText("▲ Warning: 1 proxy")).toBeVisible();
+  await deckTab(phone, "Cards");
+
+  const laptop = await (await browser.newContext()).newPage();
+  await signIn(laptop, email);
+  await openPlace(laptop, "deck", "Burn");
+  await expect(laptop.getByText("▲ Warning: 1 proxy")).toBeVisible({ timeout: 15_000 });
+  await expect(laptop.getByText("Modern · 1/60")).toBeVisible();
+  for (const page of [phone, laptop]) {
+    await expect(
+      page.getByRole("button", { name: "Remove a proxy of Lightning Bolt from Burn" }),
+    ).toBeVisible();
+    const scan = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect([...scan.violations, ...scan.incomplete].map((rule) => rule.id)).toEqual([]);
+  }
+  await go(laptop, "Vault");
+  await expect(laptop.getByLabel("Your collection in figures")).toContainText("0cards");
+});

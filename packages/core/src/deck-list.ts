@@ -4,8 +4,9 @@ import type { CopyState, DeckState } from "./collection.ts";
 /*
  * A list deck's cards (tracer 8c, decision mtg-i1y.28): each line lists a
  * card by its oracle id, and each card on it is either filled by one of the
- * real copies in the deck, or missing. Copies in the deck that no line
- * lists are cards of the deck too.
+ * real copies in the deck, by a proxy (tracer C3), or missing. Copies in the deck
+ * that no line lists are cards of the deck too. A built deck has no list: only
+ * its proxies are lines here.
  */
 
 export interface FilledLine {
@@ -13,6 +14,8 @@ export interface FilledLine {
   readonly part: DeckPart;
   /** The real copies in the deck that fill the line (never more than it lists). */
   readonly copies: readonly CopyState[];
+  /** How many proxies stand in for it, where no real copy fills the line. */
+  readonly proxied: number;
   /** How many of the card the deck still misses. */
   readonly missing: number;
 }
@@ -30,7 +33,7 @@ export interface FilledList {
  * a printing's card; undefined while the device's card list lacks it.
  */
 export function fillList(
-  deck: Pick<DeckState, "id" | "lines">,
+  deck: Pick<DeckState, "id" | "deckKind" | "lines" | "proxies">,
   copies: readonly CopyState[],
   oracleOf: (printingId: PrintingId) => OracleId | undefined,
 ): FilledList {
@@ -49,7 +52,25 @@ export function fillList(
         filling.push(copy);
     }
     for (const copy of filling) waiting.splice(waiting.indexOf(copy), 1);
-    return { ...line, copies: filling, missing: line.count - filling.length };
+    const open = line.count - filling.length;
+    const standIns = deck.proxies.find(
+      (proxy) => proxy.oracleId === line.oracleId && proxy.part === line.part,
+    );
+    const proxied = Math.min(open, standIns?.count ?? 0);
+    return { ...line, copies: filling, proxied, missing: open - proxied };
   });
-  return { lines, unlisted: waiting };
+  if (deck.deckKind === "list") return { lines, unlisted: waiting };
+  return {
+    lines: deck.proxies.map((proxy) => ({
+      ...proxy,
+      copies: [],
+      proxied: proxy.count,
+      missing: 0,
+    })),
+    unlisted: waiting,
+  };
 }
+
+/** How many proxies a deck is played with: those beside it do not count (tracer C3). */
+export const proxiesPlayed = ({ lines }: FilledList): number =>
+  lines.filter(({ part }) => part !== "side").reduce((sum, { proxied }) => sum + proxied, 0);

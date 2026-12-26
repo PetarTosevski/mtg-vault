@@ -67,6 +67,8 @@ export {
   DeckDeleted,
   DeckLineAdded,
   DeckLineRemoved,
+  DeckProxyAdded,
+  DeckProxyRemoved,
   IntakeDestinationChosen,
   Removal,
   TradeMade,

@@ -11,6 +11,7 @@ import { Button, ErrorText, Heading, Muted, Row } from "../places/ui.tsx";
 import { CardRow } from "./CardRow.tsx";
 
 const cards = (count: number) => `${count} ${count === 1 ? "card" : "cards"}`;
+const proxiesOf = (deck: DeckState) => deck.proxies.reduce((sum, { count }) => sum + count, 0);
 
 /**
  * The end of a deck (tracer 8e, decision mtg-i1y.84): "Take apart" sends its
@@ -26,7 +27,7 @@ export function EndDeck(props: {
   const { vault, run } = useVault();
   const [ending, setEnding] = useState<"apart" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const held = vault.copiesInDeck(deck.id).length;
+  const held = vault.copiesInDeck(deck.id).length + proxiesOf(deck);
 
   async function attempt(work: (v: Vault) => Promise<void>, done: () => void) {
     setError(null);
@@ -138,6 +139,9 @@ function TakeApart(props: {
             : "The deck keeps its list, so you can build it again."}
         </Muted>
       )}
+      {proxiesOf(deck) > 0 ? (
+        <Muted>Its proxies are taken out: they are not cards of your collection.</Muted>
+      ) : null}
       {returns.length > 0 ? (
         <Row>
           <Muted>All cards</Muted>
