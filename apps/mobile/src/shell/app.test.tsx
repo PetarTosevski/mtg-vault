@@ -303,4 +303,37 @@ describe("the app", () => {
     ).toBeOnTheScreen();
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("shows every printing as a grid on a wide window, and a card's other copies beside it (tracer D4)", async () => {
+    const user = userEvent.setup();
+    const [sol, boltLea, , boltM10] = fixturePrintings;
+    const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+    await renderApp({
+      at: "/",
+      seed: async (vault) => {
+        const boxId = await vault.createBox("Bulk", []);
+        await vault.addCopy({ printingId: sol!.id, attributes: nm });
+        await vault.addCopy({ printingId: boltLea!.id, attributes: nm });
+        await vault.addCopy({
+          printingId: boltM10!.id,
+          attributes: nm,
+          to: { kind: "box", boxId, sectionId: null },
+        });
+      },
+    });
+    await user.press(
+      await screen.findByRole("button", { name: "Lightning Bolt, 1 copy, Unfiled" }),
+    );
+    expect(await screen.findByText("Your copies · 2")).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", {
+        name: "Show the copy in Bulk, M10 · Non-foil · NM · English",
+      }),
+    );
+    expect(await screen.findByText("Now: Bulk")).toBeOnTheScreen();
+    // A card with one copy has no list of others.
+    await user.press(screen.getByRole("button", { name: "Sol Ring, 1 copy, Unfiled" }));
+    expect(await screen.findByText("Now: Unfiled")).toBeOnTheScreen();
+    expect(screen.queryByText(/^Your copies/)).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { Icon } from "../../shell/icons.tsx";
 import { WIDE, colors, fonts } from "../../theme.ts";
 import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
+import { AllCards } from "./AllCards.tsx";
 import { DeckList, HolderList } from "./PlaceLists.tsx";
 import { FromTrade, Unfiled } from "./Unfiled.tsx";
 
@@ -81,6 +82,7 @@ export function HomeScreen() {
       )}
       <Unfiled />
       <FromTrade />
+      {wide ? <AllCards /> : null}
     </>
   );
 }
