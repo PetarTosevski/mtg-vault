@@ -27,6 +27,7 @@ import {
   NewDeckScreen,
   NewPlaceScreen,
 } from "../screens/PlacesScreens.tsx";
+import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import type { AppServices } from "../services.ts";
 import { Shell } from "../shell/Shell.tsx";
 import { VaultProvider } from "../vault-context.tsx";
@@ -51,6 +52,7 @@ const routes = {
   index: HomeScreen,
   add: AddScreen,
   cards: CardsScreen,
+  wishlist: WishlistScreen,
   binders: BindersScreen,
   build: BuildScreen,
   me: MeScreen,

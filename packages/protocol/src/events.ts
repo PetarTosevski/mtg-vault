@@ -9,9 +9,11 @@ import {
   OracleId,
   PrintingId,
   SectionId,
+  WishId,
 } from "./ids.ts";
 import { DeckFace, DeckLine, DeckPart, Location } from "./location.ts";
 import { Money } from "./money.ts";
+import { Wish, WishDetails } from "./wish.ts";
 
 const envelope = {
   schemaVersion: z.literal(1),
@@ -303,6 +305,35 @@ export const CopyEdited = z.strictObject({
 });
 export type CopyEdited = z.infer<typeof CopyEdited>;
 
+/** The user wished for a card (tracer W1, decisions mtg-i1y.42, .88). */
+export const WishAdded = z.strictObject({
+  ...envelope,
+  type: z.literal("wish.added"),
+  wishId: WishId,
+  wish: Wish,
+});
+export type WishAdded = z.infer<typeof WishAdded>;
+
+/** The user changed a wish: only what changed, so two devices changing different things both count. */
+export const WishChanged = z.strictObject({
+  ...envelope,
+  type: z.literal("wish.changed"),
+  wishId: WishId,
+  changes: WishDetails.partial().refine(
+    (changes) => Object.keys(changes).length > 0,
+    "a change changes something",
+  ),
+});
+export type WishChanged = z.infer<typeof WishChanged>;
+
+/** The card is no longer wished for. */
+export const WishRemoved = z.strictObject({
+  ...envelope,
+  type: z.literal("wish.removed"),
+  wishId: WishId,
+});
+export type WishRemoved = z.infer<typeof WishRemoved>;
+
 /** Every event in the collection log (rule 8). Readers dispatch on `type` and `schemaVersion` (rule 7). */
 export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
@@ -322,5 +353,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   TradeMade,
   TradeUndone,
   CopyEdited,
+  WishAdded,
+  WishChanged,
+  WishRemoved,
 ]);
 export type VaultEvent = z.infer<typeof VaultEvent>;

@@ -1,4 +1,13 @@
-import { NO_CHOICES, checkDeck, choosePull, isVaultError, pullList, slotsOf } from "@mtg/core";
+import {
+  NO_CHOICES,
+  checkDeck,
+  choosePull,
+  isVaultError,
+  isWishedFor,
+  notOwned,
+  pullList,
+  slotsOf,
+} from "@mtg/core";
 import type { CopyState, DeckCard, FilledLine, PullLine, Vault } from "@mtg/core";
 import type { DeckEntry } from "@mtg/export-deck";
 import type { CardPrinting, CopyId, DeckPart } from "@mtg/protocol";
@@ -45,6 +54,7 @@ export function ListDeckView(props: DeckViewProps) {
   const { deck, nameOf } = props;
   const { vault, run } = useVault();
   const list = useListDeck(deck);
+  const wishes = vault.wishes();
   const { lines, unlisted } = list.filled;
   const [error, setError] = useState<string | null>(null);
   const [choices, setChoices] = useState(NO_CHOICES);
@@ -142,6 +152,7 @@ export function ListDeckView(props: DeckViewProps) {
       printing={list.cardOf(pull.line.oracleId)}
       printingOf={list.printingOf}
       signs={signsOf(missingKey(pull.line, 0))}
+      wished={isWishedFor(wishes, pull.line.oracleId, deck.id)}
       onChoose={(copy, instead) => choose(pull, copy, instead)}
       attempt={attempt}
     />
@@ -181,6 +192,13 @@ export function ListDeckView(props: DeckViewProps) {
       </CardRow>
     ));
 
+  // Cards not owned that are not on the wishlist for this deck in that number yet.
+  const toWish = notOwned(pulls).filter(
+    ({ oracleId, count }) =>
+      !wishes.some(
+        (wish) => wish.oracleId === oracleId && wish.decks.includes(deck.id) && wish.count >= count,
+      ),
+  );
   const listing = commanders.length + signature.length + cards.length;
   const pullsShown = pulling || !wide;
   return (
@@ -278,6 +296,14 @@ export function ListDeckView(props: DeckViewProps) {
                   kind={pulling ? "plain" : "primary"}
                   expanded={pulling}
                   onPress={() => setPulling(!pulling)}
+                />
+              </Row>
+            ) : null}
+            {toWish.length > 0 ? (
+              <Row>
+                <Button
+                  label={`Add ${toWish.reduce((sum, { count }) => sum + count, 0)} not owned to the wishlist`}
+                  onPress={() => void attempt((v) => v.wishForDeck(deck.id, toWish))}
                 />
               </Row>
             ) : null}

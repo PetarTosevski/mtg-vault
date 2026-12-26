@@ -179,6 +179,7 @@ describe("a copy's details (tracer C1)", () => {
 
     const before = replay(log.slice(0, -1)).state;
     const rows = collectionOf({
+      wishes: [],
       copies: [...before.copies.values()].filter((c) => need.copies.has(c.id)),
       binders: [],
       boxes: [],

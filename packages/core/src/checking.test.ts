@@ -50,6 +50,7 @@ function load(full: ReturnType<typeof replay>["state"], events: VaultEvent[]) {
     (copy) => need.copies.has(copy.id) || need.pockets.has(pocketKey(copy.location) ?? ""),
   );
   return collectionOf({
+    wishes: [],
     copies,
     binders: [...need.binders].flatMap((id) => full.binders.get(id) ?? []),
     boxes: [...need.boxes].flatMap((id) => full.boxes.get(id) ?? []),
@@ -71,6 +72,7 @@ describe("checking events against part of the collection", () => {
     const { store, at, cards } = await collection();
     const full = replay(await store.readAll()).state;
     const rebuilt = collectionOf({
+      wishes: [],
       copies: full.copies.values(),
       binders: full.binders.values(),
       boxes: full.boxes.values(),

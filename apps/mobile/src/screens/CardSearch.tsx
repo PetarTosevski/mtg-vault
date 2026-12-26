@@ -16,7 +16,8 @@ import { Button, Muted, Row } from "./places/ui.tsx";
 export interface SearchTarget {
   /** As the Add buttons name it: "Add Sol Ring (CMM) to <name>". */
   name: string;
-  pick: (printing: CardPrinting) => void;
+  /** `named` when the user chose this very printing from the card's others. */
+  pick: (printing: CardPrinting, named: boolean) => void;
 }
 
 /**
@@ -69,9 +70,9 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
     setOpen({ card: card.oracleId, printings: await catalog.printingsOf(card.oracleId) });
   }
 
-  async function add(printing: CardPrinting) {
+  async function add(printing: CardPrinting, named = false) {
     setError(null);
-    if (props.into) return props.into.pick(printing);
+    if (props.into) return props.into.pick(printing, named);
     try {
       await run((v) => v.addCopy({ printingId: printing.id, attributes: defaults }));
     } catch (e) {
@@ -142,7 +143,7 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
                     <Button
                       label="Add"
                       name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to ${target}`}
-                      onPress={() => void add(printing)}
+                      onPress={() => void add(printing, true)}
                     />
                   </View>
                 ))}

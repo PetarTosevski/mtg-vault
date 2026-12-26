@@ -19,6 +19,8 @@ import type {
   PrintingId,
   SectionId,
   VaultEvent,
+  Wish,
+  WishId,
 } from "@mtg/protocol";
 import { hasPart } from "./decks.ts";
 import { VaultError, isCollectionErrorCode } from "./errors.ts";
@@ -74,12 +76,20 @@ export interface DeckState {
   readonly deleted: boolean;
 }
 
+/** An entry on the wishlist (tracer W1). */
+export interface WishState extends Readonly<Wish> {
+  readonly id: WishId;
+  /** Taken off the wishlist: kept so its id is never used again. */
+  readonly removed: boolean;
+}
+
 /** Where every copy is, derived from the event log (rule 8, D4). */
 export interface CollectionState {
   readonly copies: ReadonlyMap<CopyId, CopyState>;
   readonly binders: ReadonlyMap<BinderId, BinderState>;
   readonly boxes: ReadonlyMap<BoxId, BoxState>;
   readonly decks: ReadonlyMap<DeckId, DeckState>;
+  readonly wishes: ReadonlyMap<WishId, WishState>;
   /** Which copy is in each binder pocket (`pocketKey`): one copy per pocket (D5). */
   readonly pockets: ReadonlyMap<string, CopyId>;
   readonly applied: ReadonlySet<EventId>;
@@ -90,6 +100,7 @@ export const emptyCollection: CollectionState = {
   binders: new Map(),
   boxes: new Map(),
   decks: new Map(),
+  wishes: new Map(),
   pockets: new Map(),
   applied: new Set(),
 };
@@ -123,6 +134,12 @@ function fail(code: CollectionErrorCode): never {
 function liveDeck(state: CollectionState, deckId: DeckId): DeckState {
   const deck = state.decks.get(deckId);
   return deck && !deck.deleted ? deck : fail("PLACE_UNKNOWN");
+}
+
+/** A wish that is still on the wishlist. */
+function liveWish(state: CollectionState, wishId: WishId): WishState {
+  const wish = state.wishes.get(wishId);
+  return wish && !wish.removed ? wish : fail("WISH_UNKNOWN");
 }
 
 /** Whether a copy can be put there: the place exists and, for a pocket, is empty. */
@@ -344,6 +361,28 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           fail("DECK_NOT_EMPTY");
       const deleted: DeckState = { ...deck, lines: [], deleted: true };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deleted), applied };
+    }
+    case "wish.added": {
+      if (state.wishes.has(event.wishId)) fail("WISH_ALREADY_EXISTS");
+      const wish: WishState = { ...event.wish, id: event.wishId, removed: false };
+      return { ...state, wishes: copyOf(state.wishes).set(wish.id, wish), applied };
+    }
+    case "wish.changed": {
+      const wish = liveWish(state, event.wishId);
+      const { target, count, priority, minCondition, decks } = event.changes;
+      const changed: WishState = {
+        ...wish,
+        target: target ?? wish.target,
+        count: count ?? wish.count,
+        priority: priority ?? wish.priority,
+        minCondition: or(minCondition, wish.minCondition),
+        decks: decks ?? wish.decks,
+      };
+      return { ...state, wishes: copyOf(state.wishes).set(wish.id, changed), applied };
+    }
+    case "wish.removed": {
+      const wish: WishState = { ...liveWish(state, event.wishId), removed: true };
+      return { ...state, wishes: copyOf(state.wishes).set(wish.id, wish), applied };
     }
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);

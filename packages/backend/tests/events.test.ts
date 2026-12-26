@@ -410,6 +410,37 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(JSON.parse(place!.body)).toMatchObject({ format: "oathbreaker", face });
   });
 
+  it("keeps the wishlist, and refuses a change to a wish another device took off (tracer W1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const wishId = id(430);
+    const wish = {
+      oracleId: id(499),
+      target: { kind: "rule", rule: "cheapest" },
+      count: 1,
+      priority: "high",
+      minCondition: "LP",
+      decks: [],
+    };
+    const added = { ...envelope(90), type: "wish.added", wishId, wish };
+    const changed = (n: number, count: number) => ({
+      ...envelope(n),
+      type: "wish.changed",
+      wishId,
+      changes: { count },
+    });
+    expect(await as.mutation(api.events.push, { events: [added, changed(91, 3)] })).toEqual(
+      stored(2),
+    );
+    const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(place!.body)).toMatchObject({ kind: "wish", ...wish, count: 3 });
+    const removed = { ...envelope(92), type: "wish.removed", wishId };
+    expect(await as.mutation(api.events.push, { events: [removed, changed(93, 2)] })).toEqual({
+      stored: 1,
+      refused: [{ eventId: id(93), code: "WISH_UNKNOWN" }],
+    });
+  });
+
   it("makes a list of a built deck once, whichever device took it apart first (tracer 8e)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

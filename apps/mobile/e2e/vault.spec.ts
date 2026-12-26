@@ -113,6 +113,7 @@ test("every screen has no accessibility violations (tracer D1)", async ({ page }
     "/",
     "/add",
     "/cards",
+    "/wishlist",
     "/binders",
     "/build",
     "/me",

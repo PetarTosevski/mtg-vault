@@ -31,3 +31,7 @@ export type DeckId = z.infer<typeof DeckId>;
 /** A section (divider) inside a box. */
 export const SectionId = z.uuid().brand<"SectionId">();
 export type SectionId = z.infer<typeof SectionId>;
+
+/** An entry on the wishlist (tracer W1). */
+export const WishId = z.uuid().brand<"WishId">();
+export type WishId = z.infer<typeof WishId>;

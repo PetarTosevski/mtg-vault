@@ -76,6 +76,9 @@ export function HomeScreen() {
               );
             })}
           </View>
+          <Link href="/wishlist" style={styles.choice}>
+            {`Wishlist · ${vault.wishes().length}`}
+          </Link>
           {kind === "decks" ? (
             <DeckList />
           ) : (
