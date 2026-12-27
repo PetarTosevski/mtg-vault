@@ -56,10 +56,22 @@ describe("deckLinkIn", () => {
   );
 
   it.each([
-    ["https://moxfield.com/decks/abc_DEF-1", "Moxfield"],
-    ["https://www.archidekt.com/decks/123/burn", "Archidekt"],
-  ])("knows %s is from a site that does not allow it", (text, site) => {
-    expect(deckLinkIn(text)).toEqual({ kind: "closed", site });
+    "https://archidekt.com/decks/123/burn_%26_co",
+    "www.archidekt.com/decks/123",
+    "https://archidekt.com/decks/123/?view=text#top",
+  ])("asks our server for the Archidekt deck in %s", (text) => {
+    expect(deckLinkIn(text)).toMatchObject({
+      kind: "open",
+      site: "Archidekt",
+      source: { from: "server", site: "archidekt", id: "123" },
+    });
+  });
+
+  it("knows Moxfield does not allow it", () => {
+    expect(deckLinkIn("https://moxfield.com/decks/abc_DEF-1")).toEqual({
+      kind: "closed",
+      site: "Moxfield",
+    });
   });
 
   it.each([
@@ -69,6 +81,9 @@ describe("deckLinkIn", () => {
     `https://user@scryfall.com/@a/decks/${ID}`,
     `https://manabox.app/decks/${SHARE}/extra`,
     `https://user@manabox.app/decks/${SHARE}`,
+    "https://archidekt.com/decks/burn",
+    "https://archidekt.com/api/decks/123/cards/1",
+    "https://user@archidekt.com/decks/123",
     "https://",
   ])("does not load %s", (text) => {
     expect(deckLinkIn(text)?.kind ?? "list").not.toBe("open");
@@ -194,6 +209,79 @@ describe("a ManaBox deck", () => {
 
   it("refuses an answer that is no deck", () => {
     expect(() => read({ error: "Deck not found" }, url)).toThrow(
+      expect.objectContaining({ code: "DECK_LINK_UNREADABLE" }) as Error,
+    );
+  });
+});
+
+describe("an Archidekt deck", () => {
+  const url = "https://archidekt.com/decks/123/rings";
+  /** One card, shaped as Archidekt's answer of 2026-12-27. */
+  const card = (categories: string[] | null, more: object = {}) => ({
+    quantity: 1,
+    modifier: "Normal",
+    categories,
+    card: {
+      uid: ring.id,
+      collectorNumber: "410",
+      edition: { editioncode: "cmm" },
+      oracleCard: { name: "Sol Ring" },
+    },
+    ...more,
+  });
+  const answer = (cards: object[], more: object = {}) => ({
+    name: " Rings ",
+    categories: [
+      { name: "Commander", includedInDeck: true },
+      { name: "Ramp", includedInDeck: true },
+      { name: "Sideboard", includedInDeck: true },
+      { name: "Maybeboard", includedInDeck: false },
+      { name: "Too pricey", includedInDeck: false },
+    ],
+    cards,
+    customCards: [],
+    ...more,
+  });
+
+  it("keeps the printing, finish, count and first category of each card", () => {
+    const { rows, unread, deckName } = read(
+      answer([
+        card(["Commander"], { modifier: "Foil" }),
+        card(["Ramp", "Sideboard"], { quantity: 3 }),
+        card(["Sideboard", "Ramp"], { modifier: "Etched" }),
+        card(["Maybeboard"]),
+        card(["Too pricey"]),
+        card([]),
+        card(null),
+      ]),
+      url,
+    );
+    expect({ deckName, unread }).toEqual({ deckName: "Rings", unread: [] });
+    expect(rows.map((r) => [r.line, r.count, r.part, r.attributes.finish])).toEqual([
+      [1, 1, "commander", "foil"],
+      [2, 3, "main", "nonfoil"],
+      [3, 1, "side", "etched"],
+      [4, 1, "maybe", "nonfoil"],
+      [5, 1, "maybe", "nonfoil"],
+      [6, 1, "main", "nonfoil"],
+      [7, 1, "main", "nonfoil"],
+    ]);
+    expect(rows[0]).toMatchObject({ printingId: ring.id, set: "cmm", collectorNumber: "410" });
+  });
+
+  it("lists what it can't be sure of instead of guessing", () => {
+    const cards = [card(["Ramp"], { modifier: "Glossy" }), card(["Ramp"], { quantity: 0 })];
+    const { rows, unread } = read(answer(cards, { customCards: [{ id: 1 }] }), url);
+    expect(rows).toEqual([]);
+    expect(unread).toEqual([
+      { line: 1, text: "1 Sol Ring (CMM) 410", problem: "bad-value" },
+      { line: 2, text: "0 Sol Ring (CMM) 410", problem: "bad-count" },
+      { line: 3, text: "Custom card", problem: "unreadable" },
+    ]);
+  });
+
+  it("refuses an answer that is no deck", () => {
+    expect(() => read({ error: "Deck not found." }, url)).toThrow(
       expect.objectContaining({ code: "DECK_LINK_UNREADABLE" }) as Error,
     );
   });

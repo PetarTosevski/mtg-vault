@@ -42,6 +42,37 @@ describe("loadDeckThroughServer", () => {
     expect(new Headers(init?.headers).get("User-Agent")).toMatch(/^MTGVault\//);
   });
 
+  it("asks Archidekt for a numbered deck, and passes on only what the app reads", async () => {
+    const { as } = await signedInAs(makeTest());
+    const printing = {
+      uid: card.scryfallId,
+      collectorNumber: "410",
+      edition: { editioncode: "cmm" },
+      oracleCard: { name: "Sol Ring" },
+    };
+    const line = { quantity: 1, modifier: "Foil", categories: ["Ramp"], card: printing };
+    const rings = {
+      name: "Rings",
+      categories: [{ name: "Ramp", includedInDeck: true }],
+      cards: [line],
+      customCards: [],
+    };
+    asked.mockResolvedValueOnce(
+      Response.json({
+        ...rings,
+        owner: { username: "someone" },
+        cards: [{ ...line, card: { ...printing, prices: {} } }],
+      }),
+    );
+    expect(await loadDeckThroughServer(as, "archidekt", "123")).toEqual(rings);
+    expect(asked.mock.calls.map(([url]) => url)).toEqual(["https://archidekt.com/api/decks/123/"]);
+    for (const id of ["", "12a", "1/../2", "1?x=1", "1\n"])
+      await expect(loadDeckThroughServer(as, "archidekt", id)).rejects.toThrow(
+        code("DECK_LINK_NOT_FOUND"),
+      );
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it("asks nothing for someone signed out, or for what is no deck id", async () => {
     const t = makeTest();
     await expect(loadDeckThroughServer(t, "manabox", ID)).rejects.toThrow(code("SIGNED_OUT"));

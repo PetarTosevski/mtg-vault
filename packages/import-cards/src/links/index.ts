@@ -1,17 +1,18 @@
 import type { ReadImport } from "../format.ts";
+import { archidekt } from "./archidekt.ts";
 import { manabox } from "./manabox.ts";
 import { scryfall } from "./scryfall.ts";
 import type { DeckSite, DeckSource } from "./site.ts";
 
 /**
- * The sites the user asked for (decision mtg-i1y.89). Those without `decks`
- * do not allow loading them without permission; the requests are
- * mtg-i1y.90 (Archidekt) and .92 (Moxfield). ManaBox agreed (mtg-i1y.91).
+ * The sites the user asked for (decision mtg-i1y.89). ManaBox (mtg-i1y.91) and
+ * Archidekt (mtg-i1y.90) agreed; Moxfield, without `decks`, does not allow it
+ * without permission (mtg-i1y.92).
  */
 const SITES: readonly DeckSite[] = [
   scryfall,
   manabox,
-  { name: "Archidekt", host: "archidekt.com", decks: null },
+  archidekt,
   { name: "Moxfield", host: "moxfield.com", decks: null },
 ];
 

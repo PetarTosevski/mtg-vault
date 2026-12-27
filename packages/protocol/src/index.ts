@@ -25,6 +25,7 @@ export {
   CatalogPrintingRowV3,
   rowRules,
 } from "./catalog.ts";
+export { ArchidektDeck, ArchidektDeckId } from "./archidekt.ts";
 export { ManaBoxDeck, ManaBoxDeckId } from "./manabox.ts";
 export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck } from "./scryfall.ts";
 export {

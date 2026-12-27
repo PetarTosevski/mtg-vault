@@ -6,11 +6,11 @@ import { z } from "zod";
 
 /** The one backend call made here; the app passes its Convex client. */
 export interface DeckLinkCaller {
-  action(fn: typeof api.deckLinks.manabox, args: { id: string }): Promise<string>;
+  action(fn: (typeof api.deckLinks)[ServerDeckSite], args: { id: string }): Promise<string>;
 }
 
 /** The sites whose decks the server loads for the app. */
-export type ServerDeckSite = "manabox";
+export type ServerDeckSite = "manabox" | "archidekt";
 
 const ServerError = z.object({ code: z.string() });
 const CODES: Readonly<Record<string, VaultErrorCode>> = {

@@ -33,7 +33,7 @@ async function readSource(source: string, loadDeck: LoadDeck): Promise<Preview["
 
 /**
  * Import a deck or a collection from a file, pasted text or a deck's link
- * (tracers I2, I3, I4, decisions mtg-i1y.46, .48, .86, .89): shows what was read and what is new, and
+ * (tracers I2 to I5, decisions mtg-i1y.46, .48, .86, .89): shows what was read and what is new, and
  * adds nothing until confirmed.
  */
 export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
@@ -85,7 +85,7 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
       <Panel>
         <Muted>
           {ready
-            ? "A deck list, a link to a Scryfall or ManaBox deck, or a collection CSV from Moxfield or ManaBox. You see what's in it before anything is added."
+            ? "A deck list, a Scryfall, ManaBox or Archidekt deck link, or a Moxfield or ManaBox CSV. You see what's in it before anything is added."
             : "Import is ready once the card list has downloaded."}
         </Muted>
         <Field label="Paste a list or a link" value={text} onChange={setText} multiline />

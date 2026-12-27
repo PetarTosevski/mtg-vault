@@ -239,10 +239,8 @@ describe("importing a deck from its link (tracer I3)", () => {
     const user = userEvent.setup();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     await show();
-    for (const site of ["Moxfield", "Archidekt"]) {
-      await paste(user, `https://${site.toLowerCase()}.com/decks/1`);
-      expect(await screen.findByText(new RegExp(`from ${site} links yet`))).toBeOnTheScreen();
-    }
+    await paste(user, "https://moxfield.com/decks/1");
+    expect(await screen.findByText(/from Moxfield links yet/)).toBeOnTheScreen();
     await paste(user, "https://example.com/decks/1");
     expect(await screen.findByText(/isn't a link to a deck/)).toBeOnTheScreen();
     expect(fetched).not.toHaveBeenCalled();

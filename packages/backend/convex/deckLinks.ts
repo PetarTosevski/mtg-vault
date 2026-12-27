@@ -1,12 +1,14 @@
 /**
- * Loads one shared deck from a site that answers browsers only on its own
- * pages (tracer I4), for the signed-in user who pasted its link. The address
+ * Loads one public deck from a site that answers browsers only on its own
+ * pages (tracers I4, I5), for the signed-in user who pasted its link. The address
  * is built from the deck's id, so this can never be pointed anywhere else.
- * Nothing is stored. Only sites that agreed to it are here (ManaBox: mtg-i1y.91).
+ * Nothing is stored. Only sites that agreed to it are here (ManaBox:
+ * mtg-i1y.91, Archidekt: mtg-i1y.90).
  */
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
-import { ManaBoxDeck, ManaBoxDeckId } from "@mtg/protocol";
+import { ArchidektDeck, ArchidektDeckId, ManaBoxDeck, ManaBoxDeckId } from "@mtg/protocol";
 import { v } from "convex/values";
+import type { z } from "zod";
 import { components } from "./_generated/api";
 import { backendError } from "./lib/errors";
 import { userAction } from "./lib/functions";
@@ -44,17 +46,36 @@ async function ask(url: string): Promise<unknown> {
   }
 }
 
-/** A ManaBox deck as JSON, with only the fields the app reads (rule 6). */
-export const manabox = userAction({
-  args: { id: v.string() },
-  returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const id = ManaBoxDeckId.safeParse(args.id);
-    if (!id.success) throw backendError("DECK_LINK_NOT_FOUND");
-    const { ok } = await limiter.limit(ctx, "deckLink", { key: ctx.userId });
-    if (!ok) throw backendError("RATE_LIMITED");
-    const deck = ManaBoxDeck.safeParse(await ask(`https://cloud.manabox.app/decks/${id.data}`));
-    if (!deck.success) throw backendError("DECK_LINK_UNREADABLE");
-    return JSON.stringify(deck.data);
-  },
+interface Site {
+  readonly id: z.ZodType<string>;
+  readonly deck: z.ZodType;
+  address(id: string): string;
+}
+
+/** The action for one site: its deck as JSON, with only the fields the app reads (rule 6). */
+const deckOf = (site: Site) =>
+  userAction({
+    args: { id: v.string() },
+    returns: v.string(),
+    handler: async (ctx, args): Promise<string> => {
+      const id = site.id.safeParse(args.id);
+      if (!id.success) throw backendError("DECK_LINK_NOT_FOUND");
+      const { ok } = await limiter.limit(ctx, "deckLink", { key: ctx.userId });
+      if (!ok) throw backendError("RATE_LIMITED");
+      const deck = site.deck.safeParse(await ask(site.address(id.data)));
+      if (!deck.success) throw backendError("DECK_LINK_UNREADABLE");
+      return JSON.stringify(deck.data);
+    },
+  });
+
+export const manabox = deckOf({
+  id: ManaBoxDeckId,
+  deck: ManaBoxDeck,
+  address: (id) => `https://cloud.manabox.app/decks/${id}`,
+});
+
+export const archidekt = deckOf({
+  id: ArchidektDeckId,
+  deck: ArchidektDeck,
+  address: (id) => `https://archidekt.com/api/decks/${id}/`,
 });
