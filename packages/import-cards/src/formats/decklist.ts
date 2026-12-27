@@ -7,6 +7,7 @@ import type { ImportFormat, UnreadLine } from "../format.ts";
  * write it: "4 Lightning Bolt", with "x" after the count, a set code and
  * number ("(2XM) 117"), a finish ("*F*") and tags after it all optional.
  * Sections start with a heading ("Sideboard", "// Commander", "SIDEBOARD:"),
+ * a blank line ends the commander's (ManaBox puts no heading before the deck),
  * a line can name its own ("SB: 2 Duress", "[Commander{top}]"). Without any
  * heading, a last block of at most 15 cards after a blank line and a main
  * deck of 40 or more is the sideboard, as Magic Online's lists have it.
@@ -100,6 +101,8 @@ export const decklist: ImportFormat = {
         const shown = raw.trim();
         const line = index + 1;
         if (shown === "") {
+          if (rows.at(-1)?.part === part && (part === "commander" || part === "signature"))
+            part = "main";
           if (rows.length > (breaks.at(-1) ?? 0)) breaks.push(rows.length);
           return;
         }

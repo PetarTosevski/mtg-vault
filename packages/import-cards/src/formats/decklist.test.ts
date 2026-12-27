@@ -110,4 +110,17 @@ Maybeboard
         lines.map(({ count, name, part }) => [count, name, part]),
       );
   });
+
+  it("reads ManaBox's list, whose deck follows the commander without a heading", () => {
+    const { rows, unread } = read(
+      "// COMMANDER\n1 Krenko, Mob Boss (DDT) 52 *F*\n\n1 Sol Ring (C21) 263\n29 Mountain (UNF) 239\n\n// SIDEBOARD\n1 Pyroblast (EMA) 142\n",
+    );
+    expect(unread).toEqual([]);
+    expect(rows.map(({ name, part }) => [name, part])).toEqual([
+      ["Krenko, Mob Boss", "commander"],
+      ["Sol Ring", "main"],
+      ["Mountain", "main"],
+      ["Pyroblast", "side"],
+    ]);
+  });
 });
