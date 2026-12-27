@@ -1,10 +1,12 @@
-import { matchRows, readImport } from "@mtg/import-cards";
+import { isVaultError } from "@mtg/core";
+import { deckLinkIn, matchRows, readImport } from "@mtg/import-cards";
 import type { MatchedRow, Matches, ReadImport } from "@mtg/import-cards";
 import type { CardPrinting, DeckId } from "@mtg/protocol";
 import { useState } from "react";
+import { fetchDeck } from "../../fetch-deck.ts";
 import { canPickFiles, pickTextFile } from "../../pick-file";
 import { useVault } from "../../vault-context.tsx";
-import { Button, Field, Muted, Panel, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Field, Muted, Panel, Row } from "../places/ui.tsx";
 import { CollectionImport } from "./CollectionImport.tsx";
 import { DeckImport } from "./DeckImport.tsx";
 import { Review } from "./Review.tsx";
@@ -15,9 +17,23 @@ interface Preview {
   readonly matches: Matches;
 }
 
+/** Reads a list, or the deck a link leads to; or says why the link can't be loaded. */
+async function readSource(source: string): Promise<Preview["read"] | string> {
+  const link = deckLinkIn(source);
+  if (!link) return readImport(source);
+  switch (link.kind) {
+    case "open":
+      return { ...link.read(await fetchDeck(link.address)), format: `${link.site} deck` };
+    case "closed":
+      return `Decks can't be loaded from ${link.site} links yet. Copy or export the deck as text there and paste it here.`;
+    case "unknown":
+      return "That isn't a link to a deck this app can load. Paste the deck as text instead.";
+  }
+}
+
 /**
- * Import a deck or a collection from a file or pasted text (tracer I2,
- * decisions mtg-i1y.46, .48, .86): shows what was read and what is new, and
+ * Import a deck or a collection from a file, pasted text or a deck's link
+ * (tracers I2, I3, decisions mtg-i1y.46, .48, .86, .89): shows what was read and what is new, and
  * adds nothing until confirmed.
  */
 export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
@@ -29,16 +45,25 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
   const [fixed, setFixed] = useState<ReadonlyMap<number, CardPrinting>>(new Map());
   const [asDeck, setAsDeck] = useState(true);
   const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const ready = catalogStatus.state === "ready";
 
   async function show(source: string) {
     setDone(null);
+    setError(null);
     setBusy(true);
     try {
-      const read = readImport(source);
+      const read = await readSource(source);
+      if (typeof read === "string") {
+        setError(read);
+        return;
+      }
       setPreview({ read, matches: await matchRows(read.rows, catalog) });
       setFixed(new Map());
       setAsDeck(read.kind === "deck");
+    } catch (e) {
+      if (!isVaultError(e)) throw e;
+      setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -60,10 +85,10 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
       <Panel>
         <Muted>
           {ready
-            ? "A deck list, or a collection CSV from Moxfield or ManaBox. You see what's in it before anything is added."
+            ? "A deck list, a link to a Scryfall deck, or a collection CSV from Moxfield or ManaBox. You see what's in it before anything is added."
             : "Import is ready once the card list has downloaded."}
         </Muted>
-        <Field label="Paste a list" value={text} onChange={setText} multiline />
+        <Field label="Paste a list or a link" value={text} onChange={setText} multiline />
         <Row>
           <Button
             label={busy ? "Reading…" : "Read the list"}
@@ -75,6 +100,7 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
             <Button label="Choose a file" disabled={!ready || busy} onPress={() => void pick()} />
           ) : null}
         </Row>
+        <ErrorText>{error}</ErrorText>
         {done ? <Muted>{done}</Muted> : null}
       </Panel>
     );

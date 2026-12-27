@@ -25,7 +25,7 @@ export {
   CatalogPrintingRowV3,
   rowRules,
 } from "./catalog.ts";
-export { ScryfallBulkIndex, ScryfallCard } from "./scryfall.ts";
+export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck } from "./scryfall.ts";
 export {
   Condition,
   CopyAttributes,

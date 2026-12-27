@@ -39,7 +39,7 @@ describe("choosing where new cards go (tracer F1)", () => {
   it("imports loose cards into the binder chosen for imports, not the one for searches", async () => {
     const user = userEvent.setup();
     await renderApp({ at: "/import", seed: places });
-    await user.type(await screen.findByLabelText("Paste a list"), "2 Lightning Bolt");
+    await user.type(await screen.findByLabelText("Paste a list or a link"), "2 Lightning Bolt");
     await press(user, "Read the list");
     await press(user, "Loose cards");
     await press(user, "Change where new cards go");

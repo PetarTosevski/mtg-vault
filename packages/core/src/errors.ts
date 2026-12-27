@@ -49,7 +49,22 @@ export const DeviceErrors = {
   OPEN_TIMED_OUT: "Opening the vault on this device took too long.",
 } as const satisfies Record<string, string>;
 
-const ALL = { ...CollectionErrors, ...SyncErrors, ...AuthErrors, ...DeviceErrors } as const;
+/** Loading a deck from its link on another site (tracer I3). */
+const DeckLinkErrors = {
+  DECK_LINK_NOT_FOUND: "There is no public deck at that link. Check that the deck isn't private.",
+  DECK_SITE_NOT_ANSWERING:
+    "The site did not answer. Try again in a moment, or paste the deck as text.",
+  DECK_LINK_UNREADABLE:
+    "The site answered with something this app can't read. Copy the deck as text there and paste it here.",
+} as const satisfies Record<string, string>;
+
+const ALL = {
+  ...CollectionErrors,
+  ...SyncErrors,
+  ...AuthErrors,
+  ...DeviceErrors,
+  ...DeckLinkErrors,
+} as const;
 
 export type VaultErrorCode = keyof typeof ALL;
 

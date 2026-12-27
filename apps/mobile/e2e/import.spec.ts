@@ -46,7 +46,7 @@ test("a collection file and a deck list import, and only the difference the seco
 
   await go(phone, "Import a list");
   await phone
-    .getByLabel("Paste a list")
+    .getByLabel("Paste a list or a link")
     .fill("Deck\n4 Lightning Bolt\n1 Counterspell\n\nSideboard\n1 Sol Ring");
   await phone.getByRole("button", { name: "Read the list" }).click();
   await phone.getByLabel("Name of the imported deck").fill("Burn");
@@ -63,4 +63,48 @@ test("a collection file and a deck list import, and only the difference the seco
 
   await openPlace(laptop, "deck", "Burn");
   await expect(laptop.getByText("Vintage · 5/60 · 1 missing")).toBeVisible({ timeout: 15_000 });
+});
+
+test("a deck imports from its Scryfall link (tracer I3)", async ({ page }) => {
+  const id = "9a446e57-cf41-43dc-a8df-b73be700926d";
+  // Scryfall is stood in for: tests never call other sites (rule Q3).
+  await page.route(`https://api.scryfall.com/decks/${id}/export/json`, (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        object: "deck",
+        name: "Rings",
+        entries: {
+          mainboard: [
+            {
+              count: 2,
+              raw_text: "2 Sol Ring",
+              printing_specified: true,
+              finish: "nonfoil",
+              card_digest: {
+                id: "46ca0b66-a000-4483-b916-f5b89e710244",
+                name: "Sol Ring",
+                set: "cmm",
+                collector_number: "410",
+              },
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await signIn(page, newEmail());
+  await go(page, "Import a list");
+  const box = page.getByLabel("Paste a list or a link");
+  await box.fill("https://moxfield.com/decks/abc");
+  await page.getByRole("button", { name: "Read the list" }).click();
+  await expect(page.getByText(/from Moxfield links yet/)).toBeVisible();
+  expect(await scan(page)).toEqual([]);
+  await box.fill(`https://scryfall.com/@someone/decks/${id}`);
+  await page.getByRole("button", { name: "Read the list" }).click();
+  await expect(page.getByLabel("Name of the imported deck")).toHaveValue("Rings");
+  await page.getByRole("button", { name: "Import as Vintage" }).click();
+  await page.getByRole("button", { name: "No, they are new cards" }).click();
+  await page.getByRole("button", { name: "Import the deck" }).click();
+  await expect(page.getByText("Vintage · 2/60")).toBeVisible();
 });

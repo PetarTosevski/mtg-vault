@@ -89,3 +89,31 @@ const ScryfallBulkFile = z.object({
 });
 
 export const ScryfallBulkIndex = z.object({ data: z.array(ScryfallBulkFile) });
+
+/** One line of a Scryfall deck. An empty line, or one Scryfall does not know, has no card. */
+const ScryfallDeckEntry = z.object({
+  count: z.number(),
+  raw_text: z.string(),
+  /** Whether the deck's owner chose this printing; otherwise Scryfall shows any. */
+  printing_specified: z.boolean(),
+  /** "nonfoil", "foil" or "etched"; false on a line without a card. */
+  finish: z.union([z.string(), z.literal(false)]).nullish(),
+  card_digest: z
+    .object({
+      id: z.uuid(),
+      name: z.string().min(1),
+      set: z.string().min(1),
+      collector_number: z.string().min(1),
+    })
+    .nullable(),
+});
+
+/**
+ * A public deck as https://api.scryfall.com/decks/<id>/export/json answers
+ * (tracer I3), its lines by section. Scryfall does not document this address.
+ */
+export const ScryfallDeck = z.object({
+  object: z.literal("deck"),
+  name: z.string(),
+  entries: z.record(z.string(), z.array(ScryfallDeckEntry)),
+});

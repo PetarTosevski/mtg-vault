@@ -1,4 +1,5 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { VaultError } from "@mtg/core";
 import type { Vault } from "@mtg/core";
 import { fixturePrintings } from "@mtg/core/fakes";
 import { screen, userEvent } from "@testing-library/react-native";
@@ -144,11 +145,97 @@ describe("importing a collection (tracer I2)", () => {
   it("reads a pasted list as loose cards when the user says so", async () => {
     const user = userEvent.setup();
     await show();
-    await user.type(screen.getByLabelText("Paste a list"), "2 Sol Ring");
+    await user.type(screen.getByLabelText("Paste a list or a link"), "2 Sol Ring");
     await press(user, "Read the list");
     await press(user, "Loose cards");
     await press(user, "Add 2 cards to Unfiled");
     await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 2 cards" })).toBeOnTheScreen();
+  });
+});
+
+describe("importing a deck from its link (tracer I3)", () => {
+  const LINK = "https://scryfall.com/@someone/decks/9a446e57-cf41-43dc-a8df-b73be700926d";
+  const realFetch = globalThis.fetch;
+  const fetched = jest.fn<typeof fetch>();
+  beforeEach(() => {
+    fetched.mockReset();
+    globalThis.fetch = fetched as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const answer = (status: number, body: string) =>
+    fetched.mockResolvedValueOnce({
+      ok: status === 200,
+      status,
+      text: () => Promise.resolve(body),
+    } as Response);
+  const paste = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+    await user.clear(screen.getByLabelText("Paste a list or a link"));
+    await user.type(screen.getByLabelText("Paste a list or a link"), text);
+    await press(user, "Read the list");
+  };
+
+  it("loads a Scryfall deck with its name, for the usual review", async () => {
+    const user = userEvent.setup();
+    await show();
+    const card = { id: sol!.id, name: "Sol Ring", set: "cmm", collector_number: "410" };
+    const line = { count: 2, raw_text: "2 Sol Ring", printing_specified: true, finish: "foil" };
+    answer(
+      200,
+      JSON.stringify({
+        object: "deck",
+        name: "Rings",
+        entries: { mainboard: [{ ...line, card_digest: card }] },
+      }),
+    );
+    await paste(user, LINK);
+    expect(await screen.findByText("Scryfall deck: 2 cards found.")).toBeOnTheScreen();
+    expect(fetched.mock.calls.map(([address]) => address)).toEqual([
+      "https://api.scryfall.com/decks/9a446e57-cf41-43dc-a8df-b73be700926d/export/json",
+    ]);
+    expect(screen.getByLabelText("Name of the imported deck")).toHaveDisplayValue("Rings");
+    await press(user, "Import as Vintage");
+    await press(user, "No, they are new cards");
+    await press(user, "Import the deck");
+    expect(await screen.findByText("Vintage · 2/60")).toBeOnTheScreen();
+  });
+
+  it("says why a link can't be loaded, and asks no site that doesn't allow it", async () => {
+    const user = userEvent.setup();
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    await show();
+    for (const site of ["Moxfield", "Archidekt", "ManaBox"]) {
+      const host = site === "ManaBox" ? "manabox.app" : `${site.toLowerCase()}.com`;
+      await paste(user, `https://${host}/decks/1`);
+      expect(await screen.findByText(new RegExp(`from ${site} links yet`))).toBeOnTheScreen();
+    }
+    await paste(user, "https://example.com/decks/1");
+    expect(await screen.findByText(/isn't a link to a deck/)).toBeOnTheScreen();
+    expect(fetched).not.toHaveBeenCalled();
+
+    answer(404, "{}");
+    await paste(user, LINK);
+    expect(
+      await screen.findByText(new VaultError("DECK_LINK_NOT_FOUND").message),
+    ).toBeOnTheScreen();
+    answer(200, "<html>");
+    await paste(user, LINK);
+    expect(
+      await screen.findByText(new VaultError("DECK_LINK_UNREADABLE").message),
+    ).toBeOnTheScreen();
+    answer(503, "");
+    await paste(user, LINK);
+    expect(
+      await screen.findByText(new VaultError("DECK_SITE_NOT_ANSWERING").message),
+    ).toBeOnTheScreen();
+    fetched.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await paste(user, LINK);
+    expect(
+      await screen.findByText(new VaultError("DECK_SITE_NOT_ANSWERING").message),
+    ).toBeOnTheScreen();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

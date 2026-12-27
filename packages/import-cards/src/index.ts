@@ -5,6 +5,7 @@ import { manaboxImport } from "./formats/manabox.ts";
 import { moxfieldImport } from "./formats/moxfield.ts";
 
 export { newInCollection, newInDeck, type ToAdd } from "./difference.ts";
+export { deckLinkIn, type DeckLink } from "./links/index.ts";
 export type { LineProblem, ReadImport, UnreadLine } from "./format.ts";
 export { matchRows, type MatchedRow, type Matches, type UnmatchedRow } from "./match.ts";
 
