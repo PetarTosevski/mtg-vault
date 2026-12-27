@@ -54,6 +54,7 @@ const DeckLinkErrors = {
   DECK_LINK_NOT_FOUND: "There is no public deck at that link. Check that the deck isn't private.",
   DECK_SITE_NOT_ANSWERING:
     "The site did not answer. Try again in a moment, or paste the deck as text.",
+  DECK_LINK_RATE_LIMITED: "Too many decks loaded from links. Try again in a few minutes.",
   DECK_LINK_UNREADABLE:
     "The site answered with something this app can't read. Copy the deck as text there and paste it here.",
 } as const satisfies Record<string, string>;

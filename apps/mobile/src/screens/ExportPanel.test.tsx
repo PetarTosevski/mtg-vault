@@ -43,6 +43,7 @@ async function setup(status: CatalogStatus = { state: "ready", version: "fixture
     onRefused: () => () => undefined,
     catalogStatus: { current: () => status, onChange: () => () => undefined },
     device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
+    loadDeck: () => Promise.reject(new Error("not used")),
     close: () => {},
   };
   return {

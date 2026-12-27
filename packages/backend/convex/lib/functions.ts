@@ -6,10 +6,15 @@
  * https://stack.convex.dev/wrappers-as-middleware-authentication
  */
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { customCtx, customMutation, customQuery } from "convex-helpers/server/customFunctions";
+import {
+  customAction,
+  customCtx,
+  customMutation,
+  customQuery,
+} from "convex-helpers/server/customFunctions";
 import type { Id } from "../_generated/dataModel";
 // eslint-disable-next-line no-restricted-imports -- the one place raw builders are allowed
-import { mutation, query } from "../_generated/server";
+import { action, mutation, query } from "../_generated/server";
 import type { QueryCtx } from "../_generated/server";
 import { backendError } from "./errors";
 
@@ -21,3 +26,4 @@ async function signedIn(ctx: Pick<QueryCtx, "auth">): Promise<{ userId: Id<"user
 
 export const userQuery = customQuery(query, customCtx(signedIn));
 export const userMutation = customMutation(mutation, customCtx(signedIn));
+export const userAction = customAction(action, customCtx(signedIn));

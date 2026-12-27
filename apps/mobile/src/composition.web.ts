@@ -8,6 +8,7 @@ import { randomUUID } from "expo-crypto";
 import { openDatabaseAsync } from "expo-sqlite";
 import { databaseName, startAccountSync } from "./account-sync.ts";
 import { startCatalog } from "./catalog-sync.ts";
+import { deckLoader } from "./load-deck.ts";
 import { browserChannel, webLock } from "./browser-tabs.ts";
 import { vaultDeps } from "./services.ts";
 import type { AppServices } from "./services.ts";
@@ -43,6 +44,7 @@ export async function createAppServices(
       current: () => cards.catalog.status,
       onChange: (listener) => cards.catalog.onStatus(listener),
     },
+    loadDeck: deckLoader(convex),
     close: () => {
       stopSync();
       cards.stop();

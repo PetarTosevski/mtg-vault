@@ -10,7 +10,10 @@ export type BackendErrorCode =
   | "TOO_MANY_EVENTS"
   | "RATE_LIMITED"
   | "EMAIL_INVALID"
-  | "EMAIL_NOT_CONFIGURED";
+  | "EMAIL_NOT_CONFIGURED"
+  | "DECK_LINK_NOT_FOUND"
+  | "DECK_LINK_UNREADABLE"
+  | "DECK_SITE_NOT_ANSWERING";
 
 export function backendError(code: BackendErrorCode): ConvexError<{ code: BackendErrorCode }> {
   return new ConvexError({ code });

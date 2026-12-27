@@ -1,25 +1,26 @@
 import type { ReadImport } from "../format.ts";
+import { manabox } from "./manabox.ts";
 import { scryfall } from "./scryfall.ts";
-import type { DeckSite } from "./site.ts";
+import type { DeckSite, DeckSource } from "./site.ts";
 
 /**
  * The sites the user asked for (decision mtg-i1y.89). Those without `decks`
  * do not allow loading them without permission; the requests are
- * mtg-i1y.90 (Archidekt), .91 (ManaBox) and .92 (Moxfield).
+ * mtg-i1y.90 (Archidekt) and .92 (Moxfield). ManaBox agreed (mtg-i1y.91).
  */
 const SITES: readonly DeckSite[] = [
   scryfall,
+  manabox,
   { name: "Archidekt", host: "archidekt.com", decks: null },
-  { name: "ManaBox", host: "manabox.app", decks: null },
   { name: "Moxfield", host: "moxfield.com", decks: null },
 ];
 
 export type DeckLink =
-  /** A deck that can be loaded: ask `address` for its JSON and pass that to `read`. */
+  /** A deck that can be loaded: ask `source` for its JSON and pass that to `read`. */
   | {
       readonly kind: "open";
       readonly site: string;
-      readonly address: string;
+      readonly source: DeckSource;
       read(answer: unknown): ReadImport;
     }
   /** A site that does not let this app load its decks. */
@@ -41,7 +42,7 @@ export function deckLinkIn(text: string): DeckLink | null {
   return {
     kind: "open",
     site: site.name,
-    address: decks.addressOf(id),
+    source: decks.sourceOf(id),
     read: (answer) => decks.read(answer),
   };
 }

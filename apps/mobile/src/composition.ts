@@ -6,6 +6,7 @@ import type { ConvexReactClient } from "convex/react";
 import { openDatabaseAsync } from "expo-sqlite";
 import { databaseName, startAccountSync } from "./account-sync.ts";
 import { startCatalog } from "./catalog-sync.ts";
+import { deckLoader } from "./load-deck.ts";
 import { listeners, vaultDeps } from "./services.ts";
 import type { AppServices } from "./services.ts";
 
@@ -34,6 +35,7 @@ export async function createAppServices(
       current: () => cards.catalog.status,
       onChange: (listener) => cards.catalog.onStatus(listener),
     },
+    loadDeck: deckLoader(convex),
     close: () => {
       sync.stop();
       cards.stop();

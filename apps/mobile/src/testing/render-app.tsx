@@ -29,6 +29,7 @@ import {
 } from "../screens/PlacesScreens.tsx";
 import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import { ForSaleScreen, LentScreen, TradePileScreen } from "../screens/trade/MarkedScreens.tsx";
+import { fetchDeck } from "../fetch-deck.ts";
 import type { AppServices } from "../services.ts";
 import { Shell } from "../shell/Shell.tsx";
 import { VaultProvider } from "../vault-context.tsx";
@@ -87,6 +88,10 @@ export const testServices = (
     onChange: () => () => undefined,
   },
   device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
+  loadDeck: (source) =>
+    source.from === "site"
+      ? fetchDeck(source.address)
+      : Promise.reject(new Error("no server in this test")),
   close: () => {},
   ...overrides,
 });

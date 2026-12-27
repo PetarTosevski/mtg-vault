@@ -20,7 +20,10 @@ export const scryfall: DeckSite = {
   host: "scryfall.com",
   decks: {
     path: /^\/@[^/]+\/decks\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i,
-    addressOf: (id) => `https://api.scryfall.com/decks/${id.toLowerCase()}/export/json`,
+    sourceOf: (id) => ({
+      from: "site",
+      address: `https://api.scryfall.com/decks/${id.toLowerCase()}/export/json`,
+    }),
     read(answer) {
       const deck = ScryfallDeck.safeParse(answer);
       if (!deck.success) throw new VaultError("DECK_LINK_UNREADABLE");

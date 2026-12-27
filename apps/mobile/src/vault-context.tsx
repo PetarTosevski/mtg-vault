@@ -2,6 +2,7 @@ import { Vault, VaultError } from "@mtg/core";
 import type { CardCatalog, CatalogStatus, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { LoadDeck } from "./load-deck.ts";
 import type { AppServices } from "./services.ts";
 
 interface VaultContextValue {
@@ -16,13 +17,15 @@ interface VaultContextValue {
   dismissRefused: () => void;
   /** Where the card list stands: searches find nothing until it is downloaded. */
   catalogStatus: CatalogStatus;
+  /** Loads a deck from its link on another site. */
+  loadDeck: LoadDeck;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
 type OpenState =
   | { status: "opening" }
-  | { status: "open"; vault: Vault; catalog: CardCatalog }
+  | { status: "open"; vault: Vault; catalog: CardCatalog; loadDeck: LoadDeck }
   | { status: "failed" };
 
 /**
@@ -61,7 +64,7 @@ export function VaultProvider({
       deadline = setTimeout(() => reject(new VaultError("OPEN_TIMED_OUT")), OPEN_TIMEOUT_MS);
     });
     const opening = services.then(
-      async ({ deps, onExternalChange, onRefused, catalogStatus: cards }) => {
+      async ({ deps, onExternalChange, onRefused, catalogStatus: cards, loadDeck }) => {
         const vault = await Vault.open(deps);
         if (live) setCatalogStatus(cards.current());
         const stopStatus = cards.onChange((status) => {
@@ -83,7 +86,7 @@ export function VaultProvider({
           stopRefused();
           stopStatus();
         };
-        return { vault, catalog: deps.catalog };
+        return { vault, catalog: deps.catalog, loadDeck };
       },
     );
     Promise.race([opening, timedOut])
@@ -132,6 +135,7 @@ export function VaultProvider({
         refused,
         dismissRefused,
         catalogStatus,
+        loadDeck: state.loadDeck,
       }}
     >
       {children}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deckLinkIn } from "./index.ts";
 
 const ID = "9a446e57-cf41-43dc-a8df-b73be700926d";
+const SHARE = "OqUd1vrIRD--RJGH4ZfedQ";
 const ADDRESS = `https://api.scryfall.com/decks/${ID}/export/json`;
 
 /** One line of a deck, shaped as Scryfall's answer of 2026-12-27. */
@@ -24,8 +25,8 @@ const ring = {
 };
 const deck = (entries: object) => ({ object: "deck", id: ID, name: "Artifacts", entries });
 
-function read(answer: unknown) {
-  const link = deckLinkIn(`https://scryfall.com/@someone/decks/${ID}`);
+function read(answer: unknown, url = `https://scryfall.com/@someone/decks/${ID}`) {
+  const link = deckLinkIn(url);
   if (link?.kind !== "open") throw new Error("not an open link");
   return link.read(answer);
 }
@@ -36,13 +37,27 @@ describe("deckLinkIn", () => {
     `  scryfall.com/@someone/decks/${ID.toUpperCase()}/?as=visual&with=usd#top\n`,
     `http://www.scryfall.com/@some-one/decks/${ID}`,
   ])("asks Scryfall for the deck in %s", (text) => {
-    expect(deckLinkIn(text)).toMatchObject({ kind: "open", site: "Scryfall", address: ADDRESS });
+    expect(deckLinkIn(text)).toMatchObject({
+      kind: "open",
+      site: "Scryfall",
+      source: { from: "site", address: ADDRESS },
+    });
   });
+
+  it.each([`https://manabox.app/decks/${SHARE}`, `www.manabox.app/decks/${SHARE}/?source=share`])(
+    "asks our server for the ManaBox deck in %s",
+    (text) => {
+      expect(deckLinkIn(text)).toMatchObject({
+        kind: "open",
+        site: "ManaBox",
+        source: { from: "server", site: "manabox", id: SHARE },
+      });
+    },
+  );
 
   it.each([
     ["https://moxfield.com/decks/abc_DEF-1", "Moxfield"],
     ["https://www.archidekt.com/decks/123/burn", "Archidekt"],
-    ["manabox.app/decks/abc", "ManaBox"],
   ])("knows %s is from a site that does not allow it", (text, site) => {
     expect(deckLinkIn(text)).toEqual({ kind: "closed", site });
   });
@@ -52,6 +67,8 @@ describe("deckLinkIn", () => {
     "https://scryfall.com/card/cmm/410/sol-ring",
     `https://scryfall.com.evil.example/@a/decks/${ID}`,
     `https://user@scryfall.com/@a/decks/${ID}`,
+    `https://manabox.app/decks/${SHARE}/extra`,
+    `https://user@manabox.app/decks/${SHARE}`,
     "https://",
   ])("does not load %s", (text) => {
     expect(deckLinkIn(text)?.kind ?? "list").not.toBe("open");
@@ -116,5 +133,68 @@ describe("a Scryfall deck", () => {
       expect(() => read(answer)).toThrow(
         expect.objectContaining({ code: "DECK_LINK_UNREADABLE" }) as Error,
       );
+  });
+});
+
+describe("a ManaBox deck", () => {
+  const url = `https://manabox.app/decks/${SHARE}`;
+  /** One card, shaped as ManaBox's answer of 2026-12-27. */
+  const card = (more: object = {}) => ({
+    name: "Sol Ring",
+    quantity: 1,
+    scryfallId: ring.id,
+    setId: "cmm",
+    collectorNumber: "410",
+    boardCategory: 0,
+    variant: 0,
+    proxy: false,
+    ...more,
+  });
+
+  it("keeps the printing, foil, count and board of each card", () => {
+    const { rows, unread, deckName } = read(
+      {
+        name: " Party Time ",
+        cards: [
+          card({ quantity: 3 }),
+          card({ boardCategory: 1 }),
+          card({ boardCategory: 2, variant: 1 }),
+          card({ boardCategory: 3 }),
+        ],
+      },
+      url,
+    );
+    expect({ deckName, unread }).toEqual({ deckName: "Party Time", unread: [] });
+    expect(rows.map((r) => [r.line, r.count, r.part, r.attributes.finish])).toEqual([
+      [1, 3, "main", "nonfoil"],
+      [2, 1, "side", "nonfoil"],
+      [3, 1, "commander", "foil"],
+      [4, 1, "maybe", "nonfoil"],
+    ]);
+    expect(rows[0]).toMatchObject({ printingId: ring.id, set: "cmm", collectorNumber: "410" });
+  });
+
+  it("lists what it can't be sure of instead of guessing", () => {
+    const cards = [
+      card({ proxy: true }),
+      card({ variant: 2 }),
+      card({ boardCategory: 9 }),
+      card({ quantity: 0 }),
+    ];
+    const { rows, unread } = read({ name: "", cards }, url);
+    expect(rows).toEqual([]);
+    expect(unread.map(({ line, problem }) => [line, problem])).toEqual([
+      [1, "proxy"],
+      [2, "bad-value"],
+      [3, "unreadable"],
+      [4, "bad-count"],
+    ]);
+    expect(unread[1]?.text).toBe("1 Sol Ring (CMM) 410");
+  });
+
+  it("refuses an answer that is no deck", () => {
+    expect(() => read({ error: "Deck not found" }, url)).toThrow(
+      expect.objectContaining({ code: "DECK_LINK_UNREADABLE" }) as Error,
+    );
   });
 });

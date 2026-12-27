@@ -7,6 +7,7 @@ import type {
   VaultDeps,
 } from "@mtg/core";
 import { randomUUID } from "expo-crypto";
+import type { LoadDeck } from "./load-deck.ts";
 
 /** What the composition root hands the app for one signed-in account. */
 export interface AppServices {
@@ -26,6 +27,8 @@ export interface AppServices {
     current: () => CatalogStatus;
     onChange: (listener: (status: CatalogStatus) => void) => () => void;
   };
+  /** Loads a deck from its link on another site (tracers I3, I4). */
+  loadDeck: LoadDeck;
   /** Stops syncing (the account was left: sign-out or another account). */
   close: () => void;
 }

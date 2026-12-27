@@ -3,7 +3,8 @@ import { VaultError } from "@mtg/core";
 import type { Vault } from "@mtg/core";
 import { fixturePrintings } from "@mtg/core/fakes";
 import { screen, userEvent } from "@testing-library/react-native";
-import { go, renderApp } from "../../testing/render-app.tsx";
+import type { LoadDeck } from "../../load-deck.ts";
+import { go, renderApp, testDeps, testServices } from "../../testing/render-app.tsx";
 
 const mockPick = jest.fn<() => Promise<{ name: string; text: string } | null>>();
 jest.mock("../../pick-file", () => ({ canPickFiles: true, pickTextFile: () => mockPick() }));
@@ -202,13 +203,44 @@ describe("importing a deck from its link (tracer I3)", () => {
     expect(await screen.findByText("Vintage · 2/60")).toBeOnTheScreen();
   });
 
+  it("loads a ManaBox deck through the server (tracer I4)", async () => {
+    const user = userEvent.setup();
+    const deps = testDeps();
+    const loadDeck = jest.fn<LoadDeck>().mockResolvedValue({
+      name: "Party Time",
+      cards: [
+        {
+          name: "Sol Ring",
+          quantity: 2,
+          scryfallId: sol!.id,
+          setId: "cmm",
+          collectorNumber: "410",
+          boardCategory: 0,
+          variant: 1,
+          proxy: false,
+        },
+      ],
+    });
+    await renderApp({
+      at: "/import",
+      deps,
+      services: Promise.resolve(testServices(deps, { loadDeck })),
+    });
+    await screen.findByRole("button", { name: "Choose a file" });
+    await paste(user, "https://manabox.app/decks/OqUd1vrIRD--RJGH4ZfedQ");
+    expect(await screen.findByText("ManaBox deck: 2 cards found.")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Name of the imported deck")).toHaveDisplayValue("Party Time");
+    expect(loadDeck.mock.calls).toEqual([
+      [{ from: "server", site: "manabox", id: "OqUd1vrIRD--RJGH4ZfedQ" }],
+    ]);
+  });
+
   it("says why a link can't be loaded, and asks no site that doesn't allow it", async () => {
     const user = userEvent.setup();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     await show();
-    for (const site of ["Moxfield", "Archidekt", "ManaBox"]) {
-      const host = site === "ManaBox" ? "manabox.app" : `${site.toLowerCase()}.com`;
-      await paste(user, `https://${host}/decks/1`);
+    for (const site of ["Moxfield", "Archidekt"]) {
+      await paste(user, `https://${site.toLowerCase()}.com/decks/1`);
       expect(await screen.findByText(new RegExp(`from ${site} links yet`))).toBeOnTheScreen();
     }
     await paste(user, "https://example.com/decks/1");

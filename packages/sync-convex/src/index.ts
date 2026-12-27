@@ -1,2 +1,3 @@
 export { ConvexSyncTransport, type ConvexCaller } from "./convex-sync-transport.ts";
 export { ConvexCatalogSource, type CatalogCaller, type Fetch } from "./convex-catalog-source.ts";
+export { loadDeckThroughServer } from "./convex-deck-links.ts";

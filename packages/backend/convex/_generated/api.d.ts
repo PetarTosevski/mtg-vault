@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as catalog from "../catalog.js";
 import type * as catalogBuild from "../catalogBuild.js";
 import type * as crons from "../crons.js";
+import type * as deckLinks from "../deckLinks.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as lib_catalogRefresh from "../lib/catalogRefresh.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   catalog: typeof catalog;
   catalogBuild: typeof catalogBuild;
   crons: typeof crons;
+  deckLinks: typeof deckLinks;
   events: typeof events;
   http: typeof http;
   "lib/catalogRefresh": typeof lib_catalogRefresh;
