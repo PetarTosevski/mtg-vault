@@ -59,12 +59,18 @@ const DeckLinkErrors = {
     "The site answered with something this app can't read. Copy the deck as text there and paste it here.",
 } as const satisfies Record<string, string>;
 
+/** Reading a card's recorded prices from the server (tracer PH1). */
+const PriceErrors = {
+  PRICE_HISTORY_NOT_REACHED: "The prices could not be read. Check your connection and try again.",
+} as const satisfies Record<string, string>;
+
 const ALL = {
   ...CollectionErrors,
   ...SyncErrors,
   ...AuthErrors,
   ...DeviceErrors,
   ...DeckLinkErrors,
+  ...PriceErrors,
 } as const;
 
 export type VaultErrorCode = keyof typeof ALL;

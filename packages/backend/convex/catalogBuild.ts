@@ -14,6 +14,7 @@ import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import { refreshCatalog } from "./lib/catalogRefresh";
 import type { Published } from "./lib/catalogRefresh";
+import { priceRecordDeps, recordPrices } from "./lib/priceRecord";
 import { testMode } from "./lib/testMode";
 
 /** Scryfall asks API clients to name themselves (S3). */
@@ -105,6 +106,10 @@ function refreshFromScryfall(ctx: ActionCtx): Promise<string> {
     publish: (file: CatalogFile, updatedAt: string): Promise<void> => publish(ctx, file, updatedAt),
     markChecked: async (scryfallUpdatedAt: string): Promise<void> => {
       await ctx.runMutation(internal.catalog.markChecked, { scryfallUpdatedAt });
+    },
+    recordPrices: async (catalog): Promise<void> => {
+      const stored = await recordPrices(priceRecordDeps(ctx), catalog);
+      console.log(`Recorded ${stored} changed prices.`);
     },
   });
 }

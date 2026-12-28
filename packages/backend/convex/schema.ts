@@ -79,6 +79,22 @@ export default defineSchema({
     bytes: v.number(),
   }).index("by_version", ["version"]),
 
+  /**
+   * Prices over time (tracer PH1, decision mtg-i1y.101): for each printing
+   * someone owns or wishes for, the card list's price columns on a day.
+   * Written by the daily card list run; a row is stored only when a price
+   * differs from the printing's newest row, so a day without one means no
+   * change. Kept forever. The prices are Scryfall's, public like the card list.
+   */
+  priceDays: defineTable({
+    schemaVersion: v.number(),
+    printingId: v.string(),
+    /** Scryfall's date for the prices, YYYY-MM-DD. */
+    day: v.string(),
+    /** The protocol's PRICE_COLUMNS, in order. */
+    prices: v.array(v.union(v.number(), v.null())),
+  }).index("by_printing_day", ["printingId", "day"]),
+
   /** Local test backend only: sign-in codes the fake sender stored instead of emailing. */
   testCodes: defineTable({ email: v.string(), code: v.string() }).index("by_email", ["email"]),
 });

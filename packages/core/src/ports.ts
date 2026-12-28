@@ -4,6 +4,7 @@ import type {
   CardText,
   EventId,
   OracleId,
+  PriceDay,
   PrintingId,
   VaultEvent,
 } from "@mtg/protocol";
@@ -55,6 +56,19 @@ export interface CardCatalog {
    * device still has a card list without it.
    */
   textOf(id: PrintingId): Promise<CardText | undefined>;
+}
+
+/**
+ * The prices recorded for printings over time (tracer PH1). Implementations
+ * pass `describePriceHistoryContract`.
+ */
+export interface PriceHistory {
+  /**
+   * The days recorded for a printing, oldest first; none for a printing no
+   * prices were recorded for. Throws PRICE_HISTORY_NOT_REACHED when they
+   * cannot be read.
+   */
+  daysOf(id: PrintingId): Promise<PriceDay[]>;
 }
 
 /** The current time as an ISO 8601 UTC string (rule 2, C4). */

@@ -1,4 +1,5 @@
-import type { CardPrinting, Finish, PriceSnapshot, PriceMarket } from "@mtg/protocol";
+import { PRICE_COLUMNS } from "@mtg/protocol";
+import type { CardPrinting, Finish, PriceDay, PriceSnapshot, PriceMarket } from "@mtg/protocol";
 
 /*
  * Which price the app shows (decisions mtg-i1y.51, .78, .82): one source, by
@@ -34,4 +35,35 @@ export function shownPrice(printing: CardPrinting, source: PriceMarket): PriceSn
     if (found) return found;
   }
   return undefined;
+}
+
+/** What a price became on a day (rule 10: minor units and a currency). */
+export interface PricePoint {
+  /** The source's own date, YYYY-MM-DD. */
+  readonly day: string;
+  readonly amount: number;
+  readonly currency: string;
+}
+
+/**
+ * A printing's price over time from `source` in `finish` (tracer PH1), oldest
+ * first: the first recorded day, then each day the price was another one. A
+ * day recorded because another finish or source changed adds nothing, and
+ * neither does a day without a price here.
+ */
+export function pricePoints(
+  days: readonly PriceDay[],
+  source: PriceMarket,
+  finish: Finish,
+): PricePoint[] {
+  const column = PRICE_COLUMNS.findIndex((c) => c.source === source && c.finish === finish);
+  const currency = PRICE_COLUMNS[column]?.currency;
+  const points: PricePoint[] = [];
+  if (currency === undefined) return points;
+  for (const { day, prices } of days) {
+    const amount = prices[column];
+    if (amount === null || amount === undefined || points.at(-1)?.amount === amount) continue;
+    points.push({ day, amount, currency });
+  }
+  return points;
 }

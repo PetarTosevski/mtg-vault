@@ -61,7 +61,7 @@ export {
   type TakeApartChoice,
 } from "./take-apart.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
-export { priceSourceFor, shownPrice } from "./prices.ts";
+export { pricePoints, priceSourceFor, shownPrice, type PricePoint } from "./prices.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";
 export type { CollectionRows, Footprint } from "./checking.ts";
@@ -89,6 +89,7 @@ export type {
   Refusal,
   SyncLog,
   SyncTransport,
+  PriceHistory,
 } from "./ports.ts";
 export { SyncEngine, type RefusedChange, type SyncDeps, type SyncResult } from "./sync.ts";
 export {

@@ -3,6 +3,7 @@ import type {
   CatalogStatus,
   DeviceCopy,
   EventStore,
+  PriceHistory,
   RefusedChange,
   VaultDeps,
 } from "@mtg/core";
@@ -29,6 +30,8 @@ export interface AppServices {
   };
   /** Loads a deck from its link on another site (tracers I3, I4). */
   loadDeck: LoadDeck;
+  /** A card's recorded prices, read from the server when asked (tracer PH1). */
+  prices: PriceHistory;
   /** Stops syncing (the account was left: sign-out or another account). */
   close: () => void;
 }

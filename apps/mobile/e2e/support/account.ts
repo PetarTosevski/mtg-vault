@@ -41,3 +41,15 @@ export async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel(/^Unfiled: \d+ cards?$/)).toBeVisible({ timeout: 15_000 });
 }
+
+/**
+ * Has the test backend record the fixture card list's prices as of `day`, each
+ * raised by `plus` cents, for every card someone owns or wishes for (tracer PH1).
+ */
+export async function recordPrices(page: Page, day: string, plus = 0): Promise<void> {
+  const { siteUrl, secret } = testBackend();
+  const res = await page.request.get(`${siteUrl}/test/prices`, {
+    params: { secret, day, plus: String(plus) },
+  });
+  expect(res.ok()).toBe(true);
+}

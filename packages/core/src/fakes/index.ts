@@ -9,6 +9,8 @@ export {
   InMemoryEventStore,
   catalogFileOf,
   ManualClock,
+  MemoryPriceHistory,
+  type RecordedPrices,
   SequentialIds,
 } from "./fakes.ts";
 export { fixturePrintings, fixtureRules, fixtureTexts } from "./fixtures.ts";

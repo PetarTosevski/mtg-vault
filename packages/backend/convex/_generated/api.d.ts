@@ -20,7 +20,9 @@ import type * as lib_codeEmail from "../lib/codeEmail.js";
 import type * as lib_collection from "../lib/collection.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_functions from "../lib/functions.js";
+import type * as lib_priceRecord from "../lib/priceRecord.js";
 import type * as lib_testMode from "../lib/testMode.js";
+import type * as prices from "../prices.js";
 import type * as testCodes from "../testCodes.js";
 import type * as users from "../users.js";
 
@@ -43,7 +45,9 @@ declare const fullApi: ApiFromModules<{
   "lib/collection": typeof lib_collection;
   "lib/errors": typeof lib_errors;
   "lib/functions": typeof lib_functions;
+  "lib/priceRecord": typeof lib_priceRecord;
   "lib/testMode": typeof lib_testMode;
+  prices: typeof prices;
   testCodes: typeof testCodes;
   users: typeof users;
 }>;

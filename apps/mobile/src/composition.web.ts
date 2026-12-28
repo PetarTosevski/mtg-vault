@@ -3,6 +3,7 @@
 // TabSharedEventStore (decision mtg-i1y.64). The owning tab also runs sync.
 import { SqliteEventStore } from "@mtg/store-sqlite";
 import { CacheStorageCatalogCache, TabSharedEventStore } from "@mtg/store-tabs";
+import { ConvexPriceHistory } from "@mtg/sync-convex";
 import type { ConvexReactClient } from "convex/react";
 import { randomUUID } from "expo-crypto";
 import { openDatabaseAsync } from "expo-sqlite";
@@ -45,6 +46,7 @@ export async function createAppServices(
       onChange: (listener) => cards.catalog.onStatus(listener),
     },
     loadDeck: deckLoader(convex),
+    prices: new ConvexPriceHistory(convex),
     close: () => {
       stopSync();
       cards.stop();

@@ -35,7 +35,9 @@ export const GRADERS: readonly (readonly [GradingCompany, string])[] = [
   ["other", "Other"],
 ];
 
-const finishName = (finish: Finish) => FINISHES.find(([code]) => code === finish)?.[1] ?? finish;
+/** "Non-foil", "Foil": a finish in words. */
+export const finishName = (finish: Finish) =>
+  FINISHES.find(([code]) => code === finish)?.[1] ?? finish;
 /** A language Scryfall knows but the list does not offer shows as its code. */
 const languageName = (language: Language) =>
   LANGUAGES.find(([code]) => code === language)?.[1] ?? language;

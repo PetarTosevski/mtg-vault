@@ -5,9 +5,10 @@ import {
   columnsOf,
   rowRules,
 } from "@mtg/protocol";
-import type { CardPrinting, CatalogFile, EventId } from "@mtg/protocol";
+import type { CardPrinting, CatalogFile, EventId, PriceDay, PrintingId } from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
+import { VaultError } from "../errors.ts";
 import type { CollectionState } from "../collection.ts";
 import { FIXTURE_PRICES_AT, fixtureRules, fixtureTexts } from "./fixtures.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
   EventStore,
   IdGenerator,
   CatalogCache,
+  PriceHistory,
   CatalogOffer,
   CatalogSource,
   PullPage,
@@ -293,5 +295,28 @@ export class FakeCatalogServer implements CatalogSource {
       if (!this.online) throw new Error("offline");
       return work();
     });
+  }
+}
+
+/** A day of prices recorded for a printing. */
+export type RecordedPrices = PriceDay & { readonly printingId: PrintingId };
+
+/** Recorded prices held in memory; `unreachable` makes it fail like a server that is not answering. */
+export class MemoryPriceHistory implements PriceHistory {
+  readonly #recorded: readonly RecordedPrices[];
+  unreachable = false;
+
+  constructor(recorded: readonly RecordedPrices[] = []) {
+    this.#recorded = recorded;
+  }
+
+  daysOf(id: PrintingId): Promise<PriceDay[]> {
+    if (this.unreachable) return Promise.reject(new VaultError("PRICE_HISTORY_NOT_REACHED"));
+    return Promise.resolve(
+      this.#recorded
+        .filter((one) => one.printingId === id)
+        .map(({ day, prices }) => ({ day, prices }))
+        .sort((a, b) => a.day.localeCompare(b.day)),
+    );
   }
 }

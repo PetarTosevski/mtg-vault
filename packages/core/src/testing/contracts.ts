@@ -7,11 +7,13 @@ import type {
   CatalogSource,
   DeviceCopy,
   EventStore,
+  PriceHistory,
   SyncLog,
   SyncTransport,
 } from "../ports.ts";
 import { readCardQuery } from "../card-query.ts";
 import { catalogFileOf } from "../fakes/fakes.ts";
+import type { RecordedPrices } from "../fakes/fakes.ts";
 import { fixturePrintings, fixtureRules, fixtureTexts } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
@@ -452,6 +454,39 @@ export function describeCatalogSourceContract(
       expect(CatalogFile.parse(await source.download(offer!))).toEqual(
         catalogFileOf(fixturePrintings.slice(0, 1), "two"),
       );
+    });
+  });
+}
+
+/** Rule 4: every PriceHistory implementation runs this suite; `create` starts it with these days recorded. */
+export function describePriceHistoryContract(
+  name: string,
+  create: (recorded: readonly RecordedPrices[]) => Promise<PriceHistory>,
+): void {
+  describe(`${name} (PriceHistory contract)`, () => {
+    const [sol, bolt] = fixturePrintings;
+    if (!sol || !bolt) throw new Error("fixture printings changed");
+    const day = (printingId: PrintingId, on: string, euros: number): RecordedPrices => ({
+      printingId,
+      day: on,
+      prices: [euros, null, null, euros + 10, null, null],
+    });
+
+    it("has no days for a printing nothing was recorded for", async () => {
+      const history = await create([day(sol.id, "2026-12-01", 120)]);
+      expect(await history.daysOf(bolt.id)).toEqual([]);
+    });
+
+    it("gives a printing's own days, oldest first, whatever order they were recorded in", async () => {
+      const history = await create([
+        day(sol.id, "2026-12-03", 150),
+        day(bolt.id, "2026-12-02", 900),
+        day(sol.id, "2026-12-01", 120),
+      ]);
+      expect(await history.daysOf(sol.id)).toEqual([
+        { day: "2026-12-01", prices: [120, null, null, 130, null, null] },
+        { day: "2026-12-03", prices: [150, null, null, 160, null, null] },
+      ]);
     });
   });
 }

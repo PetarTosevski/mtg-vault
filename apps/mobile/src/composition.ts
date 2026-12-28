@@ -2,6 +2,7 @@
 // The web build uses composition.web.ts instead (Metro picks it by platform).
 import type { RefusedChange } from "@mtg/core";
 import { SqliteCatalogCache, SqliteEventStore } from "@mtg/store-sqlite";
+import { ConvexPriceHistory } from "@mtg/sync-convex";
 import type { ConvexReactClient } from "convex/react";
 import { openDatabaseAsync } from "expo-sqlite";
 import { databaseName, startAccountSync } from "./account-sync.ts";
@@ -36,6 +37,7 @@ export async function createAppServices(
       onChange: (listener) => cards.catalog.onStatus(listener),
     },
     loadDeck: deckLoader(convex),
+    prices: new ConvexPriceHistory(convex),
     close: () => {
       sync.stop();
       cards.stop();

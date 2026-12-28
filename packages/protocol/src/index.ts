@@ -109,6 +109,7 @@ export { Money } from "./money.ts";
 export {
   PRICE_COLUMNS,
   PriceColumns,
+  PriceDay,
   PriceSnapshot,
   PriceMarket,
   columnsOf,

@@ -5,6 +5,7 @@ import {
   FixtureCatalog,
   InMemoryEventStore,
   ManualClock,
+  MemoryPriceHistory,
   SequentialIds,
   fixturePrintings,
 } from "@mtg/core/fakes";
@@ -92,6 +93,7 @@ export const testServices = (
     source.from === "site"
       ? fetchDeck(source.address)
       : Promise.reject(new Error("no server in this test")),
+  prices: new MemoryPriceHistory(),
   close: () => {},
   ...overrides,
 });

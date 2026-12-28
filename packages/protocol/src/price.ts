@@ -62,3 +62,12 @@ export function columnsOf(snapshots: readonly PriceSnapshot[]): PriceColumns {
   };
   return [at(0), at(1), at(2), at(3), at(4), at(5)];
 }
+
+/**
+ * One day of a printing's recorded prices (tracer PH1, decision mtg-i1y.101):
+ * the `PRICE_COLUMNS` as they stood on `day`, Scryfall's own date for them.
+ * A day is recorded only when a price differs from the day before, so the
+ * prices hold until the next recorded day.
+ */
+export const PriceDay = z.strictObject({ day: z.iso.date(), prices: PriceColumns });
+export type PriceDay = z.infer<typeof PriceDay>;

@@ -30,6 +30,8 @@ export interface RefreshDeps {
   publish(file: CatalogFileV6, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
+  /** Records the day's prices of the printings someone owns or wishes for (tracer PH1). */
+  recordPrices(catalog: Pick<CatalogFileV6, "pricesAt" | "cards">): Promise<void>;
 }
 
 export type RefreshOutcome = "scryfall-unchanged" | "cards-unchanged" | "published";
@@ -56,6 +58,8 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
       `Rulebreaker commanders to add to the card rules: ${unknownRulebreakers.join(", ")}`,
     );
   const version = await deps.hash(JSON.stringify(catalog.cards));
+  // Also when the list is the same as yesterday's: a card someone has just added needs its first day.
+  await deps.recordPrices(catalog);
   if (current && latest.version === version) {
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";

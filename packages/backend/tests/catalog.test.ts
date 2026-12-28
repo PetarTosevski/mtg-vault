@@ -41,7 +41,7 @@ const index = (updatedAt: string) => ({
 
 /** A refresh against a fake Scryfall and store, recording what it published. */
 function fakes(lines: string[], published: Published | null) {
-  const calls = { published: [] as CatalogFile[], checked: [] as string[] };
+  const calls = { published: [] as CatalogFile[], checked: [] as string[], priced: [] as string[] };
   const deps: RefreshDeps = {
     fetchIndex: () => Promise.resolve(index("2026-12-09T10:00:00.000+00:00")),
     async *lines() {
@@ -55,6 +55,10 @@ function fakes(lines: string[], published: Published | null) {
     },
     markChecked: (at) => {
       calls.checked.push(at);
+      return Promise.resolve();
+    },
+    recordPrices: (catalog) => {
+      calls.priced.push(catalog.pricesAt);
       return Promise.resolve();
     },
   };
@@ -104,6 +108,7 @@ describe("refreshCatalog", () => {
     expect(await refreshCatalog(deps)).toBe("scryfall-unchanged");
     expect(lines).not.toHaveBeenCalled();
     expect(calls.published).toEqual([]);
+    expect(calls.priced).toEqual([]);
   });
 
   it("publishes nothing new when the cards are the same, only notes the check", async () => {
@@ -117,6 +122,9 @@ describe("refreshCatalog", () => {
     });
     expect(await refreshCatalog(deps)).toBe("cards-unchanged");
     expect(calls.published).toEqual([]);
+    // A card someone added since yesterday still gets its first day of prices (tracer PH1).
+    expect(first.calls.priced).toEqual(["2026-12-09T10:00:00.000+00:00"]);
+    expect(calls.priced).toEqual(["2026-12-09T10:00:00.000+00:00"]);
     expect(calls.checked).toEqual(["2026-12-09T10:00:00.000+00:00"]);
   });
 
@@ -125,6 +133,7 @@ describe("refreshCatalog", () => {
     const { deps, calls } = fakes([scryfallCard(10), ...broken], null);
     await expect(refreshCatalog(deps)).rejects.toThrow(/did not parse/);
     expect(calls.published).toEqual([]);
+    expect(calls.priced).toEqual([]);
   });
 
   it("fails when Scryfall no longer lists the file", async () => {

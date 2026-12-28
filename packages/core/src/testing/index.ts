@@ -4,6 +4,7 @@ export {
   describeCatalogSourceContract,
   describeDeviceCopyContract,
   describeEventStoreContract,
+  describePriceHistoryContract,
   describeSyncLogContract,
   describeSyncTransportContract,
 } from "./contracts.ts";
