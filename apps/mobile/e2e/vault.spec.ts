@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
 import {
+  addCard,
   addSolRing,
   createBinder,
   createDeck,
@@ -102,6 +103,33 @@ test("a deck has its own address: reload and back work, and a deleted one says s
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await page.goto(address);
   await expect(page.getByText("That deck isn't in your vault.")).toBeVisible({ timeout: 15_000 });
+});
+
+test("searches your cards with a typed query (tracer S1a)", async ({ page }) => {
+  await signIn(page, newEmail());
+  await addSolRing(page);
+  await addCard(page, "bolt", "Lightning Bolt (LEA)", 2);
+  await page.goto("/cards");
+  const search = page.getByLabel("Search your cards");
+  const bolt = page.getByRole("button", { name: "Lightning Bolt, 1 copy, Unfiled" });
+  const sol = page.getByRole("button", { name: "Sol Ring, 1 copy, Unfiled" });
+  await expect(sol).toBeVisible({ timeout: 15_000 });
+
+  await search.fill("t:instant id:r");
+  await expect(bolt).toBeVisible();
+  await expect(sol).toBeHidden();
+
+  await search.fill("in:unfiled -bolt o:mana");
+  await expect(sol).toBeVisible();
+  await expect(bolt).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("Not understood, so left out: o:mana");
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+
+  await search.fill("in:binder");
+  await expect(page.getByText("No cards match this search.")).toBeVisible();
 });
 
 test("every screen has no accessibility violations (tracer D1)", async ({ page }) => {

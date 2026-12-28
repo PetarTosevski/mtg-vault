@@ -361,4 +361,58 @@ describe("the app", () => {
     await user.press(screen.getByRole("button", { name: "Blue, 1 card" }));
     expect(screen.getByRole("button", { name: /^Sol Ring/ })).toBeOnTheScreen();
   });
+
+  it("searches your cards by what they are, where they are and their state (tracer S1a)", async () => {
+    const user = userEvent.setup();
+    const [sol, bolt, counterspell, , krenko] = fixturePrintings;
+    const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+    await renderApp({
+      at: "/",
+      seed: async (vault) => {
+        for (const printing of [sol!, bolt!, counterspell!])
+          await vault.addCopy({ printingId: printing.id, attributes: nm });
+        const played = { ...nm, condition: "LP" } as const;
+        const worn = await vault.addCopy({ printingId: bolt!.id, attributes: played });
+        const boss = await vault.addCopy({ printingId: krenko!.id, attributes: nm });
+        const deckId = await vault.createDeck("Goblins", "commander");
+        await vault.moveCopy(boss, { kind: "deck", deckId, part: "main" });
+        await vault.moveCopy(worn, { kind: "deck", deckId, part: "main" });
+      },
+    });
+    const all = screen;
+    const search = await all.findByLabelText("Search your cards");
+    expect(all.getByText(/^A name, or t:goblin/)).toBeOnTheScreen();
+    expect(
+      await all.findByRole("button", { name: "Lightning Bolt, 2 copies, 2 places" }),
+    ).toBeOnTheScreen();
+
+    await user.type(search, "t:instant");
+    expect(await all.findByRole("button", { name: /^Lightning Bolt/ })).toBeOnTheScreen();
+    expect(all.getByRole("button", { name: /^Counterspell/ })).toBeOnTheScreen();
+    expect(all.queryByRole("button", { name: /^Sol Ring/ })).toBeNull();
+    expect(all.queryByRole("button", { name: /^Krenko/ })).toBeNull();
+    expect(all.queryByText(/^A name, or t:goblin/)).toBeNull();
+
+    // The colour filter still applies, and a printing counts only the copies that match.
+    await user.press(all.getByRole("button", { name: "Blue, 1 card" }));
+    expect(all.queryByRole("button", { name: /^Lightning Bolt/ })).toBeNull();
+    expect(all.getByRole("button", { name: /^Counterspell/ })).toBeOnTheScreen();
+    await user.press(all.getByRole("button", { name: "Blue, 1 card" }));
+    await user.clear(search);
+    await user.type(search, "deck:gob cond:lp");
+    expect(
+      await all.findByRole("button", { name: "Lightning Bolt, 1 copy, Goblins" }),
+    ).toBeOnTheScreen();
+    expect(all.queryByRole("button", { name: /^Krenko/ })).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, "in:deck o:haste");
+    expect(await all.findByText("Not understood, so left out: o:haste")).toBeOnTheScreen();
+    expect(all.getByRole("button", { name: /^Krenko/ })).toBeOnTheScreen();
+    expect(all.queryByRole("button", { name: /^Counterspell/ })).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, "zzz");
+    expect(await all.findByText("No cards match this search.")).toBeOnTheScreen();
+  });
 });

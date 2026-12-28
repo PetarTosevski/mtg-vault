@@ -18,8 +18,10 @@ notetaker, dualityheart and Matière Atelier.
 
 ## Status
 
-Spec phase (started 2026-11-30). The spec is the Night Vault canvas plus the decisions below; nothing is
-built yet. The conversation is logged in beads (`bd list --type decision`,
+The spec is the Night Vault canvas plus the decisions below (spec conversation started 2026-11-30).
+Phase 1 (private collections) is being built in tracer bullets under the beads epic `mtg-e3t`, and
+the web build is live at vault.dualityheart.com; the phone app with scanning, filing rules and
+phases 2 and 3 are not started. The conversation is logged in beads (`bd list --type decision`,
 `bd list --label question`).
 
 ## Decided
@@ -95,6 +97,8 @@ built yet. The conversation is logged in beads (`bd list --type decision`,
 | 2026-12-26 | Lent, for sale, for trade (tracer C2) | Marks on a copy, not places: it keeps its place and pocket, shows a badge, and the marks follow it when it moves and come back when a sale, trade or loss is undone. Who it is lent to, where it is for sale and the asking price may be left out. Selling a listed card starts from its asking price. A lent copy is never picked for a deck by itself, only offered. The trade pile lists marked cards and all cards in a trade binder; lent cards (by who has them) and cards for sale have a list each (tracer C2b) | user (marks, trade binder, lists); agent (the rest) |
 | 2026-12-26 | Proxies (tracer C3) | A deck, built or list, says which of its cards are proxies, by card and part. They count toward its size, checks, curve and export, with a yellow '▲ Warning: X proxies', and never as cards owned. In a list deck a proxy stands in for a missing card, which is then neither fetched nor wished for; a real copy takes its place. Taking a deck apart removes its proxies, a built deck's staying on the list it becomes | user (mark, count, warning); agent (the rest) |
 | 2026-12-27 | Import from a link (tracers I3 to I5) | The user wants decks from Moxfield, Archidekt, ManaBox and Scryfall links (mtg-i1y.89). Scryfall links load, asked for by the device itself. ManaBox (mtg-i1y.91) and Archidekt (mtg-i1y.90) agreed: their links load through our server, limited per account (tracers I4, I5). Moxfield bars it in its terms, so its links say to paste the deck as text until it gives permission (mtg-i1y.92) | user |
+| 2026-12-28 | Wave 4 | Searching the collection, then a history screen: both read what the device already has (the card list and the event log) and need no new dependency. Filing rules, the phone app with scanning and the deck extras come later (mtg-i1y.93) | user |
+| 2026-12-28 | Searching your cards (tracer S1a) | A search box over All cards, at both widths, narrowing the user's own copies together with the colour filter. Every part must match; a minus turns a part around; quotes keep a phrase together. From Scryfall, as far as the card list on the device answers exactly: words of the name, `t:`, `id:` (cards that fit a deck of those colours), `mv`, `r:`, `s:`, `cn:`, `f:`, with comparisons where they make sense. Our own: `in:binder`, `in:box`, `in:deck`, `in:unfiled`, `in:fromtrade`; `binder:`, `deck:`, `box:` by name; `cond:` (also `cond>=lp`, that or better); `lang:`. A part the app cannot read is named and left out. Not yet: `owned` and `wish`, `c:`, `o:` and other keys that need more card data, `or` and brackets (open questions mtg-i1y.94, mtg-i1y.95; logged as mtg-i1y.97) | user (the keys, mtg-i1y.59); agent (their reading) |
 
 ## Proposed (not approved)
 
