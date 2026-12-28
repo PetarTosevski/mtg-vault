@@ -8,6 +8,7 @@ import { useSession } from "../../shell/session.tsx";
 import { colors, fonts } from "../../theme.ts";
 import { useCardTexts, usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
+import { CardSearch } from "../CardSearch.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, Field, Muted, Row } from "../places/ui.tsx";
 import { ColourFilter } from "./Colours.tsx";
@@ -25,14 +26,46 @@ const HINT =
  * Collection"), by name; pressing one opens it beside the grid. Any number of
  * colours narrows it down (tracer S2a), and so does a typed search (tracer
  * S1a): copies that do not match are left out, also of a printing's count.
+ * The search looks in the user's cards or, by choice, in every card there is
+ * (tracer S1c, decision mtg-i1y.98), where a card can be added; what is typed
+ * stays when switching.
  */
 export function AllCards({ first }: { first?: ColourGroup }) {
+  const [text, setText] = useState("");
+  const [everything, setEverything] = useState(false);
+  return (
+    <View role="group" aria-label="All cards" style={styles.all}>
+      <Row>
+        <Button
+          label="Your cards"
+          name="Look in your cards"
+          selected={!everything}
+          onPress={() => setEverything(false)}
+        />
+        <Button
+          label="Every card"
+          name="Look in every card"
+          selected={everything}
+          onPress={() => setEverything(true)}
+        />
+      </Row>
+      {everything ? (
+        <CardSearch label="Search every card" text={text} onText={setText} />
+      ) : (
+        <YourCards text={text} onText={setText} {...(first ? { first } : {})} />
+      )}
+    </View>
+  );
+}
+
+/** The user's own cards as a grid, narrowed by the typed search and the chosen colours. */
+function YourCards(props: { first?: ColourGroup; text: string; onText: (text: string) => void }) {
+  const { first, text, onText: setText } = props;
   const { vault } = useVault();
   const { nameOf, opened, setOpened } = useSession();
   const [shown, setShown] = useState(STEP);
   const { counts, rulesOf } = useColours();
   const [chosen, setChosen] = useState<ReadonlySet<ColourGroup>>(new Set(first ? [first] : []));
-  const [text, setText] = useState("");
   const query = useMemo(() => readQuery(text), [text]);
   const owned = vault.copies();
   const ownedIds = owned.map((copy) => copy.printingId);
@@ -71,7 +104,7 @@ export function AllCards({ first }: { first?: ColourGroup }) {
   const more = Math.min(STEP, cards.length - shown);
 
   return (
-    <View role="group" aria-label="All cards" style={styles.all}>
+    <>
       {owned.length === 0 ? (
         <Muted>No cards yet: add some, or import a list.</Muted>
       ) : (
@@ -152,7 +185,7 @@ export function AllCards({ first }: { first?: ColourGroup }) {
           />
         </Row>
       ) : null}
-    </View>
+    </>
   );
 }
 

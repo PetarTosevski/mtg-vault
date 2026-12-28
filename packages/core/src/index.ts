@@ -17,9 +17,11 @@ export {
   type DeckSign,
 } from "./deck-check.ts";
 export {
+  readCardQuery,
   readQuery,
   searchedPlaces,
   type CardQuery,
+  type SearchedCard,
   type SearchedCopy,
   type SearchedPlace,
 } from "./card-query.ts";

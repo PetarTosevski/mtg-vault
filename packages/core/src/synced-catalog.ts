@@ -1,5 +1,6 @@
 import { CatalogFile } from "@mtg/protocol";
 import type { CardPrinting, CardRules, CardText, OracleId, PrintingId } from "@mtg/protocol";
+import type { CardQuery, SearchedCard } from "./card-query.ts";
 import { MemoryCatalog } from "./catalog.ts";
 import type { CardCatalog, CatalogCache, CatalogSource } from "./ports.ts";
 
@@ -88,6 +89,10 @@ export class SyncedCatalog implements CardCatalog {
 
   searchByName(query: string): Promise<CardPrinting[]> {
     return this.#catalog.searchByName(query);
+  }
+
+  search(query: CardQuery<SearchedCard>): Promise<CardPrinting[]> {
+    return this.#catalog.search(query);
   }
 
   findByName(name: string): Promise<CardPrinting | undefined> {

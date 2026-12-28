@@ -422,6 +422,48 @@ describe("the app", () => {
     expect(await all.findByText("No cards match this search.")).toBeOnTheScreen();
   });
 
+  it("searches every card instead of yours, keeps what was typed, and adds a found card (tracer S1c)", async () => {
+    const user = userEvent.setup();
+    const [sol, bolt] = fixturePrintings;
+    const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+    await renderApp({
+      at: "/",
+      seed: async (vault) => {
+        for (const printing of [sol!, bolt!])
+          await vault.addCopy({ printingId: printing.id, attributes: nm });
+      },
+    });
+    await user.type(await screen.findByLabelText("Search your cards"), "t:instant in:unfiled");
+    expect(
+      await screen.findByRole("button", { name: "Lightning Bolt, 1 copy, Unfiled" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /Counterspell/ })).toBeNull();
+
+    await user.press(screen.getByRole("button", { name: "Look in every card" }));
+    const every = await screen.findByLabelText("Search every card");
+    expect(every.props.value).toBe("t:instant in:unfiled");
+    // Where a copy is means nothing for a card nobody owns.
+    expect(await screen.findByText("Not understood, so left out: in:unfiled")).toBeOnTheScreen();
+    expect(await screen.findByText("Counterspell")).toBeOnTheScreen();
+    expect(screen.getByText("You own 1")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Add Sol Ring (CMM) to Unfiled" })).toBeNull();
+    expect(screen.queryByLabelText("Search your cards")).toBeNull();
+
+    await user.clear(every);
+    await user.type(every, "o:counter c:u");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Counterspell (MH2) to Unfiled" }),
+    );
+    expect(await screen.findByText("You own 1")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Look in your cards" }));
+    expect((await screen.findByLabelText("Search your cards")).props.value).toBe("o:counter c:u");
+    expect(
+      await screen.findByRole("button", { name: "Counterspell, 1 copy, Unfiled" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Lightning Bolt/ })).toBeNull();
+  });
+
   it("shows a card's history: when it came in and every place since (tracer H1)", async () => {
     const user = userEvent.setup();
     const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;

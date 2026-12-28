@@ -136,6 +136,25 @@ test("searches your cards with a typed query (tracer S1a)", async ({ page }) => 
   await expect(page.getByText("No cards match this search.")).toBeVisible();
 });
 
+test("searches every card, adds one, and finds it among yours (tracer S1c)", async ({ page }) => {
+  await signIn(page, newEmail());
+  await page.goto("/cards");
+  await page.getByRole("button", { name: "Look in every card" }).click({ timeout: 15_000 });
+  await page.getByLabel("Search every card").fill("t:creature c:r pow>=3");
+  await page.getByRole("button", { name: "Add Krenko, Mob Boss (FDN) to Unfiled" }).click();
+  await expect(page.getByText("You own 1")).toBeVisible();
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+
+  await page.getByRole("button", { name: "Look in your cards" }).click();
+  await expect(page.getByLabel("Search your cards")).toHaveValue("t:creature c:r pow>=3");
+  await expect(
+    page.getByRole("button", { name: "Krenko, Mob Boss, 1 copy, Unfiled" }),
+  ).toBeVisible();
+});
+
 test("shows a card's history: when it came in and where it has been (tracer H1)", async ({
   page,
 }) => {

@@ -10,6 +10,7 @@ import type {
   SyncLog,
   SyncTransport,
 } from "../ports.ts";
+import { readCardQuery } from "../card-query.ts";
 import { catalogFileOf } from "../fakes/fakes.ts";
 import { fixturePrintings, fixtureRules, fixtureTexts } from "../fakes/fixtures.ts";
 
@@ -150,6 +151,33 @@ export function describeCardCatalogContract(
         "Counterspell",
         "Sol Ring",
       ]);
+    });
+
+    it("finds cards by a typed query, each once, the best name matches first", async () => {
+      const catalog = await create(fixturePrintings);
+      const names = async (text: string) =>
+        (await catalog.search(readCardQuery(text))).map((p) => p.name);
+      expect(await catalog.search(readCardQuery("ring sol"))).toEqual([sol]);
+      expect(await names("l")).toEqual([
+        "Lightning Bolt",
+        "Lurrus of the Dream-Den",
+        "Counterspell",
+        "Sol Ring",
+      ]);
+      expect(await names("t:legendary id<=r")).toEqual([
+        "Chandra, Torch of Defiance",
+        "Krenko, Mob Boss",
+      ]);
+      expect(await names("o:goblin pow>=3")).toEqual(["Krenko, Mob Boss"]);
+      expect(await names("zzz")).toEqual([]);
+      expect(await names("  ")).toEqual([]);
+    });
+
+    it("shows a found card as its default printing, else the newest that matches", async () => {
+      const catalog = await create(fixturePrintings);
+      expect(await catalog.search(readCardQuery("bolt"))).toEqual([boltAlpha]);
+      expect(await catalog.search(readCardQuery("bolt s:m10"))).toEqual([boltM10]);
+      expect(await catalog.search(readCardQuery("bolt s:zzz"))).toEqual([]);
     });
 
     it("finds a card by its exact name, ignoring case, as its default printing", async () => {

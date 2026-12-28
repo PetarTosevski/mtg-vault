@@ -7,6 +7,7 @@ import type {
   PrintingId,
   VaultEvent,
 } from "@mtg/protocol";
+import type { CardQuery, SearchedCard } from "./card-query.ts";
 import type { CollectionErrorCode } from "./errors.ts";
 
 /**
@@ -29,6 +30,13 @@ export interface CardCatalog {
    * default printing (decision mtg-i1y.75), names starting with the query first.
    */
   searchByName(query: string): Promise<CardPrinting[]>;
+  /**
+   * Cards a typed query finds (tracer S1c): each card once, as its default
+   * printing if that matches and else the newest that does; names starting
+   * with the first word asked of the name first, then names with a word that
+   * does. Nothing for a query that asks nothing.
+   */
+  search(query: CardQuery<SearchedCard>): Promise<CardPrinting[]>;
   /**
    * The card with exactly this name, ignoring case, as its default printing: a
    * card with two faces or halves also by the first one's name (tracer I2).

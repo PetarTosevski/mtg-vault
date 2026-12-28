@@ -1,7 +1,7 @@
 import { CardRules } from "@mtg/protocol";
 import type { BinderId, BoxId, DeckId, Location, SectionId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import { readQuery, searchedPlaces } from "./index.ts";
+import { readCardQuery, readQuery, searchedPlaces } from "./index.ts";
 import type { SearchedCopy } from "./index.ts";
 
 const ORACLE = "6ad8011d-3471-4369-9d68-b264cc027487";
@@ -289,6 +289,29 @@ describe("searching your cards (tracer S1a)", () => {
     ])
       expect(readQuery(text).matches(bare)).toBe(false);
     expect(readQuery("sol cond:nm in:unfiled").matches(bare)).toBe(true);
+  });
+});
+
+describe("searching the whole card list (tracer S1c)", () => {
+  it("reads the keys about a card, and leaves the ones about a copy unread", () => {
+    const query = readCardQuery("krenko t:goblin in:deck cond:nm deck:gob lang:en binder:x box:y");
+    expect(query.unread).toEqual([
+      "in:deck",
+      "cond:nm",
+      "deck:gob",
+      "lang:en",
+      "binder:x",
+      "box:y",
+    ]);
+    const { name, printing, rules, text } = krenko;
+    expect(query.matches({ name, printing, rules, text })).toBe(true);
+    expect(readCardQuery("in:").empty).toBe(false);
+  });
+
+  it("tells the words asked of the name, in order, without the ones turned around", () => {
+    expect(readCardQuery('Mob -ring t:goblin "Boss K" and').names).toEqual(["mob", "boss k"]);
+    expect(readQuery("skip").names).toEqual(["skip"]);
+    expect(readQuery("t:goblin").names).toEqual([]);
   });
 });
 

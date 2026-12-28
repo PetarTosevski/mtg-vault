@@ -1,5 +1,5 @@
-import { isVaultError, priceSourceFor, shownPrice } from "@mtg/core";
-import type { CatalogStatus } from "@mtg/core";
+import { isVaultError, priceSourceFor, readCardQuery, shownPrice } from "@mtg/core";
+import type { CardCatalog, CatalogStatus } from "@mtg/core";
 import type { CardPrinting, CopyAttributes, OracleId, PriceMarket } from "@mtg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -8,6 +8,7 @@ import { formatMoney } from "../money.ts";
 import { deviceRegion } from "../region";
 import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
+import { usePrintings } from "../use-printings.ts";
 import { useVault } from "../vault-context.tsx";
 import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
 import { DestinationPicker } from "./places/DestinationPicker.tsx";
@@ -22,6 +23,12 @@ export interface SearchTarget {
   pick: (printing: CardPrinting, named: boolean) => void;
 }
 
+/** What the typed text finds in the card list, and the parts of it that were not understood. */
+async function find(catalog: CardCatalog, text: string) {
+  const query = readCardQuery(text);
+  return { found: await catalog.search(query), unread: query.unread };
+}
+
 /**
  * Find a card and add it to the destination chosen for searched cards
  * (decisions mtg-i1y.75, .88; Unfiled by default), or hand it to `into`: each
@@ -29,39 +36,55 @@ export interface SearchTarget {
  * price from the source the device's region picks (mtg-i1y.51, .78, .82).
  * Adding shows where new cards go, and the finish, condition and language they
  * get; the destination is remembered (tracer F1), the details hold until the page reloads (tracer C1, mtg-i1y.82).
+ * The search reads the query language of the user's own cards, without the
+ * keys about a copy (tracer S1c): "t:goblin mv<=2" as well as a name. Each
+ * card says how many copies of it the user owns. `text` and `onText` let the
+ * caller keep what is typed.
  */
-export function CardSearch(props: { label?: string; into?: SearchTarget }) {
+export function CardSearch(props: {
+  label?: string;
+  into?: SearchTarget;
+  text?: string;
+  onText?: (text: string) => void;
+}) {
   const label = props.label ?? "Search cards";
   const { vault, catalog, run, catalogStatus } = useVault();
   const target = props.into?.name ?? destinationName(vault, vault.destinationFor("search"));
-  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState("");
+  const query = props.text ?? typed;
   const [results, setResults] = useState<CardPrinting[]>([]);
+  const [unread, setUnread] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<{ card: OracleId; printings: CardPrinting[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
-  const latestQuery = useRef("");
+  const latestQuery = useRef(query);
+  const owned = useOwnedCounts();
   const [source] = useState(() => priceSourceFor(deviceRegion()));
   // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
   const { newCopy: defaults, setNewCopy: setDefaults } = useSession();
 
   async function search(text: string) {
-    setQuery(text);
+    setTyped(text);
+    props.onText?.(text);
     latestQuery.current = text;
-    const found = await catalog.searchByName(text);
+    const { found, unread: left } = await find(catalog, text);
     if (latestQuery.current === text) {
       setResults(found);
+      setUnread(left);
       setOpen(null);
     }
   }
 
-  // A search typed before the card list arrived runs again once it is here.
+  // A search typed before the card list arrived, or before this search was shown, runs once it can.
   const listVersion = catalogStatus.state === "ready" ? catalogStatus.version : null;
   useEffect(() => {
     const text = latestQuery.current;
     if (listVersion === null || text.trim() === "") return;
     let live = true;
-    void catalog.searchByName(text).then((found) => {
-      if (live && latestQuery.current === text) setResults(found);
+    void find(catalog, text).then(({ found, unread: left }) => {
+      if (!live || latestQuery.current !== text) return;
+      setResults(found);
+      setUnread(left);
     });
     return () => {
       live = false;
@@ -108,6 +131,11 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
         autoCorrect={false}
       />
       <CatalogNotice status={catalogStatus} />
+      {unread.length > 0 ? (
+        <Text role="status" style={styles.unread}>
+          {`Not understood, so left out: ${unread.join(" ")}`}
+        </Text>
+      ) : null}
       {error ? (
         <Text role="alert" style={styles.error}>
           {error}
@@ -130,6 +158,9 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
               <View style={styles.rowText}>
                 <Text style={styles.name}>{card.name}</Text>
                 <Text style={styles.muted}>{edition(card)}</Text>
+                {owned.get(card.oracleId) ? (
+                  <Text style={styles.muted}>{`You own ${owned.get(card.oracleId)}`}</Text>
+                ) : null}
               </View>
               <Price printing={card} source={source} />
               <Button
@@ -173,6 +204,19 @@ export function CardSearch(props: { label?: string; into?: SearchTarget }) {
       })}
     </View>
   );
+}
+
+/** How many copies of each card the user owns, whatever the printing. */
+function useOwnedCounts(): ReadonlyMap<OracleId, number> {
+  const { vault } = useVault();
+  const copies = vault.copies();
+  const printings = usePrintings(copies.map((copy) => copy.printingId));
+  const counts = new Map<OracleId, number>();
+  for (const copy of copies) {
+    const card = printings?.get(copy.printingId)?.oracleId;
+    if (card) counts.set(card, (counts.get(card) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** What new cards are added as, and the choices to change it for this session. */
@@ -258,5 +302,6 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
   price: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.text },
   muted: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  unread: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
   error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
 });

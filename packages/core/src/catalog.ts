@@ -7,6 +7,7 @@ import type {
   PriceSnapshot,
   PrintingId,
 } from "@mtg/protocol";
+import type { CardQuery, SearchedCard } from "./card-query.ts";
 import type { CardCatalog } from "./ports.ts";
 
 /** How many cards a search returns at most: enough to scroll, few enough to draw at once. */
@@ -69,6 +70,37 @@ export class MemoryCatalog implements CardCatalog {
     });
     const found = groups.flat().slice(0, SEARCH_LIMIT);
     return Promise.resolve(found.map((card) => this.#printing(card, this.#file.cards[card]![2])));
+  }
+
+  search(query: CardQuery<SearchedCard>): Promise<CardPrinting[]> {
+    if (query.empty) return Promise.resolve([]);
+    const [needle] = query.names;
+    const groups: (readonly [card: number, printing: number])[][] = [[], [], []];
+    this.#names.forEach((name, card) => {
+      const printing = this.#firstMatch(card, query);
+      if (printing === undefined) return;
+      const at = needle === undefined ? 0 : name.indexOf(needle);
+      const group = at <= 0 ? 0 : /[\s,'/-]/.test(name[at - 1] ?? "") ? 1 : 2;
+      groups[group]?.push([card, printing]);
+    });
+    const found = groups.flat().slice(0, SEARCH_LIMIT);
+    return Promise.resolve(found.map(([card, printing]) => this.#printing(card, printing)));
+  }
+
+  /** The card's first printing the query matches: its default one, else the newest. */
+  #firstMatch(card: number, query: CardQuery<SearchedCard>): number | undefined {
+    const file = this.#file;
+    const row = file.cards[card]!;
+    const [oracleId, name, chosen, printings] = row;
+    const rules = file.schemaVersion === 1 ? undefined : { oracleId, ...file.cards[card]![4] };
+    const text = file.schemaVersion === 6 ? file.cards[card]![5] : undefined;
+    const matches = (at: number) => {
+      const [, set, collectorNumber, rarity] = printings[at]!;
+      return query.matches({ name, printing: { set, collectorNumber, rarity }, rules, text });
+    };
+    if (matches(chosen)) return chosen;
+    const other = printings.findIndex((_, at) => at !== chosen && matches(at));
+    return other === -1 ? undefined : other;
   }
 
   findByName(name: string): Promise<CardPrinting | undefined> {
