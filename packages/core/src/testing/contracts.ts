@@ -11,7 +11,7 @@ import type {
   SyncTransport,
 } from "../ports.ts";
 import { catalogFileOf } from "../fakes/fakes.ts";
-import { fixturePrintings, fixtureRules } from "../fakes/fixtures.ts";
+import { fixturePrintings, fixtureRules, fixtureTexts } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
   const id = (k: number) => `00000000-0000-4000-8000-${k.toString(16).padStart(12, "0")}`;
@@ -165,6 +165,17 @@ export function describeCardCatalogContract(
       expect(await catalog.rulesOf(boltM10.id)).toEqual(bolt);
       expect(
         await catalog.rulesOf("ffffffff-ffff-4fff-bfff-ffffffffffff" as PrintingId),
+      ).toBeUndefined();
+    });
+
+    it("knows what a search asks about each card, by any of its printings", async () => {
+      const catalog = await create(fixturePrintings);
+      const bolt = fixtureTexts.get(boltAlpha.oracleId);
+      expect(bolt).toBeDefined();
+      expect(await catalog.textOf(boltAlpha.id)).toEqual(bolt);
+      expect(await catalog.textOf(boltM10.id)).toEqual(bolt);
+      expect(
+        await catalog.textOf("ffffffff-ffff-4fff-bfff-ffffffffffff" as PrintingId),
       ).toBeUndefined();
     });
 

@@ -1,6 +1,7 @@
 import type {
   CardPrinting,
   CardRules,
+  CardText,
   EventId,
   OracleId,
   PrintingId,
@@ -40,6 +41,12 @@ export interface CardCatalog {
    * unknown printing, or while the device still has a card list without it.
    */
   rulesOf(id: PrintingId): Promise<CardRules | undefined>;
+  /**
+   * What a search asks about a printing's card: rules text, costs, colours and
+   * numbers (tracer S1b). Undefined for an unknown printing, or while the
+   * device still has a card list without it.
+   */
+  textOf(id: PrintingId): Promise<CardText | undefined>;
 }
 
 /** The current time as an ISO 8601 UTC string (rule 2, C4). */

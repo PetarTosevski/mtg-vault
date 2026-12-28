@@ -87,6 +87,28 @@ export const CardRules = z.strictObject({
 });
 export type CardRules = z.infer<typeof CardRules>;
 
+/**
+ * What a search asks about a card besides its deck-building facts (tracer
+ * S1b, decision mtg-i1y.99). A card with two faces or halves has both in one:
+ * costs joined by " // ", rules text by a line of "//", colours together, and
+ * the front's power, toughness and loyalty.
+ */
+export const CardText = z.strictObject({
+  /** As Scryfall writes it: "{1}{R}"; empty for a card without a cost. */
+  manaCost: z.string(),
+  /** The card's own colours, WUBRG order; a land has none whatever mana it makes. */
+  colours: ColourIdentity,
+  /** The rules text; empty for a card without any. */
+  text: z.string(),
+  /** As printed: "3", "*", "1+*". */
+  power: z.string().optional(),
+  toughness: z.string().optional(),
+  loyalty: z.string().optional(),
+  /** Keyword abilities, as Scryfall names them: "Flying", "First strike". */
+  keywords: z.array(z.string().min(1)).min(1).optional(),
+});
+export type CardText = z.infer<typeof CardText>;
+
 /** The card's legality in a format; undefined when the card list does not say. */
 export function legalityIn(rules: CardRules, format: PoolFormat): PoolLegality | undefined {
   const letter = rules.legalities?.[POOL_FORMATS.indexOf(format)];

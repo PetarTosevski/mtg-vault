@@ -119,10 +119,14 @@ test("searches your cards with a typed query (tracer S1a)", async ({ page }) => 
   await expect(bolt).toBeVisible();
   await expect(sol).toBeHidden();
 
-  await search.fill("in:unfiled -bolt o:mana");
+  await search.fill("o:damage c:r m:r");
+  await expect(bolt).toBeVisible();
+  await expect(sol).toBeHidden();
+
+  await search.fill("in:unfiled -bolt a:someone");
   await expect(sol).toBeVisible();
   await expect(bolt).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("Not understood, so left out: o:mana");
+  await expect(page.getByRole("status")).toHaveText("Not understood, so left out: a:someone");
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();

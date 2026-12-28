@@ -20,6 +20,7 @@ const copy = (over: Partial<SearchedCopy> = {}): SearchedCopy => ({
   name: "Sol Ring",
   printing: { set: "cmm", collectorNumber: "410", rarity: "uncommon" },
   rules: rules({}),
+  text: { manaCost: "{1}", colours: "", text: "Tap this for two colourless mana." },
   attributes: { finish: "nonfoil", condition: "NM", language: "en" },
   place: { kind: "unfiled", name: "" },
   ...over,
@@ -35,6 +36,13 @@ const krenko = copy({
     // Standard to Oathbreaker: legal everywhere but Pauper.
     legalities: "lllllnl",
   }),
+  text: {
+    manaCost: "{2}{R}{R}",
+    colours: "R",
+    text: "Tap this to make a Goblin for each Goblin you control.",
+    power: "3",
+    toughness: "3",
+  },
   attributes: { finish: "foil", condition: "LP", language: "ja" },
   place: { kind: "deck", name: "Goblins" },
 });
@@ -42,6 +50,14 @@ const lurrus = copy({
   name: "Lurrus of the Dream-Den",
   printing: { set: "iko", collectorNumber: "226", rarity: "rare" },
   rules: rules({ identity: "WB", typeLine: "Legendary Creature — Cat Nightmare", manaValue: 3 }),
+  text: {
+    manaCost: "{1}{W/B}{W/B}",
+    colours: "WB",
+    text: "Companion. Lifelink.\nCast a small permanent from your graveyard each turn.",
+    power: "3",
+    toughness: "2",
+    keywords: ["Companion", "Lifelink"],
+  },
   place: { kind: "binder", name: "Rares" },
 });
 const sol = copy({
@@ -97,6 +113,64 @@ describe("searching your cards (tracer S1a)", () => {
     expect(found("id<bw")).toEqual(["Sol"]);
     expect(found("ci:c")).toEqual(["Sol"]);
     expect(found("identity:colourless")).toEqual(["Sol"]);
+  });
+
+  it("finds cards by their rules text", () => {
+    expect(found("o:goblin")).toEqual(["Krenko"]);
+    expect(found('oracle:"each turn"')).toEqual(["Lurrus"]);
+    expect(found("o:tap -o:goblin")).toEqual(["Sol"]);
+    expect(readQuery("o=tap").unread).toEqual(["o=tap"]);
+  });
+
+  it("finds cards by their own colours as Scryfall does: at least those", () => {
+    expect(found("c:r")).toEqual(["Krenko"]);
+    expect(found("c:w")).toEqual(["Lurrus"]);
+    expect(found("color>=wb")).toEqual(["Lurrus"]);
+    expect(found("c>w")).toEqual(["Lurrus"]);
+    expect(found("c>wb")).toEqual([]);
+    expect(found("c=w")).toEqual([]);
+    expect(found("c!=r")).toEqual(["Sol", "Lurrus"]);
+    expect(found("colour<=wbr")).toEqual(["Sol", "Krenko", "Lurrus"]);
+    expect(found("c<wb")).toEqual(["Sol"]);
+    expect(found("c:c")).toEqual(["Sol"]);
+    expect(found("c>=colorless")).toEqual(["Sol"]);
+    expect(found("c:m")).toEqual(["Lurrus"]);
+    expect(found("c:multicolour")).toEqual(["Lurrus"]);
+    expect(readQuery("c>m c:purple").unread).toEqual(["c>m", "c:purple"]);
+  });
+
+  it("finds cards by the symbols of their mana cost, written short or in braces", () => {
+    expect(found("m:rr")).toEqual(["Krenko"]);
+    expect(found("m:2rr")).toEqual(["Krenko"]);
+    expect(found("mana:{R}{R}{2}")).toEqual(["Krenko"]);
+    expect(found("m:rrr")).toEqual([]);
+    expect(found("m:1")).toEqual(["Sol", "Lurrus"]);
+    expect(found("m:{w/b}{w/b}")).toEqual(["Lurrus"]);
+    expect(found("m:w")).toEqual([]);
+    const split = copy({ text: { manaCost: "{1}{R} // {3}{U}", colours: "UR", text: "" } });
+    expect(readQuery("m:ru").matches(split)).toBe(true);
+    expect(readQuery("m:rr m>2 m:?").unread).toEqual(["m>2", "m:?"]);
+  });
+
+  it("finds cards by power, toughness and loyalty, never one without the number", () => {
+    expect(found("pow:3")).toEqual(["Krenko", "Lurrus"]);
+    expect(found("pow>=3 tou<3")).toEqual(["Lurrus"]);
+    expect(found("power<1")).toEqual([]);
+    expect(found("toughness=3")).toEqual(["Krenko"]);
+    const chandra = copy({ text: { manaCost: "{2}{R}{R}", colours: "R", text: "", loyalty: "4" } });
+    expect(readQuery("loy>=4").matches(chandra)).toBe(true);
+    expect(readQuery("loyalty:5").matches(chandra)).toBe(false);
+    const star = copy({ text: { manaCost: "{G}", colours: "G", text: "", power: "*" } });
+    expect(readQuery("pow>=0").matches(star)).toBe(false);
+    expect(readQuery("pow:big tou:").unread).toEqual(["pow:big"]);
+  });
+
+  it("finds cards by a keyword ability", () => {
+    expect(found("kw:lifelink")).toEqual(["Lurrus"]);
+    expect(found("keyword:Companion")).toEqual(["Lurrus"]);
+    expect(found("kw:life")).toEqual([]);
+    expect(found("-kw:lifelink")).toEqual(["Sol", "Krenko"]);
+    expect(readQuery("kw=lifelink").unread).toEqual(["kw=lifelink"]);
   });
 
   it("finds cards by mana value", () => {
@@ -163,9 +237,9 @@ describe("searching your cards (tracer S1a)", () => {
   });
 
   it("names the parts it cannot read and ignores them", () => {
-    const query = readQuery("o:flying krenko mv:x id:purple r:shiny in:pocket cond:mint lang:42");
+    const query = readQuery("a:rush krenko mv:x id:purple r:shiny in:pocket cond:mint lang:42");
     expect(query.unread).toEqual([
-      "o:flying",
+      "a:rush",
       "mv:x",
       "id:purple",
       "r:shiny",
@@ -197,8 +271,22 @@ describe("searching your cards (tracer S1a)", () => {
   });
 
   it("matches nothing that needs facts the card list does not have", () => {
-    const bare = copy({ printing: undefined, rules: undefined });
-    for (const text of ["t:artifact", "id:c", "mv:1", "r:u", "s:cmm", "cn:410", "f:modern"])
+    const bare = copy({ printing: undefined, rules: undefined, text: undefined });
+    for (const text of [
+      "t:artifact",
+      "id:c",
+      "mv:1",
+      "r:u",
+      "s:cmm",
+      "cn:410",
+      "f:modern",
+      "o:tap",
+      "c:c",
+      "c:m",
+      "m:1",
+      "pow:0",
+      "kw:flying",
+    ])
       expect(readQuery(text).matches(bare)).toBe(false);
     expect(readQuery("sol cond:nm in:unfiled").matches(bare)).toBe(true);
   });

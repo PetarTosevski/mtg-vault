@@ -1,4 +1,4 @@
-import { CatalogFileV5 } from "@mtg/protocol";
+import { CatalogFileV6 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
 
@@ -53,6 +53,77 @@ const PRICES_AT = "2026-12-14T22:06:57.193+00:00";
 const buildCatalog = (input: AsyncIterable<string> | Iterable<string>) => buildAt(input, PRICES_AT);
 const NO_PRICES = [null, null, null, null, null, null];
 
+describe("what a search asks about a card (tracer S1b)", () => {
+  const textOf = async (overrides: Record<string, unknown>) =>
+    (await buildCatalog(lines(card(1, overrides)))).catalog.cards[0]![5];
+
+  it("keeps a card's cost, colours, rules text, numbers and keywords", async () => {
+    expect(
+      await textOf({
+        mana_cost: "{2}{R}{R}",
+        colors: ["R"],
+        oracle_text: "Haste",
+        power: "3",
+        toughness: "3",
+        keywords: ["Haste"],
+      }),
+    ).toEqual({
+      manaCost: "{2}{R}{R}",
+      colours: "R",
+      text: "Haste",
+      power: "3",
+      toughness: "3",
+      keywords: ["Haste"],
+    });
+    expect(await textOf({ mana_cost: "{3}", colors: [], oracle_text: "", loyalty: "4" })).toEqual({
+      manaCost: "{3}",
+      colours: "",
+      text: "",
+      loyalty: "4",
+    });
+  });
+
+  it("leaves out what a card does not have", async () => {
+    expect(await textOf({ oracle_text: undefined, keywords: [] })).toEqual({
+      manaCost: "",
+      colours: "",
+      text: "",
+    });
+  });
+
+  it("puts the faces of a two-faced card together, colours in WUBRG order", async () => {
+    expect(
+      await textOf({
+        oracle_text: undefined,
+        card_faces: [
+          { mana_cost: "{1}{G}", colors: ["G"], oracle_text: "Front", power: "2", toughness: "1" },
+          { mana_cost: "", colors: ["W", "G"], oracle_text: "Back", power: "5", toughness: "5" },
+        ],
+      }),
+    ).toEqual({
+      manaCost: "{1}{G}",
+      colours: "WG",
+      text: "Front\n//\nBack",
+      power: "2",
+      toughness: "1",
+    });
+  });
+
+  it("keeps a split card's own cost and colours, with both halves' text", async () => {
+    expect(
+      await textOf({
+        mana_cost: "{1}{R} // {3}{U}",
+        colors: ["U", "R"],
+        oracle_text: undefined,
+        card_faces: [
+          { mana_cost: "{1}{R}", oracle_text: "One half" },
+          { mana_cost: "{3}{U}", oracle_text: "Other half" },
+        ],
+      }),
+    ).toEqual({ manaCost: "{1}{R} // {3}{U}", colours: "UR", text: "One half\n//\nOther half" });
+  });
+});
+
 describe("buildCatalog", () => {
   it("keeps paper printings, grouped by card and newest first, as a valid catalog", async () => {
     const { catalog, invalid } = await buildCatalog(
@@ -65,7 +136,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV5.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV6.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;

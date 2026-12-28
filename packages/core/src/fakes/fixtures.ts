@@ -1,4 +1,4 @@
-import { CardPrinting, CardRules } from "@mtg/protocol";
+import { CardPrinting, CardRules, CardText } from "@mtg/protocol";
 import type { PriceSnapshot } from "@mtg/protocol";
 
 /** When the fixture prices were taken. */
@@ -147,3 +147,49 @@ export const fixtureRules: readonly CardRules[] = [
     companion: true,
   },
 ].map((rules) => CardRules.parse(rules));
+
+/**
+ * What a search asks about the fixture cards, by oracle id. Costs, colours and
+ * numbers are the cards' own; the rules text is made up, short and only near
+ * the real thing (rule S4).
+ */
+export const fixtureTexts: ReadonlyMap<string, CardText> = new Map(
+  Object.entries({
+    "6ad8011d-3471-4369-9d68-b264cc027487": {
+      manaCost: "{1}",
+      colours: "",
+      text: "Tap this for two colourless mana.",
+    },
+    "4457ed35-7c10-48c8-9776-456485fdf070": {
+      manaCost: "{R}",
+      colours: "R",
+      text: "Deal three damage to any target.",
+    },
+    "cc187110-1148-4090-bbb8-e205694a39f5": {
+      manaCost: "{U}{U}",
+      colours: "U",
+      text: "Counter a spell.",
+    },
+    "68418069-f615-40ef-ae0d-764192acae00": {
+      manaCost: "{2}{R}{R}",
+      colours: "R",
+      text: "Tap this to make a Goblin for each Goblin you control.",
+      power: "3",
+      toughness: "3",
+    },
+    "12cc800c-c7be-4811-8207-fd01a99cc892": {
+      manaCost: "{2}{R}{R}",
+      colours: "R",
+      text: "Exile the top card of your library; you may cast it.",
+      loyalty: "4",
+    },
+    "3bc757c1-3adb-4321-8832-8e1cc9e687f7": {
+      manaCost: "{1}{W/B}{W/B}",
+      colours: "WB",
+      text: "Companion. Lifelink. Cast a small permanent from your graveyard each turn.",
+      power: "3",
+      toughness: "2",
+      keywords: ["Companion", "Lifelink"],
+    },
+  }).map(([oracleId, text]) => [oracleId, CardText.parse(text)]),
+);

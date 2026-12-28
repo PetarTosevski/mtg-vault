@@ -406,10 +406,16 @@ describe("the app", () => {
     expect(all.queryByRole("button", { name: /^Krenko/ })).toBeNull();
 
     await user.clear(search);
-    await user.type(search, "in:deck o:haste");
-    expect(await all.findByText("Not understood, so left out: o:haste")).toBeOnTheScreen();
+    await user.type(search, "in:deck a:rush");
+    expect(await all.findByText("Not understood, so left out: a:rush")).toBeOnTheScreen();
     expect(all.getByRole("button", { name: /^Krenko/ })).toBeOnTheScreen();
     expect(all.queryByRole("button", { name: /^Counterspell/ })).toBeNull();
+
+    // Rules text, colours and costs come with the card list (tracer S1b).
+    await user.clear(search);
+    await user.type(search, "o:goblin m:rr pow>=3");
+    expect(await all.findByRole("button", { name: /^Krenko/ })).toBeOnTheScreen();
+    expect(all.queryByRole("button", { name: /^Lightning Bolt/ })).toBeNull();
 
     await user.clear(search);
     await user.type(search, "zzz");

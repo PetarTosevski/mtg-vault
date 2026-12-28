@@ -99,6 +99,37 @@ describe("CatalogFile", () => {
       expect(CatalogFile.safeParse(listOf({ ...rules, legalities })).success).toBe(false);
   });
 
+  it("parses a version 6 list, whose cards say what a search asks about them", () => {
+    const rules = {
+      identity: "R",
+      typeLine: "Creature — Goblin",
+      manaValue: 2,
+      commander: "legal",
+      legalities: "lllllll",
+    };
+    const row = [...printing, [null, null, null, null, null, null]];
+    const listOf = (text: unknown) => ({
+      schemaVersion: 6,
+      version: "abc",
+      pricesAt: "2026-12-14T22:06:57.193+00:00",
+      cards: [[file.cards[0]![0], "Goblin", 0, [row], rules, text].filter((part) => part !== null)],
+    });
+    const plain = { manaCost: "{1}{R}", colours: "R", text: "Haste" };
+    expect(CatalogFile.parse(listOf(plain))).toEqual(listOf(plain));
+    const full = { ...plain, power: "2", toughness: "*", loyalty: "3", keywords: ["Haste"] };
+    expect(CatalogFile.parse(full && listOf(full))).toEqual(listOf(full));
+    for (const bad of [
+      null,
+      { ...plain, colours: "RW" },
+      { ...plain, keywords: [] },
+      { ...plain, text: undefined },
+      { ...plain, artist: "Someone" },
+    ])
+      expect(CatalogFile.safeParse(listOf(bad)).success).toBe(false);
+    // A version 5 list has no such part.
+    expect(CatalogFile.safeParse({ ...listOf(plain), schemaVersion: 5 }).success).toBe(false);
+  });
+
   it("writes and reads a card's legality in each format", () => {
     const legalities = writeLegalities({
       standard: "not_legal",

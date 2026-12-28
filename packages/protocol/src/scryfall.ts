@@ -16,6 +16,10 @@ const Face = z.object({
   oracle_text: z.string().optional(),
   cmc: z.number().nonnegative().optional(),
   power: z.string().optional(),
+  toughness: z.string().optional(),
+  loyalty: z.string().optional(),
+  mana_cost: z.string().optional(),
+  colors: z.array(z.string()).optional(),
 });
 
 /**
@@ -65,6 +69,12 @@ export const ScryfallCard = z.object({
   oracle_text: z.string().optional(),
   cmc: z.number().nonnegative().optional(),
   power: z.string().optional(),
+  toughness: z.string().optional(),
+  loyalty: z.string().optional(),
+  /** Missing, with `colors`, on layouts where each face carries its own. */
+  mana_cost: z.string().optional(),
+  colors: z.array(z.string()).optional(),
+  keywords: z.array(z.string()).optional(),
   color_identity: z.array(z.string()),
   legalities: z.object({
     commander: PoolLegality,

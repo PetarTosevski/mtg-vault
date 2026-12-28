@@ -4,7 +4,7 @@
  * storage in, and tests pass fakes.
  */
 import { buildCatalog } from "@mtg/catalog-scryfall";
-import { CATALOG_SCHEMA_VERSION, CatalogFileV5, ScryfallBulkIndex } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV6, ScryfallBulkIndex } from "@mtg/protocol";
 
 /** Scryfall's bulk file with every card in English (or its printed language). */
 const BULK_TYPE = "default_cards";
@@ -27,7 +27,7 @@ export interface RefreshDeps {
   hash(text: string): Promise<string>;
   latest(): Promise<Published | null>;
   /** Stores a new card list. */
-  publish(file: CatalogFileV5, scryfallUpdatedAt: string): Promise<void>;
+  publish(file: CatalogFileV6, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
 }
@@ -60,6 +60,6 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";
   }
-  await deps.publish(CatalogFileV5.parse({ ...catalog, version }), bulk.updated_at);
+  await deps.publish(CatalogFileV6.parse({ ...catalog, version }), bulk.updated_at);
   return "published";
 }

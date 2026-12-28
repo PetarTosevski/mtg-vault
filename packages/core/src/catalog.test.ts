@@ -54,6 +54,21 @@ describe("MemoryCatalog", () => {
     expect(await catalog.rulesOf(priced.id)).toBeDefined();
   });
 
+  it("still reads a version 5 list, which has nothing a search asks beyond its facts (rule 7)", async () => {
+    const { cards, ...rest } = catalogFileOf([priced]);
+    const rows = cards.map((row) => row.slice(0, 5));
+    const old = CatalogFile.parse({ ...rest, schemaVersion: 5, cards: rows });
+    const catalog = new MemoryCatalog(old);
+    expect(await catalog.getPrinting(priced.id)).toEqual(priced);
+    expect(await catalog.rulesOf(priced.id)).toBeDefined();
+    expect(await catalog.textOf(priced.id)).toBeUndefined();
+    expect(await new MemoryCatalog(catalogFileOf([priced])).textOf(priced.id)).toEqual({
+      manaCost: "{1}",
+      colours: "",
+      text: "",
+    });
+  });
+
   it("gives a version 3 list's printings their prices, dated when Scryfall took them", async () => {
     const catalog = new MemoryCatalog(catalogFileOf([priced, card(2, "Firebolt")]));
     expect(await catalog.getPrinting(priced.id)).toEqual(priced);

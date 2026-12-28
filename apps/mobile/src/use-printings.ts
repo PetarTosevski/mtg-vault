@@ -44,6 +44,13 @@ export function usePrintings(ids: readonly PrintingId[]) {
   return useCatalogLookup(ids, printing);
 }
 
+const text = (catalog: CardCatalog, id: PrintingId) => catalog.textOf(id);
+
+/** What a search asks about each printing's card; null while loading. */
+export function useCardTexts(ids: readonly PrintingId[]) {
+  return useCatalogLookup(ids, text);
+}
+
 const newest = async (catalog: CardCatalog, id: OracleId) => (await catalog.printingsOf(id))[0];
 
 /** A printing for each card (its newest), to show a card nobody owns; null while loading. */

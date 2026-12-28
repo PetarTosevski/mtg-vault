@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CardRules, FormatLegalities } from "./card-rules.ts";
+import { CardRules, CardText, FormatLegalities } from "./card-rules.ts";
 import { Rarity } from "./card.ts";
 import { OracleId, PrintingId } from "./ids.ts";
 import { PriceColumns } from "./price.ts";
@@ -9,7 +9,8 @@ import { PriceColumns } from "./price.ts";
  * paper printing, grouped by card, in a compact shape (5.0 MB gzipped for
  * 38.5k cards and 111k printings with deck-building facts, measured 2026-12-13;
  * 5.9 MB with prices, measured 2026-12-15; legality in every format added
- * 65 kB, measured 2026-12-24). Built by the
+ * 65 kB, measured 2026-12-24; 8.1 MB with rules text, costs, colours and
+ * numbers, measured 2026-12-28). Built by the
  * backend from Scryfall's bulk data; cached on devices, so it carries
  * `schemaVersion` (rule 7) and readers parse it like any boundary input.
  */
@@ -89,8 +90,20 @@ export const CatalogCardRowV4 = z
   .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
 export type CatalogCardRowV4 = z.infer<typeof CatalogCardRowV4>;
 
+/** A version 6 row: a version 4 row with what a search asks about the card (tracer S1b). */
+const CatalogCardRowV6 = z
+  .tuple([
+    OracleId,
+    z.string().min(1),
+    z.int().nonnegative(),
+    z.array(CatalogPrintingRowV3).min(1),
+    CardRules.omit({ oracleId: true }).extend({ legalities: FormatLegalities }),
+    CardText,
+  ])
+  .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
+
 /** The version the build writes. A server whose newest list is older builds a new one. */
-export const CATALOG_SCHEMA_VERSION = 5;
+export const CATALOG_SCHEMA_VERSION = 6;
 
 const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -120,17 +133,25 @@ const CatalogFileV4 = z.strictObject({
 });
 
 /** Version 5 has version 4's shape; its facts also say which cards are companions (tracer 8h). */
-export const CatalogFileV5 = z.strictObject({
+const CatalogFileV5 = z.strictObject({
   ...CatalogFileV4.shape,
-  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  schemaVersion: z.literal(5),
 });
-export type CatalogFileV5 = z.infer<typeof CatalogFileV5>;
+
+/** Version 6: every card also has its rules text, costs, colours and numbers (tracer S1b). */
+export const CatalogFileV6 = z.strictObject({
+  ...CatalogFileV3.shape,
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  cards: z.array(CatalogCardRowV6),
+});
+export type CatalogFileV6 = z.infer<typeof CatalogFileV6>;
 
 /**
  * Any card list a device may hold or be served (rule 7). Version 1 has no
  * deck-building facts, version 2 no prices and version 3 legality only in
- * Commander, and version 4 does not know companions; each can go once no device
- * still has one cached.
+ * Commander, version 4 does not know companions and version 5 has nothing a
+ * search asks beyond those facts; each can go once no device still has one
+ * cached.
  */
 export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV1,
@@ -138,5 +159,6 @@ export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV3,
   CatalogFileV4,
   CatalogFileV5,
+  CatalogFileV6,
 ]);
 export type CatalogFile = z.infer<typeof CatalogFile>;

@@ -1,5 +1,12 @@
 import { CardPrinting, snapshotsOf } from "@mtg/protocol";
-import type { CardRules, CatalogFile, OracleId, PriceSnapshot, PrintingId } from "@mtg/protocol";
+import type {
+  CardRules,
+  CardText,
+  CatalogFile,
+  OracleId,
+  PriceSnapshot,
+  PrintingId,
+} from "@mtg/protocol";
 import type { CardCatalog } from "./ports.ts";
 
 /** How many cards a search returns at most: enough to scroll, few enough to draw at once. */
@@ -101,6 +108,13 @@ export class MemoryCatalog implements CardCatalog {
     if (!at || this.#file.schemaVersion === 1) return Promise.resolve(undefined);
     const [oracleId, , , , rules] = this.#file.cards[at[0]]!;
     return Promise.resolve({ oracleId, ...rules });
+  }
+
+  textOf(id: PrintingId): Promise<CardText | undefined> {
+    const at = this.#byPrinting.get(id);
+    // Only a list from version 6 on has it (rule 7).
+    if (!at || this.#file.schemaVersion !== 6) return Promise.resolve(undefined);
+    return Promise.resolve({ ...this.#file.cards[at[0]]![5] });
   }
 
   #printing(card: number, printing: number): CardPrinting {

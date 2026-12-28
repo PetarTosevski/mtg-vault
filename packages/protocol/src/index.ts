@@ -2,6 +2,7 @@ export { CardPrinting, Rarity } from "./card.ts";
 export {
   CardMatch,
   CardRules,
+  CardText,
   FormatLegalities,
   POOL_FORMATS,
   PoolLegality,
@@ -20,7 +21,7 @@ export {
   CatalogCardRowV3,
   CatalogCardRowV4,
   CatalogFile,
-  CatalogFileV5,
+  CatalogFileV6,
   CatalogPrintingRow,
   CatalogPrintingRowV3,
   rowRules,

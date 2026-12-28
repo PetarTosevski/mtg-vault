@@ -1,11 +1,19 @@
 import { Condition, POOL_FORMATS, Rarity, legalityIn } from "@mtg/protocol";
-import type { CardPrinting, CardRules, CopyAttributes, Location, PoolFormat } from "@mtg/protocol";
+import type {
+  CardPrinting,
+  CardRules,
+  CardText,
+  CopyAttributes,
+  Location,
+  PoolFormat,
+} from "@mtg/protocol";
 import type { BinderState, BoxState, DeckState } from "./collection.ts";
 
 /*
  * Searching the user's cards with a typed query (tracer S1a, decision
  * mtg-i1y.59 (4)): a subset of Scryfall's syntax, as far as the card list on
- * the device can answer it exactly, plus keys of our own for where a copy is
+ * the device can answer it (rules text, costs and colours since tracer S1b,
+ * decision mtg-i1y.99), plus keys of our own for where a copy is
  * and what state it is in. Every part must match; "-" before a part turns it
  * around. A key is one entry of `KEYS` (rule A5): nothing else knows them.
  */
@@ -24,6 +32,8 @@ export interface SearchedCopy {
   readonly printing: Pick<CardPrinting, "set" | "collectorNumber" | "rarity"> | undefined;
   /** Undefined while the device's card list has no facts for the card. */
   readonly rules: CardRules | undefined;
+  /** Undefined while the device's card list has no rules text, costs or colours (before tracer S1b). */
+  readonly text: CardText | undefined;
   readonly attributes: CopyAttributes;
   readonly place: SearchedPlace;
 }
@@ -92,6 +102,9 @@ const COLOUR_WORDS: Readonly<Record<string, string>> = {
   c: "",
 };
 
+/** Whether every colour of `a` is among `b`'s. */
+const within = (a: string, b: string) => [...a].every((colour) => b.includes(colour));
+
 /** Colours as the card list writes them ("WU"), from letters or a colour's name. */
 function readColours(value: string): string | undefined {
   const word = COLOUR_WORDS[lower(value)];
@@ -105,7 +118,6 @@ function readColours(value: string): string | undefined {
 const identity: Reader = (value, how) => {
   const wanted = readColours(value);
   if (wanted === undefined) return undefined;
-  const within = (a: string, b: string) => [...a].every((colour) => b.includes(colour));
   return ({ rules }) => {
     if (!rules) return false;
     const has = rules.identity;
@@ -125,6 +137,88 @@ const identity: Reader = (value, how) => {
         return has !== wanted && within(wanted, has);
     }
   };
+};
+
+/**
+ * `c:wu` is Scryfall's: cards that are at least white and blue. `c:m` is any
+ * card of two colours or more.
+ */
+const colour: Reader = (value, how) => {
+  if (/^(m|multi|multicolou?r)$/i.test(value)) {
+    return isPlain(how) ? ({ text }) => !!text && text.colours.length > 1 : undefined;
+  }
+  const wanted = readColours(value);
+  if (wanted === undefined) return undefined;
+  return ({ text }) => {
+    if (!text) return false;
+    const has = text.colours;
+    switch (how) {
+      case ":":
+      case ">=":
+        // Colourless has no colour to have: `c:c` asks for cards of none.
+        return wanted === "" ? has === "" : within(wanted, has);
+      case "=":
+        return has === wanted;
+      case "!=":
+        return has !== wanted;
+      case ">":
+        return has !== wanted && within(wanted, has);
+      case "<=":
+        return within(has, wanted);
+      case "<":
+        return has !== wanted && within(has, wanted);
+    }
+  };
+};
+
+/** The symbols of a cost, each as written between braces: "{2}{R}{R}" or the short "2rr". */
+function readSymbols(cost: string): string[] | undefined {
+  const symbols: string[] = [];
+  const rest = cost
+    .toUpperCase()
+    .replace(/\{([^{}]+)\}/g, (_, symbol: string) => {
+      symbols.push(symbol);
+      return "";
+    })
+    .replace(/\d+|[WUBRGCXSP]/g, (symbol) => {
+      symbols.push(symbol);
+      return "";
+    });
+  return rest.replace(/[\s/]/g, "") === "" && symbols.length > 0 ? symbols : undefined;
+}
+
+/** `m:2rr`: cards whose cost has at least these symbols, each as often as asked. */
+const manaCost: Reader = (value, how) => {
+  const wanted = readSymbols(value);
+  if (!wanted || !isPlain(how)) return undefined;
+  return ({ text }) => {
+    if (!text) return false;
+    const left = readSymbols(text.manaCost) ?? [];
+    return wanted.every((symbol) => {
+      const at = left.indexOf(symbol);
+      if (at !== -1) left.splice(at, 1);
+      return at !== -1;
+    });
+  };
+};
+
+/** A printed number, as `pow>=4`; a card without one, or with "*", never matches. */
+const printedNumber =
+  (numberOf: (text: CardText) => string | undefined): Reader =>
+  (value, how) => {
+    const wanted = Number(value);
+    if (value.trim() === "" || !Number.isFinite(wanted)) return undefined;
+    return ({ text }) => {
+      const printed = text && numberOf(text);
+      return printed !== undefined && printed !== "" && compare(how, Number(printed), wanted);
+    };
+  };
+
+const keyword: Reader = (value, how) => {
+  const wanted = lower(value);
+  return how === ":"
+    ? ({ text }) => !!text?.keywords?.some((word) => lower(word) === wanted)
+    : undefined;
 };
 
 const manaValue: Reader = (value, how) => {
@@ -219,6 +313,10 @@ const language: Reader = (value, how) => {
 };
 
 const type = containing(({ rules }) => rules?.typeLine);
+const rulesText = containing(({ text }) => text?.text);
+const power = printedNumber((text) => text.power);
+const toughness = printedNumber((text) => text.toughness);
+const loyalty = printedNumber((text) => text.loyalty);
 const set = being(({ printing }) => printing?.set);
 const number = being(({ printing }) => printing?.collectorNumber);
 
@@ -226,6 +324,21 @@ const number = being(({ printing }) => printing?.collectorNumber);
 const KEYS: Readonly<Record<string, Reader>> = {
   t: type,
   type,
+  o: rulesText,
+  oracle: rulesText,
+  c: colour,
+  color: colour,
+  colour,
+  m: manaCost,
+  mana: manaCost,
+  pow: power,
+  power,
+  tou: toughness,
+  toughness,
+  loy: loyalty,
+  loyalty,
+  kw: keyword,
+  keyword,
   id: identity,
   ci: identity,
   identity,

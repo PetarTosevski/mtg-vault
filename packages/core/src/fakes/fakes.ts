@@ -1,6 +1,6 @@
 import {
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV5,
+  CatalogFileV6,
   VaultEvent,
   columnsOf,
   rowRules,
@@ -9,7 +9,7 @@ import type { CardPrinting, CatalogFile, EventId } from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import type { CollectionState } from "../collection.ts";
-import { FIXTURE_PRICES_AT, fixtureRules } from "./fixtures.ts";
+import { FIXTURE_PRICES_AT, fixtureRules, fixtureTexts } from "./fixtures.ts";
 import type {
   Clock,
   DeviceCopy,
@@ -118,15 +118,19 @@ const PLAIN_RULES = {
   legalities: "lllllll",
 };
 
+/** What a search asks about a made-up card: nothing but its cost. */
+const PLAIN_TEXT = { manaCost: "{1}", colours: "", text: "" };
+
 /**
  * A catalog file from printings (tests and the local test backend), with the
- * fixture cards' deck-building facts (other cards are plain artifacts) and
- * the printings' prices, all as of `FIXTURE_PRICES_AT`.
+ * fixture cards' deck-building facts and what a search asks about them (other
+ * cards are plain artifacts) and the printings' prices, all as of
+ * `FIXTURE_PRICES_AT`.
  */
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
-): CatalogFileV5 {
+): CatalogFileV6 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     return found ? rowRules(found) : PLAIN_RULES;
@@ -135,7 +139,7 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV5.parse({
+  return CatalogFileV6.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     pricesAt: FIXTURE_PRICES_AT,
@@ -157,6 +161,7 @@ export function catalogFileOf(
             columnsOf(p.prices ?? []),
           ]),
           rulesOf(first.oracleId),
+          fixtureTexts.get(first.oracleId) ?? PLAIN_TEXT,
         ];
       }),
   });

@@ -6,7 +6,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardImageUrl } from "../../card-image.tsx";
 import { useSession } from "../../shell/session.tsx";
 import { colors, fonts } from "../../theme.ts";
-import { usePrintings } from "../../use-printings.ts";
+import { useCardTexts, usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, Field, Muted, Row } from "../places/ui.tsx";
@@ -18,7 +18,7 @@ const STEP = 60;
 
 /** What a search can ask, shown until something is typed. */
 const HINT =
-  "A name, or t:goblin, id:r, mv<=2, r:rare, s:mh2, f:modern, in:binder, deck:burn, cond:lp, lang:ja. A minus before a part turns it around.";
+  "A name, or t:goblin, o:draw, c:r, id:wu, m:2rr, mv<=2, pow>=4, kw:flying, r:rare, s:mh2, f:modern, in:binder, deck:burn, cond:lp, lang:ja. A minus before a part turns it around.";
 
 /**
  * Every printing in the vault as a grid of cards (tracer D4, canvas "Desktop ·
@@ -35,7 +35,9 @@ export function AllCards({ first }: { first?: ColourGroup }) {
   const [text, setText] = useState("");
   const query = useMemo(() => readQuery(text), [text]);
   const owned = vault.copies();
-  const printings = usePrintings(owned.map((copy) => copy.printingId));
+  const ownedIds = owned.map((copy) => copy.printingId);
+  const printings = usePrintings(ownedIds);
+  const texts = useCardTexts(ownedIds);
   const placeOf = searchedPlaces({
     binders: vault.binders(),
     boxes: vault.boxes(),
@@ -49,6 +51,7 @@ export function AllCards({ first }: { first?: ColourGroup }) {
         name: nameOf(copy.printingId),
         printing: printings?.get(copy.printingId),
         rules: rulesOf(copy.printingId),
+        text: texts?.get(copy.printingId),
         attributes: copy.attributes,
         place: placeOf(copy.location),
       });
