@@ -39,6 +39,8 @@ import type {
   SkippedEvent,
   WishState,
 } from "./collection.ts";
+import { copyHistory } from "./copy-history.ts";
+import type { CopyStep } from "./copy-history.ts";
 import { DEFAULT_DESTINATIONS, pocketsAfterLast, sameDestination } from "./destinations.ts";
 import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
@@ -782,6 +784,17 @@ export class Vault {
 
   decks(): DeckState[] {
     return [...this.#state.decks.values()].filter((deck) => !deck.deleted);
+  }
+
+  /** Any deck this collection has had, including a deleted one (to name it in a card's history). */
+  deck(deckId: DeckId): DeckState | undefined {
+    return this.#state.decks.get(deckId);
+  }
+
+  /** A copy's story, oldest first (tracer H1): read from the log, without what this device skipped. */
+  async historyOf(copyId: CopyId): Promise<CopyStep[]> {
+    const skipped = new Set(this.#skipped.map(({ event }) => event.id));
+    return copyHistory(await this.#deps.store.readAll(), copyId, skipped);
   }
 
   /** The last page of a binder that holds a card (0 for an empty binder). */

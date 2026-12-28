@@ -172,6 +172,12 @@ describe("a card leaves the collection (tracer 7b)", () => {
       screen.getByRole("button", { name: "Undo: Sol Ring sold for €12.50 to Marko." }),
     );
     expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
+
+    // The card's history tells the sale and the return (tracer H1).
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(await screen.findByRole("button", { name: "History of Sol Ring" }));
+    expect(await screen.findByText("Sold for €12.50 to Marko, from Unfiled")).toBeOnTheScreen();
+    expect(screen.getByText("Back in the collection, in Unfiled")).toBeOnTheScreen();
   });
 
   it("records a sale with no price or buyer", async () => {

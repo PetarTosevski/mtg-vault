@@ -7,6 +7,7 @@ import { useVault } from "../../vault-context.tsx";
 import { sideOf, slotName } from "../decks/formats.ts";
 import { describeAttributes, describeDetails } from "./copy-details.tsx";
 import { describeLocation } from "./describe.ts";
+import { CopyHistory } from "./CopyHistory.tsx";
 import { CopyMarks } from "./CopyMarks.tsx";
 import { DetailsForm, edition } from "./DetailsForm.tsx";
 import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
@@ -18,7 +19,8 @@ import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
  * One card (decision mtg-i1y.80): move it to a binder pocket (page by page)
  * a box section or a deck, or take it out of the collection. A taken pocket offers a
  * swap (mtg-i1y.70); taking out asks first, then the notice offers Undo.
- * It shows the copy's details, and every one of them can be edited (tracer C1).
+ * It shows the copy's details, and every one of them can be edited (tracer C1),
+ * and on request its history: when it came in and where it has been (tracer H1).
  */
 export function CardPanel(props: {
   copy: CopyState;
@@ -41,6 +43,7 @@ export function CardPanel(props: {
   const [swap, setSwap] = useState<{ pocket: BinderPocket; with: CopyState } | null>(null);
   const [leaving, setLeaving] = useState<WayOut | null>(null);
   const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState(false);
   const printing = usePrintings([copy.printingId])?.get(copy.printingId);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
@@ -121,7 +124,15 @@ export function CardPanel(props: {
           name={`Edit details of ${name}`}
           onPress={() => setEditing(true)}
         />
+        <Button
+          label="History"
+          name={`History of ${name}`}
+          expanded={history}
+          selected={history}
+          onPress={() => setHistory((shown) => !shown)}
+        />
       </Row>
+      {history ? <CopyHistory copy={copy} name={name} /> : null}
       <CopyMarks copy={copy} name={name} />
       <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (

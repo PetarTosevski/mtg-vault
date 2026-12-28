@@ -23,6 +23,7 @@ export {
   type SearchedCopy,
   type SearchedPlace,
 } from "./card-query.ts";
+export { copyHistory, type CopyStep } from "./copy-history.ts";
 export { COLOUR_GROUPS, colourGroupOf, countColours, type ColourGroup } from "./colours.ts";
 export { DECK_RULES, hasPart, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
 export {

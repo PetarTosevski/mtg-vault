@@ -415,4 +415,42 @@ describe("the app", () => {
     await user.type(search, "zzz");
     expect(await all.findByText("No cards match this search.")).toBeOnTheScreen();
   });
+
+  it("shows a card's history: when it came in and every place since (tracer H1)", async () => {
+    const user = userEvent.setup();
+    const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+    await renderApp({
+      at: "/",
+      seed: async (vault) => {
+        const copy = await vault.addCopy({ printingId: fixturePrintings[0]!.id, attributes: nm });
+        const binderId = await vault.createBinder("Rares");
+        const a = await vault.createDeck("Deck A", "commander");
+        const b = await vault.createDeck("Deck B", "modern");
+        const boxId = await vault.createBox("Bulk", []);
+        await vault.moveCopy(copy, { kind: "binder", binderId, page: 1, row: 1, column: 1 });
+        await vault.moveCopy(copy, { kind: "deck", deckId: a, part: "main" });
+        await vault.moveCopy(copy, { kind: "deck", deckId: b, part: "main" });
+        await vault.moveCopy(copy, { kind: "box", boxId, sectionId: null });
+        // A deleted deck is still named in the story.
+        await vault.deleteDeck(a);
+      },
+    });
+    await user.press(await screen.findByRole("button", { name: "Sol Ring, 1 copy, Bulk" }));
+    expect(screen.queryByText("Added, to Unfiled")).toBeNull();
+    await user.press(await screen.findByRole("button", { name: "History of Sol Ring" }));
+
+    expect(await screen.findByText("Added, to Unfiled")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Moved from Unfiled to Rares, page 1, row 1, column 1"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("Moved from Rares, page 1, row 1, column 1 to Deck A"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("Moved from Deck A to Deck B")).toBeOnTheScreen();
+    expect(screen.getByText("Moved from Deck B to Bulk")).toBeOnTheScreen();
+    expect(screen.getAllByText("2026-11-30")).toHaveLength(5);
+
+    await user.press(screen.getByRole("button", { name: "History of Sol Ring" }));
+    expect(screen.queryByText("Added, to Unfiled")).toBeNull();
+  });
 });

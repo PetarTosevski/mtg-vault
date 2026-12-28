@@ -132,6 +132,33 @@ test("searches your cards with a typed query (tracer S1a)", async ({ page }) => 
   await expect(page.getByText("No cards match this search.")).toBeVisible();
 });
 
+test("shows a card's history: when it came in and where it has been (tracer H1)", async ({
+  page,
+}) => {
+  await signIn(page, newEmail());
+  await addSolRing(page);
+  await createBinder(page, "Rares");
+  await go(page, "Add cards");
+  await page.getByRole("button", { name: "Open Sol Ring in Unfiled" }).click();
+  await page.getByRole("button", { name: "Page 1, row 1, column 1: empty" }).click();
+  await expectUnfiled(page, 0);
+  await openPlace(page, "binder", "Rares");
+  await page.getByRole("button", { name: "Page 1, row 1, column 1: Sol Ring" }).click();
+  await page.getByRole("button", { name: "History of Sol Ring" }).click();
+
+  const history = page.getByRole("list", { name: "History of Sol Ring" });
+  await expect(history.getByRole("listitem")).toHaveText([
+    /Added, to Unfiled$/,
+    /Moved from Unfiled to Rares, page 1, row 1, column 1$/,
+  ]);
+  // Only the history: a filled pocket's name over its picture leaves axe undecided (mtg-e3t.54).
+  const result = await new AxeBuilder({ page })
+    .include('[aria-label="History of Sol Ring"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+});
+
 test("every screen has no accessibility violations (tracer D1)", async ({ page }) => {
   await signIn(page, newEmail());
   await createBinder(page, "Rares");

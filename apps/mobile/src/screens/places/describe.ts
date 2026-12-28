@@ -10,7 +10,8 @@ export function describeLocation(vault: Vault, location: Location): string {
     case "from-trade":
       return "From Trade";
     case "deck": {
-      const deck = vault.decks().find((d) => d.id === location.deckId);
+      // A deleted deck keeps its name, for a card's history.
+      const deck = vault.deck(location.deckId);
       const name = deck?.name ?? "A deck";
       if (location.part === "main") return name;
       if (!deck) return name;
