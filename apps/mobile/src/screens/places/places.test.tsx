@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { fixturePrintings } from "@mtg/core/fakes";
-import { screen, userEvent, within } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import { go, renderApp } from "../../testing/render-app.tsx";
 
 const sol = fixturePrintings[0]!;
@@ -50,9 +50,12 @@ describe("binders, boxes and moving cards", () => {
     expect(await screen.findByLabelText("Unfiled: 1 card")).toBeOnTheScreen();
 
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
-    await user.press(
-      await screen.findByRole("button", { name: "Page 1, row 1, column 1: Sol Ring" }),
-    );
+    const taken = await screen.findByRole("button", { name: "Page 1, row 1, column 1: Sol Ring" });
+    // The pocket shows the card's picture, and its name only once the picture cannot load.
+    expect(within(taken).queryByText("Sol Ring")).toBeNull();
+    await fireEvent(within(taken).getByTestId("pocket-picture"), "error");
+    expect(within(taken).getByText("Sol Ring")).toBeOnTheScreen();
+    await user.press(taken);
     expect(await screen.findByText("Swap with Sol Ring?")).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "Swap" }));
 

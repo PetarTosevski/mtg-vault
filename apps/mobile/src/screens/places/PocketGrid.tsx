@@ -1,6 +1,7 @@
 import type { Vault } from "@mtg/core";
 import { BINDER_COLUMNS, BINDER_ROWS } from "@mtg/protocol";
 import type { BinderId, BinderPocket, PrintingId } from "@mtg/protocol";
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardImageUrl } from "../../card-image.tsx";
 import { colors, fonts } from "../../theme.ts";
@@ -37,24 +38,41 @@ export function PocketGrid(props: {
                 onPress={() => props.onPocket(pocket)}
                 style={[styles.pocket, card && styles.taken]}
               >
-                <Text numberOfLines={3} style={card ? styles.name : styles.empty}>
-                  {name ?? `${row}·${column}`}
-                </Text>
-                {card ? (
-                  // Over the name, which still shows if the image cannot load (offline).
-                  <Image
-                    source={{ uri: cardImageUrl(card.printingId) }}
-                    alt=""
-                    accessibilityIgnoresInvertColors
-                    style={styles.image}
-                  />
-                ) : null}
+                {card && name ? (
+                  <Picture id={card.printingId} name={name} />
+                ) : (
+                  <Text style={styles.empty}>{`${row}·${column}`}</Text>
+                )}
               </Pressable>
             );
           })}
         </View>
       ))}
     </View>
+  );
+}
+
+/**
+ * A pocket's card: its picture, or its name once the picture cannot load (offline).
+ * Never both: a name under a picture has no contrast anyone could vouch for (mtg-e3t.54).
+ */
+function Picture({ id, name }: { id: PrintingId; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <Text numberOfLines={3} style={styles.name}>
+        {name}
+      </Text>
+    );
+  return (
+    <Image
+      source={{ uri: cardImageUrl(id) }}
+      alt=""
+      testID="pocket-picture"
+      accessibilityIgnoresInvertColors
+      onError={() => setFailed(true)}
+      style={styles.image}
+    />
   );
 }
 

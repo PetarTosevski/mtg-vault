@@ -174,9 +174,7 @@ test("shows a card's history: when it came in and where it has been (tracer H1)"
     /Added, to Unfiled$/,
     /Moved from Unfiled to Rares, page 1, row 1, column 1$/,
   ]);
-  // Only the history: a filled pocket's name over its picture leaves axe undecided (mtg-e3t.54).
   const result = await new AxeBuilder({ page })
-    .include('[aria-label="History of Sol Ring"]')
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
