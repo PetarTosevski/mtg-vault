@@ -123,8 +123,8 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
     // Data read from storage is parsed like any other boundary input (rule 6).
     const place = StoredPlace.parse(JSON.parse(row.body));
     if (place.kind === "binder") {
-      const { id, name, forTrade } = place;
-      binders.push({ id, name, forTrade });
+      const { id, name, forTrade, scheme } = place;
+      binders.push({ id, name, forTrade, scheme });
     } else if (place.kind === "deck") {
       const { id, name, format, deckKind, lines, proxies, face, deleted } = place;
       decks.push({ id, name, format, deckKind, lines, proxies, face, deleted });

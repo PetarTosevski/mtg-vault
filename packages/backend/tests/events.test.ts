@@ -481,6 +481,34 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(JSON.parse(place!.body)).toMatchObject({ kind: "binder", forTrade: true });
   });
 
+  it("keeps what a binder is for, and refuses a scheme for a binder that is not there (tracer F1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const schemed = (n: number, binderId: string, scheme: unknown) => ({
+      ...envelope(n),
+      type: "binder.scheme-set",
+      binderId,
+      scheme,
+    });
+    const izzet = { kind: "colours", identity: "UR" };
+    await as.mutation(api.events.push, { events: [binder, schemed(120, id(100), izzet)] });
+    const read = async () => {
+      const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+      return JSON.parse(place!.body) as { scheme: unknown };
+    };
+    expect(await read()).toMatchObject({ kind: "binder", scheme: izzet });
+
+    // A later push starts from the stored row, and clearing the scheme is kept too.
+    const result = await as.mutation(api.events.push, {
+      events: [schemed(121, id(100), null), schemed(122, id(999), izzet)],
+    });
+    expect(result).toEqual({ stored: 1, refused: [{ eventId: id(122), code: "PLACE_UNKNOWN" }] });
+    expect((await read()).scheme).toBeNull();
+    await expect(
+      as.mutation(api.events.push, { events: [schemed(123, id(100), { kind: "set" })] }),
+    ).rejects.toThrow();
+  });
+
   it("keeps a deck's proxies between pushes, and refuses taking out one that is gone (tracer C3)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

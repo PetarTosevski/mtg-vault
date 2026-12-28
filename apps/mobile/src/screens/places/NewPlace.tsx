@@ -1,6 +1,8 @@
-import { COLOUR_SECTIONS, isVaultError } from "@mtg/core";
+import { COLOUR_SECTIONS, isVaultError, schemeFromName } from "@mtg/core";
+import type { BinderScheme } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
+import { SchemeChoice } from "./SchemeChoice.tsx";
 import { Button, ErrorText, Field, Muted, Panel, Row } from "./ui.tsx";
 
 type Sections = "colours" | "none" | "own";
@@ -17,12 +19,15 @@ export function NewPlace(props: {
   const [sections, setSections] = useState<Sections>("colours");
   const [own, setOwn] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** The scheme the user chose; until they choose, the name proposes one (mtg-i1y.54). */
+  const [chosen, setChosen] = useState<{ scheme: BinderScheme | null } | null>(null);
+  const scheme = chosen ? chosen.scheme : schemeFromName(name);
 
   async function create() {
     setError(null);
     try {
       if (kind === "binder") {
-        const id = await run((v) => v.createBinder(name.trim()));
+        const id = await run((v) => v.createBinder(name.trim(), scheme));
         props.onCreated({ kind, id });
       } else {
         const names =
@@ -57,7 +62,15 @@ export function NewPlace(props: {
         placeholder={kind === "binder" ? "Rares" : "Bulk"}
       />
       {kind === "binder" ? (
-        <Muted>3×3 pockets per page, as many pages as you fill.</Muted>
+        <>
+          <Muted>3×3 pockets per page, as many pages as you fill.</Muted>
+          <Muted>
+            {chosen || !scheme
+              ? "What is it for? Tick the colours it holds."
+              : "What is it for? Proposed from its name; change it if it is wrong."}
+          </Muted>
+          <SchemeChoice value={scheme} onChange={(next) => setChosen({ scheme: next })} />
+        </>
       ) : (
         <>
           <Muted>Sections (dividers):</Muted>

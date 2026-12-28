@@ -50,6 +50,7 @@ export {
 export {
   BinderCreated,
   BinderMarked,
+  BinderSchemeSet,
   BoxCreated,
   BuyerName,
   MAX_TRADE_CARDS,
@@ -120,3 +121,4 @@ export { TabMessage } from "./tabs.ts";
 export { EmailAddress, normalizeEmail } from "./email.ts";
 export { ImportPart, ImportRow, MAX_IMPORT_COUNT } from "./import.ts";
 export { MAX_WISH_COUNT, Wish, WishDetails, WishPriority, WishRule, WishTarget } from "./wish.ts";
+export { BinderScheme } from "./scheme.ts";

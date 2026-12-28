@@ -2,6 +2,7 @@ import { addedTo, copyOf, inOneCopy as workOn } from "./working-copy.ts";
 import { NO_DETAILS, NO_MARKS } from "@mtg/protocol";
 import type {
   BinderId,
+  BinderScheme,
   BoxId,
   CopyAttributes,
   CopyChanges,
@@ -63,6 +64,8 @@ export interface BinderState {
   readonly name: string;
   /** A trade binder: every card in it is for trade (tracer C2). */
   readonly forTrade: boolean;
+  /** What the binder is for; null without a scheme (tracer F1). */
+  readonly scheme: BinderScheme | null;
 }
 
 export interface BoxState {
@@ -310,6 +313,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           id: event.binderId,
           name: event.name,
           forTrade: false,
+          scheme: null,
         }),
         applied,
       };
@@ -317,6 +321,11 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const binder = state.binders.get(event.binderId) ?? fail("PLACE_UNKNOWN");
       const marked: BinderState = { ...binder, forTrade: event.forTrade };
       return { ...state, binders: copyOf(state.binders).set(binder.id, marked), applied };
+    }
+    case "binder.scheme-set": {
+      const binder = state.binders.get(event.binderId) ?? fail("PLACE_UNKNOWN");
+      const schemed: BinderState = { ...binder, scheme: event.scheme };
+      return { ...state, binders: copyOf(state.binders).set(binder.id, schemed), applied };
     }
     case "box.created":
       if (state.boxes.has(event.boxId)) fail("PLACE_ALREADY_EXISTS");

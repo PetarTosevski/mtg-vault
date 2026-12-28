@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CopyAttributes, CopyDetails, CopyMarks, NO_DETAILS, NO_MARKS } from "./copy.ts";
 import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
 import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, WishId } from "./ids.ts";
+import { BinderScheme } from "./scheme.ts";
 import { Wish } from "./wish.ts";
 import { DeckFace, DeckLine, Location } from "./location.ts";
 
@@ -63,6 +64,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     name: PlaceName,
     /** A trade binder (tracer C2). */
     forTrade: z.boolean().default(false),
+    /** What the binder is for (tracer F1); rows written before it have none. */
+    scheme: BinderScheme.nullable().default(null),
   }),
   z.strictObject({
     schemaVersion: z.literal(1),

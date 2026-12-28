@@ -13,6 +13,7 @@ import {
 } from "./ids.ts";
 import { DeckFace, DeckLine, DeckPart, Intake, IntakeDestination, Location } from "./location.ts";
 import { Money } from "./money.ts";
+import { BinderScheme } from "./scheme.ts";
 import { Wish, WishDetails } from "./wish.ts";
 
 const envelope = {
@@ -359,6 +360,15 @@ export const BinderMarked = z.strictObject({
 });
 export type BinderMarked = z.infer<typeof BinderMarked>;
 
+/** What a binder is for, or null for a binder without a scheme (tracer F1, mtg-i1y.54). */
+export const BinderSchemeSet = z.strictObject({
+  ...envelope,
+  type: z.literal("binder.scheme-set"),
+  binderId: BinderId,
+  scheme: BinderScheme.nullable(),
+});
+export type BinderSchemeSet = z.infer<typeof BinderSchemeSet>;
+
 /** The user wished for a card (tracer W1, decisions mtg-i1y.42, .88). */
 export const WishAdded = z.strictObject({
   ...envelope,
@@ -420,6 +430,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   CopyEdited,
   CopyMarked,
   BinderMarked,
+  BinderSchemeSet,
   WishAdded,
   WishChanged,
   WishRemoved,

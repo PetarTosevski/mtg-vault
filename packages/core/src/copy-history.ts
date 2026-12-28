@@ -98,6 +98,7 @@ export function copyHistory(
       // What never changes where a copy is. Named one by one, so a new event has to choose.
       case "binder.created":
       case "binder.marked":
+      case "binder.scheme-set":
       case "box.created":
       case "copy.edited":
       case "copy.marked":

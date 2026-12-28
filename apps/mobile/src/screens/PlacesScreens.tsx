@@ -1,4 +1,5 @@
-import type { Vault } from "@mtg/core";
+import type { BinderState, Vault } from "@mtg/core";
+import { useState } from "react";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet } from "react-native";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
@@ -14,7 +15,8 @@ import { DeckList, HolderList } from "./home/PlaceLists.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { BinderPages } from "./places/BinderPages.tsx";
 import { BoxView } from "./places/PlaceView.tsx";
-import { Heading, Muted, Row } from "./places/ui.tsx";
+import { SchemeChoice, describeScheme } from "./places/SchemeChoice.tsx";
+import { Button, Heading, Muted, Row } from "./places/ui.tsx";
 
 const HOME = { href: "/", name: "Back to the vault" } as const;
 
@@ -131,6 +133,7 @@ export function BinderScreen() {
           onPress={() => void run((v) => v.markBinder(binder.id, !binder.forTrade))}
         />
       </Row>
+      <BinderSchemeRow key={`scheme ${binder.id}`} binder={binder} />
       <BinderPages
         key={binder.id}
         vault={vault}
@@ -152,6 +155,35 @@ export function BoxScreen() {
     <>
       <ScreenHeader title={box.name} back={HOME} />
       <BoxView vault={vault} box={box} nameOf={nameOf} onOpen={setOpened} />
+    </>
+  );
+}
+
+/** What the binder is for, and changing it (tracer F1). */
+function BinderSchemeRow({ binder }: { binder: BinderState }) {
+  const { run } = useVault();
+  const [changing, setChanging] = useState(false);
+  return (
+    <>
+      <Row>
+        {changing ? null : <Muted>{describeScheme(binder.scheme)}</Muted>}
+        <Button
+          label={changing ? "Done" : "Change scheme"}
+          name={
+            changing
+              ? `Done with the scheme of ${binder.name}`
+              : `Change the scheme of ${binder.name}`
+          }
+          expanded={changing}
+          onPress={() => setChanging((open) => !open)}
+        />
+      </Row>
+      {changing ? (
+        <SchemeChoice
+          value={binder.scheme}
+          onChange={(scheme) => void run((v) => v.setBinderScheme(binder.id, scheme))}
+        />
+      ) : null}
     </>
   );
 }
