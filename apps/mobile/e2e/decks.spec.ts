@@ -61,6 +61,8 @@ test("the commander shows as the deck's face on every device, and a card outside
   await phone.getByLabel("Search cards you own").fill("o");
   await phone.getByRole("button", { name: "Add Krenko, Mob Boss from Unfiled to Goblins" }).click();
   await phone.getByRole("button", { name: "Add Counterspell from Unfiled to Goblins" }).click();
+  // Both cards have landed, so the figures above the tabs have stopped growing.
+  await expect(phone.getByText("Commander · 2/99")).toBeVisible();
   await deckTab(phone, "Cards");
   await phone.getByRole("button", { name: "Open Krenko, Mob Boss in Goblins" }).click();
   await phone.getByRole("button", { name: "Make Krenko, Mob Boss the commander" }).click();

@@ -33,6 +33,8 @@ export async function openPlace(page: Page, kind: "deck" | "binder" | "box", nam
   await page
     .getByRole("link", { name: `Open ${kind} ${name}`, exact: true })
     .click({ timeout: 15_000 });
+  // The address changes a moment after the press: a test that reads it must not get the old one.
+  await page.waitForURL(new RegExp(`/${kind}/`));
 }
 
 /** Opens the form for a new deck, or a new binder or box. */
@@ -86,10 +88,15 @@ export const addSolRing = (page: Page, nowUnfiled = 1) =>
 /** Shows a part of the open deck: a tab on a phone, all side by side on a wide window. */
 export async function deckTab(page: Page, part: "Cards" | "To get" | "Add" | "More") {
   if (isWide(page)) return;
-  await page
+  const tab = page
     .getByRole("tablist", { name: "Deck view" })
-    .getByRole("tab", { name: new RegExp(`^${part}`) })
-    .click();
+    .getByRole("tab", { name: new RegExp(`^${part}`) });
+  // The deck's figures above the tabs grow as cards land, and can move a tab from under a press
+  // that is already down: press again until it is the one showing (mtg-e3t.52).
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 2_000 });
+  }).toPass();
 }
 
 /** Opens a list deck's pull list: its own tab on a phone, a button on a wide window. */
