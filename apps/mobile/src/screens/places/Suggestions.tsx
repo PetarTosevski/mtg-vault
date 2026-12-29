@@ -1,9 +1,10 @@
-import { placesFor, schemeName, sectionFor } from "@mtg/core";
+import { aboveBulkLine, copyPrice, placesFor, schemeName, sectionFor } from "@mtg/core";
 import type { CopyState, FiledCard } from "@mtg/core";
 import type { BoxId, Location } from "@mtg/protocol";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useCardTexts, usePrintings } from "../../use-printings.ts";
 import { useLandGroups } from "../../use-land-group.ts";
+import { bulkWarning, usePriceSource } from "../../use-worth.ts";
 import { useVault } from "../../vault-context.tsx";
 import { sectionedByKind } from "./PlaceView.tsx";
 import { Button, Muted, Row } from "./ui.tsx";
@@ -31,6 +32,7 @@ export function Suggestions(props: {
   const text = useCardTexts(ids)?.get(copy.printingId);
   const rules = useCardRules(ids)?.get(copy.printingId);
   const landGroups = useLandGroups(ids);
+  const source = usePriceSource();
   if (copy.location.kind !== "unfiled" && copy.location.kind !== "from-trade") return null;
   if (!printing || !text || !rules) return null;
 
@@ -50,10 +52,14 @@ export function Suggestions(props: {
     (place) => onPickSection !== undefined || place.kind !== "box" || !needsPick(place.boxId),
   );
   if (places.length === 0) return null;
+  // A box is suggested for a card worth more than the bulk line: say so first (tracer V2).
+  const price = copyPrice(printing, source, copy.attributes.finish);
+  const warn = aboveBulkLine(price) && places.some((place) => place.kind === "box");
 
   return (
     <>
       <Muted>{props.title ?? "Suggested"}</Muted>
+      {warn && price ? <Muted>{bulkWarning(price)}</Muted> : null}
       <Row>
         {places.map((place) => {
           if (place.kind === "binder") {

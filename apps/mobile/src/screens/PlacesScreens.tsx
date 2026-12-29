@@ -6,7 +6,7 @@ import { StyleSheet } from "react-native";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
 import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
-import { describeWorth, useWorth } from "../use-worth.ts";
+import { describeBought, describeWorth, useWorth } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
 import { FORMAT_NAMES } from "./decks/formats.ts";
@@ -185,7 +185,14 @@ export function BoxScreen() {
 /** What the cards of a deck, binder or box are worth together (tracer V1); nothing for an empty one. */
 function PlaceWorth({ copies }: { copies: readonly CopyState[] }) {
   const worth = useWorth(copies);
-  return worth && copies.length > 0 ? <Muted>{describeWorth(worth)}</Muted> : null;
+  if (!worth || copies.length === 0) return null;
+  const bought = describeBought(worth);
+  return (
+    <>
+      <Muted>{describeWorth(worth)}</Muted>
+      {bought ? <Muted>{bought}</Muted> : null}
+    </>
+  );
 }
 
 /** What a binder or a box is for, and changing it (tracers F1, F2). */

@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PriceDay } from "@mtg/protocol";
 import { MemoryPriceHistory, fixturePrintings } from "./fakes/index.ts";
-import { copyPrice, pricePoints, priceSourceFor, shownPrice, worthOf } from "./prices.ts";
+import {
+  BULK_LINE,
+  aboveBulkLine,
+  copyPrice,
+  pricePoints,
+  priceSourceFor,
+  shownPrice,
+  worthOf,
+} from "./prices.ts";
 import { InMemoryEventStore, FixtureCatalog, ManualClock, SequentialIds } from "./fakes/index.ts";
 import { Vault } from "./vault.ts";
 import { describePriceHistoryContract } from "./testing/contracts.ts";
@@ -107,9 +115,40 @@ describe("worthOf (tracer V1)", () => {
       { printing: counterspell, finish: "nonfoil" },
       { printing: undefined, finish: "nonfoil" },
     ] as const;
-    expect(worthOf(copies, "cardmarket")).toEqual({ amount: 570, currency: "EUR", unpriced: 2 });
-    expect(worthOf(copies, "tcgplayer")).toEqual({ amount: 199, currency: "USD", unpriced: 3 });
-    expect(worthOf([], "tcgplayer")).toEqual({ amount: 0, currency: "USD", unpriced: 0 });
+    expect(worthOf(copies, "cardmarket")).toEqual({
+      amount: 570,
+      currency: "EUR",
+      unpriced: 2,
+      bought: null,
+    });
+    expect(worthOf(copies, "tcgplayer")).toMatchObject({
+      amount: 199,
+      currency: "USD",
+      unpriced: 3,
+    });
+    expect(worthOf([], "tcgplayer")).toMatchObject({ amount: 0, currency: "USD", unpriced: 0 });
+  });
+});
+
+describe("paid against worth, and the bulk line (tracer V2)", () => {
+  it("sums what was paid and what those copies are worth, in the market's currency only", () => {
+    const eur = (amount: number) => ({ amount, currency: "EUR" });
+    const copies = [
+      { printing: sol, finish: "nonfoil", paid: eur(100) },
+      { printing: sol, finish: "foil", paid: eur(500) },
+      { printing: sol, finish: "nonfoil", paid: null },
+      // Paid in another currency, or without a price now: not compared.
+      { printing: sol, finish: "nonfoil", paid: { amount: 300, currency: "USD" } },
+      { printing: counterspell, finish: "nonfoil", paid: eur(50) },
+    ] as const;
+    expect(worthOf(copies, "cardmarket").bought).toEqual({ paid: 600, worth: 570, copies: 2 });
+    expect(worthOf(copies, "tcgplayer").bought).toEqual({ paid: 300, worth: 199, copies: 1 });
+  });
+
+  it("draws the bulk line above 5", () => {
+    expect(aboveBulkLine({ amount: 501 })).toBe(true);
+    expect(aboveBulkLine({ amount: BULK_LINE })).toBe(false);
+    expect(aboveBulkLine(undefined)).toBe(false);
   });
 });
 

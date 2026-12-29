@@ -1,6 +1,6 @@
 import { isToken } from "@mtg/core";
 import { formatMoney } from "../../money.ts";
-import { useWorth } from "../../use-worth.ts";
+import { describeBought, useWorth } from "../../use-worth.ts";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -127,6 +127,7 @@ function Stats() {
   ).size;
   const inDecks = copies.filter((copy) => copy.location.kind === "deck").length;
   const worth = useWorth(owned);
+  const bought = worth && describeBought(worth);
   const count = (value: number) => value.toLocaleString("en");
   const figures = [
     { label: "cards", value: count(copies.length) },
@@ -148,6 +149,7 @@ function Stats() {
       {worth && worth.unpriced > 0 ? (
         <Muted>{`${worth.unpriced} ${worth.unpriced === 1 ? "card has" : "cards have"} no price and ${worth.unpriced === 1 ? "is" : "are"} not in the value.`}</Muted>
       ) : null}
+      {bought ? <Muted>{bought}</Muted> : null}
       {copies.length > 0 ? (
         <>
           <ColourBar counts={counts} />

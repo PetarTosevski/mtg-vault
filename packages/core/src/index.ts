@@ -72,6 +72,8 @@ export {
   type SuggestedPlace,
 } from "./place-schemes.ts";
 export {
+  BULK_LINE,
+  aboveBulkLine,
   copyPrice,
   pricePoints,
   priceSourceFor,

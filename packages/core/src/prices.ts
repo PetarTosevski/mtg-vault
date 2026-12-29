@@ -84,6 +84,16 @@ export interface Worth {
   readonly currency: string;
   /** Copies with no price from the source in their finish: not in `amount`. */
   readonly unpriced: number;
+  /**
+   * The copies with a paid price in the source's currency and a price now
+   * (tracer V2): what was paid for them and what they are worth; null when
+   * there is none.
+   */
+  readonly bought: {
+    readonly paid: number;
+    readonly worth: number;
+    readonly copies: number;
+  } | null;
 }
 
 /**
@@ -92,16 +102,39 @@ export interface Worth {
  * printing is unknown, or has no such price, counts as unpriced.
  */
 export function worthOf(
-  copies: readonly { readonly printing: CardPrinting | undefined; readonly finish: Finish }[],
+  copies: readonly {
+    readonly printing: CardPrinting | undefined;
+    readonly finish: Finish;
+    readonly paid?: { readonly amount: number; readonly currency: string } | null;
+  }[],
   source: PriceMarket,
 ): Worth {
   const currency = PRICE_COLUMNS.find((column) => column.source === source)?.currency ?? "EUR";
   let amount = 0;
   let unpriced = 0;
-  for (const { printing, finish } of copies) {
+  const bought = { paid: 0, worth: 0, copies: 0 };
+  for (const { printing, finish, paid } of copies) {
     const price = printing && copyPrice(printing, source, finish);
-    if (price) amount += price.amount;
-    else unpriced += 1;
+    if (!price) {
+      unpriced += 1;
+      continue;
+    }
+    amount += price.amount;
+    if (paid?.currency === currency) {
+      bought.paid += paid.amount;
+      bought.worth += price.amount;
+      bought.copies += 1;
+    }
   }
-  return { amount, currency, unpriced };
+  return { amount, currency, unpriced, bought: bought.copies > 0 ? bought : null };
 }
+
+/**
+ * The line above which a card is worth too much for a bulk box (decisions
+ * mtg-i1y.38, .106): 5 of the market's currency, in minor units. Fixed for now.
+ */
+export const BULK_LINE = 500;
+
+/** A card worth more than the bulk line: maybe not one for a box. */
+export const aboveBulkLine = (price: { readonly amount: number } | undefined): boolean =>
+  price !== undefined && price.amount > BULK_LINE;

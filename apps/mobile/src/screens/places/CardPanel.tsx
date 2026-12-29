@@ -1,4 +1,4 @@
-import { copyPrice, isVaultError, slotsOf } from "@mtg/core";
+import { aboveBulkLine, copyPrice, isVaultError, slotsOf } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
 import type {
   BinderId,
@@ -12,7 +12,7 @@ import type {
 import { useState } from "react";
 import { useLandGroups } from "../../use-land-group.ts";
 import { usePrintings } from "../../use-printings.ts";
-import { usePriceSource } from "../../use-worth.ts";
+import { bulkWarning, usePriceSource } from "../../use-worth.ts";
 import { formatMoney } from "../../money.ts";
 import { useVault } from "../../vault-context.tsx";
 import { sideOf, slotName } from "../decks/formats.ts";
@@ -231,6 +231,7 @@ export function CardPanel(props: {
           />
         </>
       ) : null}
+      {boxId && price && aboveBulkLine(price) ? <Muted>{bulkWarning(price)}</Muted> : null}
       {boxId ? (
         <Row>
           {(() => {

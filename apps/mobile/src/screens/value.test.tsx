@@ -61,4 +61,62 @@ describe("what the collection is worth (tracer V1)", () => {
     await waitFor(() => expect(within(figures).getByText("$1.99")).toBeOnTheScreen());
     expect(screen.getByText("2 cards have no price and are not in the value.")).toBeOnTheScreen();
   });
+
+  it("says what was paid against what those cards are worth, in total and for a place", async () => {
+    const user = userEvent.setup();
+    await renderApp({ at: "/", seed });
+    const paid = "Paid €1.00 for 1 card now worth €1.50: up €0.50";
+    expect(await screen.findByText(paid)).toBeOnTheScreen();
+    await user.press(await screen.findByRole("link", { name: "Open binder Rares" }));
+    expect(await screen.findByText(paid)).toBeOnTheScreen();
+  });
+});
+
+describe("the bulk warning (tracer V2)", () => {
+  const bolt = fixturePrintings[1]!;
+  /** A Lightning Bolt worth EUR 850 unfiled, another already in a box with a Sol Ring. */
+  async function seedBulk(vault: Vault) {
+    await vault.choosePriceSource("cardmarket");
+    const box = await vault.createBox("Bulk", []);
+    const inBox = { kind: "box", boxId: box, sectionId: null } as const;
+    await vault.addCopy({ printingId: bolt.id, attributes, to: inBox });
+    await vault.addCopy({ printingId: sol.id, attributes, to: inBox });
+    await vault.addCopy({ printingId: bolt.id, attributes });
+    await vault.addCopy({ printingId: sol.id, attributes });
+  }
+
+  it("warns when a box is picked for a card worth more than the line, and not for a cheap one", async () => {
+    const user = userEvent.setup();
+    await renderApp({ at: "/", seed: seedBulk });
+    const warning = "Worth €850.00, more than €5.00: maybe not one for a box.";
+    await user.press(await screen.findByRole("button", { name: "Open Lightning Bolt in Unfiled" }));
+    expect(screen.queryByText(warning)).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Bulk" }));
+    expect(await screen.findByText(warning)).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Close Lightning Bolt" }));
+
+    await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
+    await user.press(screen.getByRole("button", { name: "Bulk" }));
+    expect(await screen.findByRole("button", { name: "Into Bulk" })).toBeOnTheScreen();
+    expect(screen.queryByText(/maybe not one for a box/)).toBeNull();
+  });
+
+  it("flags the cards in a box that are worth more than the line", async () => {
+    const user = userEvent.setup();
+    await renderApp({ at: "/", seed: seedBulk });
+    await user.press(await screen.findByRole("link", { name: "Open box Bulk" }));
+    expect(
+      await screen.findByText(
+        "1 card here is worth more than €5.00: maybe not for a box. It shows its price.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", {
+        name: "Open Lightning Bolt in Bulk, In the box, worth €850.00",
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "Open Sol Ring in Bulk, In the box" }),
+    ).toBeOnTheScreen();
+  });
 });
