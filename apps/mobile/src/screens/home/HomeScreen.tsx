@@ -1,4 +1,6 @@
 import { isToken } from "@mtg/core";
+import { formatMoney } from "../../money.ts";
+import { useWorth } from "../../use-worth.ts";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -110,7 +112,7 @@ export function HomeScreen() {
   );
 }
 
-/** The canvas's third figure, the estimated value, waits for prices (mtg-e3t.39). */
+/** The collection in figures; its value by the chosen market, tokens left out (tracer V1). */
 function Stats() {
   const { vault } = useVault();
   const wide = useWindowDimensions().width >= WIDE;
@@ -124,22 +126,28 @@ function Stats() {
     copies.map((copy) => printings?.get(copy.printingId)?.oracleId ?? copy.printingId),
   ).size;
   const inDecks = copies.filter((copy) => copy.location.kind === "deck").length;
+  const worth = useWorth(owned);
+  const count = (value: number) => value.toLocaleString("en");
   const figures = [
-    { label: "cards", value: copies.length },
-    { label: "unique", value: unique },
-    { label: "in decks", value: inDecks },
-    ...(tokens > 0 ? [{ label: "tokens", value: tokens }] : []),
+    { label: "cards", value: count(copies.length) },
+    { label: "unique", value: count(unique) },
+    { label: "in decks", value: count(inDecks) },
+    ...(tokens > 0 ? [{ label: "tokens", value: count(tokens) }] : []),
+    ...(worth && copies.length > 0 ? [{ label: "value", value: formatMoney(worth) }] : []),
   ];
   return (
     <View style={styles.summary}>
       <View role="group" aria-label="Your collection in figures" style={styles.stats}>
         {figures.map(({ label, value }) => (
           <View key={label} style={styles.figure}>
-            <Text style={styles.value}>{value.toLocaleString("en")}</Text>
+            <Text style={styles.value}>{value}</Text>
             <Text style={styles.label}>{label}</Text>
           </View>
         ))}
       </View>
+      {worth && worth.unpriced > 0 ? (
+        <Muted>{`${worth.unpriced} ${worth.unpriced === 1 ? "card has" : "cards have"} no price and ${worth.unpriced === 1 ? "is" : "are"} not in the value.`}</Muted>
+      ) : null}
       {copies.length > 0 ? (
         <>
           <ColourBar counts={counts} />

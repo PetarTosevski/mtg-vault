@@ -1,9 +1,19 @@
-import { isVaultError, slotsOf } from "@mtg/core";
+import { copyPrice, isVaultError, slotsOf } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
-import type { BinderId, BinderPocket, BoxId, DeckPart, Location, PrintingId } from "@mtg/protocol";
+import type {
+  BinderId,
+  BinderPocket,
+  BoxId,
+  DeckPart,
+  Location,
+  Money,
+  PrintingId,
+} from "@mtg/protocol";
 import { useState } from "react";
 import { useLandGroups } from "../../use-land-group.ts";
 import { usePrintings } from "../../use-printings.ts";
+import { usePriceSource } from "../../use-worth.ts";
+import { formatMoney } from "../../money.ts";
 import { useVault } from "../../vault-context.tsx";
 import { sideOf, slotName } from "../decks/formats.ts";
 import { describeAttributes, describeDetails } from "./copy-details.tsx";
@@ -50,6 +60,9 @@ export function CardPanel(props: {
   const [history, setHistory] = useState(false);
   const [prices, setPrices] = useState(false);
   const printing = usePrintings([copy.printingId])?.get(copy.printingId);
+  const source = usePriceSource();
+  const price = printing && copyPrice(printing, source, copy.attributes.finish);
+  const worthLine = price ? worthAgainstPaid(price, copy.details.purchasePrice) : null;
   const landGroup = useLandGroups([copy.printingId]).get(copy.printingId);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
@@ -121,6 +134,7 @@ export function CardPanel(props: {
       <Muted>
         {`${printing ? `${edition(printing)} · ` : ""}${describeAttributes(copy.attributes)}`}
       </Muted>
+      {worthLine ? <Muted>{worthLine}</Muted> : null}
       {landGroup ? <Muted>{`Kind of land: ${landGroup}`}</Muted> : null}
       {describeDetails(copy.details).map((line) => (
         <Muted key={line}>{line}</Muted>
@@ -347,4 +361,19 @@ function SlotChoices(props: {
       </Row>
     );
   });
+}
+
+/**
+ * "Worth €1.50", and against what was paid when that is in the same currency
+ * (tracer V1, mtg-i1y.106): "Worth €1.50 · paid €1.00 · up €0.50".
+ */
+function worthAgainstPaid(worth: Money, paid: Money | null): string {
+  const now = `Worth ${formatMoney(worth)}`;
+  if (!paid || paid.currency !== worth.currency) return now;
+  const change = worth.amount - paid.amount;
+  const moved =
+    change === 0
+      ? "the same"
+      : `${change > 0 ? "up" : "down"} ${formatMoney({ ...worth, amount: Math.abs(change) })}`;
+  return `${now} · paid ${formatMoney(paid)} · ${moved}`;
 }

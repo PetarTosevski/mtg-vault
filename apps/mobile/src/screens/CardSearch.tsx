@@ -1,4 +1,4 @@
-import { isVaultError, priceSourceFor, readCardQuery, shownPrice } from "@mtg/core";
+import { isVaultError, readCardQuery, shownPrice } from "@mtg/core";
 import type { CardCatalog, CatalogStatus } from "@mtg/core";
 import type {
   CardPrinting,
@@ -12,10 +12,10 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
 import { formatMoney } from "../money.ts";
-import { deviceRegion } from "../region";
 import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { usePrintings } from "../use-printings.ts";
+import { usePriceSource } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
 import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
 import { DestinationPicker } from "./places/DestinationPicker.tsx";
@@ -69,7 +69,7 @@ export function CardSearch(props: {
   const [fresh, setFresh] = useState<{ id: CopyId; name: string } | null>(null);
   const latestQuery = useRef(query);
   const owned = useOwnedCounts();
-  const [source] = useState(() => priceSourceFor(deviceRegion()));
+  const source = usePriceSource();
   // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
   const { newCopy: defaults, setNewCopy: setDefaults } = useSession();
 

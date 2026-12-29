@@ -1,11 +1,11 @@
-import { isVaultError, priceSourceFor, shownPrice, wishedPrinting } from "@mtg/core";
+import { isVaultError, shownPrice, wishedPrinting } from "@mtg/core";
 import type { CardPrintings, Vault, WishState } from "@mtg/core";
 import { Condition, MAX_WISH_COUNT, WishPriority, WishRule } from "@mtg/protocol";
 import type { WishDetails, WishTarget } from "@mtg/protocol";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { formatMoney } from "../../money.ts";
-import { deviceRegion } from "../../region";
+import { usePriceSource } from "../../use-worth.ts";
 import { ScreenHeader } from "../../shell/ScreenHeader.tsx";
 import { colors } from "../../theme.ts";
 import { useCardPrintings } from "../../use-printings.ts";
@@ -79,7 +79,7 @@ function WishRow(props: {
   const { wish, card, attempt } = props;
   const { vault } = useVault();
   const [editing, setEditing] = useState(false);
-  const [source] = useState(() => priceSourceFor(deviceRegion()));
+  const source = usePriceSource();
   const name = card?.usual?.name ?? "…";
   const printing = card && wishedPrinting(wish.target, card, source);
   // "Any printing" has no one price: the picture shown for it is only one of many.

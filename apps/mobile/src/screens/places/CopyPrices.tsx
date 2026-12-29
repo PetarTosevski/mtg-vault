@@ -1,19 +1,13 @@
-import { isVaultError, pricePoints, priceSourceFor } from "@mtg/core";
+import { isVaultError, pricePoints } from "@mtg/core";
 import type { CopyState, PricePoint } from "@mtg/core";
-import type { PriceMarket } from "@mtg/protocol";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatMoney } from "../../money.ts";
-import { deviceRegion } from "../../region";
+import { MARKET_NAMES, usePriceSource } from "../../use-worth.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { finishName } from "./copy-details.tsx";
 import { Button, ErrorText, Muted } from "./ui.tsx";
-
-const MARKETS: Readonly<Record<PriceMarket, string>> = {
-  cardmarket: "Cardmarket",
-  tcgplayer: "TCGplayer",
-};
 
 type Read = { of: string; points: readonly PricePoint[] } | { of: string; failed: string } | null;
 
@@ -25,7 +19,7 @@ type Read = { of: string; points: readonly PricePoint[] } | { of: string; failed
  */
 export function CopyPrices({ copy, name }: { copy: CopyState; name: string }) {
   const { prices } = useVault();
-  const [source] = useState(() => priceSourceFor(deviceRegion()));
+  const source = usePriceSource();
   const [tries, setTries] = useState(0);
   const [read, setRead] = useState<Read>(null);
   const { finish } = copy.attributes;
@@ -61,7 +55,7 @@ export function CopyPrices({ copy, name }: { copy: CopyState; name: string }) {
       </>
     );
   }
-  const kind = `${MARKETS[source]}, ${finishName(finish).toLowerCase()}`;
+  const kind = `${MARKET_NAMES[source]}, ${finishName(finish).toLowerCase()}`;
   if (read.points.length === 0) {
     return (
       <Muted>{`No ${kind} prices recorded for this card yet. Prices are recorded once a day.`}</Muted>

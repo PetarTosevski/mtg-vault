@@ -26,6 +26,7 @@ import type {
   IntakeDestination,
   Location,
   OracleId,
+  PriceMarket,
   PrintingId,
   Removal,
   WishDetails,
@@ -732,6 +733,19 @@ export class Vault {
     return this.#serial(async () => {
       if (sameDestination(this.destinationFor(intake), to)) return;
       await this.#commit({ ...this.#envelope(), type: "intake.destination-chosen", intake, to });
+    });
+  }
+
+  /** The market the user chose for prices; null until they choose, and the device's region decides (tracer V1). */
+  priceSource(): PriceMarket | null {
+    return this.#state.priceSource;
+  }
+
+  /** Remembers which market's prices to show; nothing if that is so already. */
+  choosePriceSource(source: PriceMarket): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.priceSource === source) return;
+      await this.#commit({ ...this.#envelope(), type: "prices.source-chosen", source });
     });
   }
 

@@ -20,6 +20,7 @@ import type {
   Intake,
   IntakeDestination,
   Location,
+  PriceMarket,
   PrintingId,
   SectionId,
   VaultEvent,
@@ -112,6 +113,8 @@ export interface CollectionState {
   readonly wishes: ReadonlyMap<WishId, WishState>;
   /** Where new cards go, for each kind of intake the user chose a destination for (tracer F1). */
   readonly destinations: ReadonlyMap<Intake, IntakeDestination>;
+  /** The market the user chose for prices; null until they choose (tracer V1). */
+  readonly priceSource: PriceMarket | null;
   /** Which copy is in each binder pocket (`pocketKey`): one copy per pocket (D5). */
   readonly pockets: ReadonlyMap<string, CopyId>;
   readonly applied: ReadonlySet<EventId>;
@@ -124,6 +127,7 @@ export const emptyCollection: CollectionState = {
   decks: new Map(),
   wishes: new Map(),
   destinations: new Map(),
+  priceSource: null,
   pockets: new Map(),
   applied: new Set(),
 };
@@ -450,6 +454,8 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
         destinations: copyOf(state.destinations).set(event.intake, event.to),
         applied,
       };
+    case "prices.source-chosen":
+      return { ...state, priceSource: event.source, applied };
     case "copy.moved": {
       const copy = copyAt(state, event.copyId, event.from);
       if (sameLocation(event.from, event.to)) fail("SAME_PLACE");

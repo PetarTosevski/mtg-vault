@@ -13,6 +13,7 @@ import {
 } from "./ids.ts";
 import { DeckFace, DeckLine, DeckPart, Intake, IntakeDestination, Location } from "./location.ts";
 import { Money } from "./money.ts";
+import { PriceMarket } from "./price.ts";
 import { PlaceScheme } from "./scheme.ts";
 import { Wish, WishDetails } from "./wish.ts";
 
@@ -416,6 +417,14 @@ export const IntakeDestinationChosen = z.strictObject({
 });
 export type IntakeDestinationChosen = z.infer<typeof IntakeDestinationChosen>;
 
+/** The user chose which market's prices the app shows and values cards by (tracer V1, mtg-i1y.106). */
+export const PriceSourceChosen = z.strictObject({
+  ...envelope,
+  type: z.literal("prices.source-chosen"),
+  source: PriceMarket,
+});
+export type PriceSourceChosen = z.infer<typeof PriceSourceChosen>;
+
 /** Every event in the collection log (rule 8). Readers dispatch on `type` and `schemaVersion` (rule 7). */
 export const VaultEvent = z.discriminatedUnion("type", [
   CopyAdded,
@@ -445,5 +454,6 @@ export const VaultEvent = z.discriminatedUnion("type", [
   WishChanged,
   WishRemoved,
   IntakeDestinationChosen,
+  PriceSourceChosen,
 ]);
 export type VaultEvent = z.infer<typeof VaultEvent>;

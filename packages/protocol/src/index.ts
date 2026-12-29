@@ -53,6 +53,7 @@ export {
   BinderSchemeSet,
   BoxCreated,
   BoxSchemeSet,
+  PriceSourceChosen,
   BuyerName,
   MAX_TRADE_CARDS,
   CopiesSwapped,

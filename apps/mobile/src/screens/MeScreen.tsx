@@ -1,18 +1,44 @@
+import { PriceMarket } from "@mtg/protocol";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useAccount } from "../account-context.tsx";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
 import { colors, fonts } from "../theme.ts";
 import { ExportPanel } from "./ExportPanel.tsx";
-import { Button, Panel, Row } from "./places/ui.tsx";
+import { MARKET_NAMES, usePriceSource } from "../use-worth.ts";
+import { useVault } from "../vault-context.tsx";
+import { Button, Muted, Panel, Row } from "./places/ui.tsx";
 
 export function MeScreen() {
   return (
     <>
       <ScreenHeader title="Me" />
+      <PriceSourceChoice />
       <ExportPanel />
       <SignOut />
     </>
+  );
+}
+
+/** Which market's prices the app shows and values cards by, on every device (tracer V1, mtg-i1y.106). */
+function PriceSourceChoice() {
+  const { run } = useVault();
+  const source = usePriceSource();
+  return (
+    <Panel>
+      <Muted>{`Prices from: ${MARKET_NAMES[source]}`}</Muted>
+      <Row>
+        {PriceMarket.options.map((market) => (
+          <Button
+            key={market}
+            label={market === "cardmarket" ? "Cardmarket (€)" : "TCGplayer ($)"}
+            name={`Prices from ${MARKET_NAMES[market]}`}
+            selected={market === source}
+            onPress={() => void run((v) => v.choosePriceSource(market))}
+          />
+        ))}
+      </Row>
+    </Panel>
   );
 }
 

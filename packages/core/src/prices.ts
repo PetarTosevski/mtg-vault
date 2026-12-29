@@ -67,3 +67,41 @@ export function pricePoints(
   }
   return points;
 }
+
+/** The price of a printing from `source` in exactly this finish; undefined when it has none. */
+export function copyPrice(
+  printing: CardPrinting,
+  source: PriceMarket,
+  finish: Finish,
+): PriceSnapshot | undefined {
+  return (printing.prices ?? []).find((p) => p.source === source && p.finish === finish);
+}
+
+/** What some copies are worth together (tracer V1, decision mtg-i1y.106). */
+export interface Worth {
+  /** Minor units of `currency`, over the copies that have a price. */
+  readonly amount: number;
+  readonly currency: string;
+  /** Copies with no price from the source in their finish: not in `amount`. */
+  readonly unpriced: number;
+}
+
+/**
+ * The worth of copies by `source`: each at its printing's price for its own
+ * finish, whatever its condition and language (mtg-i1y.106). A copy whose
+ * printing is unknown, or has no such price, counts as unpriced.
+ */
+export function worthOf(
+  copies: readonly { readonly printing: CardPrinting | undefined; readonly finish: Finish }[],
+  source: PriceMarket,
+): Worth {
+  const currency = PRICE_COLUMNS.find((column) => column.source === source)?.currency ?? "EUR";
+  let amount = 0;
+  let unpriced = 0;
+  for (const { printing, finish } of copies) {
+    const price = printing && copyPrice(printing, source, finish);
+    if (price) amount += price.amount;
+    else unpriced += 1;
+  }
+  return { amount, currency, unpriced };
+}

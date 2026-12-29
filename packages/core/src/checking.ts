@@ -99,6 +99,9 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         if (event.to.kind === "binder") binders.add(event.to.binderId);
         if (event.to.kind === "box") boxes.add(event.to.boxId);
         break;
+      // A setting: it reads no copy and no place.
+      case "prices.source-chosen":
+        break;
       case "copy.moved":
         copies.add(event.copyId);
         place(event.from);

@@ -1,4 +1,4 @@
-import type { Vault } from "@mtg/core";
+import type { CopyState, Vault } from "@mtg/core";
 import type { PlaceScheme } from "@mtg/protocol";
 import { useState } from "react";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
@@ -6,6 +6,7 @@ import { StyleSheet } from "react-native";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
 import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
+import { describeWorth, useWorth } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
 import { FORMAT_NAMES } from "./decks/formats.ts";
@@ -88,6 +89,7 @@ export function DeckScreen() {
   const router = useRouter();
   const deck = useNamed((vault) => vault.decks());
   const { nameOf, setOpened, layouts, setLayout } = useSession();
+  const { vault } = useVault();
   if (!deck) return <NotHere what="deck" />;
   return (
     <>
@@ -96,6 +98,7 @@ export function DeckScreen() {
         title={deck.name}
         back={HOME}
       />
+      <PlaceWorth copies={vault.copiesInDeck(deck.id)} />
       <DeckView
         key={deck.id}
         deck={deck}
@@ -134,6 +137,11 @@ export function BinderScreen() {
           onPress={() => void run((v) => v.markBinder(binder.id, !binder.forTrade))}
         />
       </Row>
+      <PlaceWorth
+        copies={vault
+          .copies()
+          .filter((c) => c.location.kind === "binder" && c.location.binderId === binder.id)}
+      />
       <SchemeRow
         key={`scheme ${binder.id}`}
         place={binder}
@@ -159,6 +167,11 @@ export function BoxScreen() {
   return (
     <>
       <ScreenHeader title={box.name} back={HOME} />
+      <PlaceWorth
+        copies={vault
+          .copies()
+          .filter((c) => c.location.kind === "box" && c.location.boxId === box.id)}
+      />
       <SchemeRow
         key={`scheme ${box.id}`}
         place={box}
@@ -167,6 +180,12 @@ export function BoxScreen() {
       <BoxView vault={vault} box={box} nameOf={nameOf} onOpen={setOpened} />
     </>
   );
+}
+
+/** What the cards of a deck, binder or box are worth together (tracer V1); nothing for an empty one. */
+function PlaceWorth({ copies }: { copies: readonly CopyState[] }) {
+  const worth = useWorth(copies);
+  return worth && copies.length > 0 ? <Muted>{describeWorth(worth)}</Muted> : null;
 }
 
 /** What a binder or a box is for, and changing it (tracers F1, F2). */

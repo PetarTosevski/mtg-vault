@@ -41,12 +41,26 @@ async function renderWithPrices(prices: MemoryPriceHistory, finish: Finish = "no
   return user;
 }
 
+/** Whether a rendered element is somewhere inside another. */
+const isInside = (
+  element: ReturnType<typeof screen.getByText>,
+  container: ReturnType<typeof screen.getByText>,
+): boolean => {
+  for (let at = element.parent; at; at = at.parent) if (at === container) return true;
+  return false;
+};
+
 /** The listed days and prices, top to bottom (the test renderer finds no list by its role). */
 const shown = () => {
   const texts = (pattern: RegExp) =>
     screen.getAllByText(pattern).map((text) => text.props.children as string);
   const days = texts(/^\d{4}-\d\d-\d\d$/);
-  const amounts = texts(/^[€$]\d+\.\d\d$/);
+  // The home figures show the collection's value too: that one is no day's price.
+  const figures = screen.getByLabelText("Your collection in figures");
+  const amounts = screen
+    .getAllByText(/^[€$]\d+\.\d\d$/)
+    .filter((text) => !isInside(text, figures))
+    .map((text) => text.props.children as string);
   return days.map((on, i) => [on, amounts[i]]);
 };
 const listed = () => screen.queryAllByText(/^\d{4}-\d\d-\d\d$/).length;

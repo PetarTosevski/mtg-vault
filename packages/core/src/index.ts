@@ -71,7 +71,15 @@ export {
   type FiledCard,
   type SuggestedPlace,
 } from "./place-schemes.ts";
-export { pricePoints, priceSourceFor, shownPrice, type PricePoint } from "./prices.ts";
+export {
+  copyPrice,
+  pricePoints,
+  priceSourceFor,
+  shownPrice,
+  worthOf,
+  type PricePoint,
+  type Worth,
+} from "./prices.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";
 export type { CollectionRows, Footprint } from "./checking.ts";

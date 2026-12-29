@@ -509,6 +509,21 @@ describe("events.push: places and moves (tracer 5)", () => {
     ).rejects.toThrow();
   });
 
+  it("stores the choice of price source, and refuses a market it does not know (tracer V1)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const chosen = (n: number, source: string) => ({
+      ...envelope(n),
+      type: "prices.source-chosen",
+      source,
+    });
+    expect(await as.mutation(api.events.push, { events: [chosen(140, "cardmarket")] })).toEqual({
+      stored: 1,
+      refused: [],
+    });
+    await expect(as.mutation(api.events.push, { events: [chosen(141, "ebay")] })).rejects.toThrow();
+  });
+
   it("keeps what a box is for, and refuses a scheme for a box that is not there (tracer F2)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

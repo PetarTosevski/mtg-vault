@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PriceDay } from "@mtg/protocol";
 import { MemoryPriceHistory, fixturePrintings } from "./fakes/index.ts";
-import { pricePoints, priceSourceFor, shownPrice } from "./prices.ts";
+import { copyPrice, pricePoints, priceSourceFor, shownPrice, worthOf } from "./prices.ts";
+import { InMemoryEventStore, FixtureCatalog, ManualClock, SequentialIds } from "./fakes/index.ts";
+import { Vault } from "./vault.ts";
 import { describePriceHistoryContract } from "./testing/contracts.ts";
 
 const [sol, , counterspell, , krenko] = fixturePrintings;
@@ -91,5 +93,44 @@ describe("MemoryPriceHistory", () => {
     await expect(history.daysOf(sol.id)).rejects.toMatchObject({
       code: "PRICE_HISTORY_NOT_REACHED",
     });
+  });
+});
+
+describe("worthOf (tracer V1)", () => {
+  it("values each copy at its printing's price for its own finish", () => {
+    expect(copyPrice(sol, "cardmarket", "foil")?.amount).toBe(420);
+    expect(copyPrice(counterspell, "cardmarket", "nonfoil")).toBeUndefined();
+    const copies = [
+      { printing: sol, finish: "nonfoil" },
+      { printing: sol, finish: "foil" },
+      // No non-foil price: not valued by the foil one.
+      { printing: counterspell, finish: "nonfoil" },
+      { printing: undefined, finish: "nonfoil" },
+    ] as const;
+    expect(worthOf(copies, "cardmarket")).toEqual({ amount: 570, currency: "EUR", unpriced: 2 });
+    expect(worthOf(copies, "tcgplayer")).toEqual({ amount: 199, currency: "USD", unpriced: 3 });
+    expect(worthOf([], "tcgplayer")).toEqual({ amount: 0, currency: "USD", unpriced: 0 });
+  });
+});
+
+describe("the price source the user chose (tracer V1)", () => {
+  it("is none until chosen, is kept, and is written once per change", async () => {
+    const store = new InMemoryEventStore();
+    const deps = {
+      store,
+      catalog: new FixtureCatalog(fixturePrintings),
+      clock: new ManualClock(),
+      ids: new SequentialIds(),
+    };
+    const vault = await Vault.open(deps);
+    expect(vault.priceSource()).toBeNull();
+    await vault.choosePriceSource("cardmarket");
+    await vault.choosePriceSource("cardmarket");
+    await vault.choosePriceSource("tcgplayer");
+    expect((await store.readAll()).map((event) => event.type)).toEqual([
+      "prices.source-chosen",
+      "prices.source-chosen",
+    ]);
+    expect((await Vault.open(deps)).priceSource()).toBe("tcgplayer");
   });
 });
