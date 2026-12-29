@@ -1,5 +1,5 @@
 import { VaultEvent } from "@mtg/protocol";
-import type { DeckId, DeckPart, Location } from "@mtg/protocol";
+import type { DeckId, DeckPart, Location, PrintingId } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { footprint } from "./checking.ts";
 import { replay } from "./collection.ts";
@@ -102,5 +102,39 @@ describe("changing a deck's format (tracer 8h)", () => {
     expect([...footprint([change]).wholeDecks]).toEqual([deck]);
     const { skipped } = replay([...(await store.readAll()), change]);
     expect(skipped).toMatchObject([{ code: "DECK_SLOT_IN_USE" }]);
+  });
+});
+
+describe("a deck's tokens (tracer F6)", () => {
+  it("are links: one token on many decks, never twice on one, and off again", async () => {
+    const { vault, store } = await setup();
+    const burn = await vault.createDeck("Burn", "modern");
+    const goblins = await vault.createDeck("Goblins", "commander");
+    await vault.linkToken(burn, sol!.id);
+    await vault.linkToken(burn, bolt!.id);
+    await vault.linkToken(burn, sol!.id);
+    await vault.linkToken(goblins, sol!.id);
+    const tokens = () => vault.decks().map((deck) => deck.tokens);
+    expect(tokens()).toEqual([[sol!.id, bolt!.id], [sol!.id]]);
+    // A link is no copy: nothing is owned, and nothing is in the deck.
+    expect(vault.copies()).toEqual([]);
+
+    await vault.unlinkToken(burn, sol!.id);
+    await vault.unlinkToken(burn, sol!.id);
+    expect(tokens()).toEqual([[bolt!.id], [sol!.id]]);
+    // Replaying the log gives the same decks (rule 11).
+    const replayed = replay((await store.readAll()).map((event) => VaultEvent.parse(event)));
+    expect([...replayed.state.decks.values()].map((deck) => deck.tokens)).toEqual(tokens());
+  });
+
+  it("refuses a printing the card list does not know, and a deck that is not there", async () => {
+    const { vault } = await setup();
+    const deck = await vault.createDeck("Burn", "modern");
+    await expect(
+      vault.linkToken(deck, "00000000-0000-4000-8000-00000000dead" as PrintingId),
+    ).rejects.toSatisfy(code("PRINTING_UNKNOWN"));
+    await expect(
+      vault.linkToken("00000000-0000-4000-8000-00000000dead" as DeckId, sol!.id),
+    ).rejects.toSatisfy(code("PLACE_UNKNOWN"));
   });
 });

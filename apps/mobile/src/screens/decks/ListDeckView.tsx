@@ -30,6 +30,7 @@ import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
 import { DeckFrame } from "./DeckFrame.tsx";
 import { DeckFace } from "./DeckFace.tsx";
 import { DeckExport } from "./DeckExport.tsx";
+import { DeckTokens, LinkToken } from "./DeckTokens.tsx";
 import type { DeckViewProps } from "./DeckView.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
@@ -322,6 +323,7 @@ export function ListDeckView(props: DeckViewProps) {
             {proxied.filter((line) => line.part === "side").map(proxyCard)}
             {missingSide.map(missingCard)}
           </SideCards>
+          <DeckTokens deck={deck} attempt={attempt} />
         </>
       }
       get={{
@@ -393,6 +395,7 @@ export function ListDeckView(props: DeckViewProps) {
               pick: (printing) => listCard(printing, "side"),
             }}
           />
+          <LinkToken deck={deck} attempt={attempt} />
         </>
       }
       more={

@@ -32,8 +32,8 @@ export interface SearchTarget {
 }
 
 /** What the typed text finds in the card list, and the parts of it that were not understood. */
-async function find(catalog: CardCatalog, text: string) {
-  const query = readCardQuery(text);
+async function find(catalog: CardCatalog, text: string, only = "") {
+  const query = readCardQuery(`${text} ${only}`);
   return { found: await catalog.search(query), unread: query.unread };
 }
 
@@ -52,10 +52,13 @@ async function find(catalog: CardCatalog, text: string) {
 export function CardSearch(props: {
   label?: string;
   into?: SearchTarget;
+  /** Query text every search also carries, e.g. "t:token" to find tokens alone. */
+  only?: string;
   text?: string;
   onText?: (text: string) => void;
 }) {
   const label = props.label ?? "Search cards";
+  const { only } = props;
   const { vault, catalog, run, catalogStatus } = useVault();
   const target = props.into?.name ?? destinationName(vault, vault.destinationFor("search"));
   const [typed, setTyped] = useState("");
@@ -77,7 +80,7 @@ export function CardSearch(props: {
     setTyped(text);
     props.onText?.(text);
     latestQuery.current = text;
-    const { found, unread: left } = await find(catalog, text);
+    const { found, unread: left } = await find(catalog, text, only);
     if (latestQuery.current === text) {
       setResults(found);
       setUnread(left);
@@ -91,7 +94,7 @@ export function CardSearch(props: {
     const text = latestQuery.current;
     if (listVersion === null || text.trim() === "") return;
     let live = true;
-    void find(catalog, text).then(({ found, unread: left }) => {
+    void find(catalog, text, only).then(({ found, unread: left }) => {
       if (!live || latestQuery.current !== text) return;
       setResults(found);
       setUnread(left);
@@ -99,7 +102,7 @@ export function CardSearch(props: {
     return () => {
       live = false;
     };
-  }, [catalog, listVersion]);
+  }, [catalog, listVersion, only]);
 
   async function toggle(card: CardPrinting) {
     if (open?.card === card.oracleId) return setOpen(null);

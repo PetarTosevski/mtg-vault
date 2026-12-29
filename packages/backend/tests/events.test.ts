@@ -411,6 +411,43 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect(JSON.parse(place!.body)).toMatchObject({ format: "oathbreaker", face });
   });
 
+  it("keeps the tokens linked to a deck on its row, and refuses a link to a deck that is not there (tracer F6)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deckId = id(900);
+    const PRINTING = id(498);
+    const link = (n: number, type: string, deck = deckId) => ({
+      ...envelope(n),
+      type,
+      deckId: deck,
+      printingId: PRINTING,
+    });
+    const created = {
+      ...envelope(90),
+      type: "deck.created",
+      deckId,
+      name: "Burn",
+      format: "modern",
+    };
+    expect(
+      await as.mutation(api.events.push, {
+        events: [
+          created,
+          link(91, "deck.token.linked"),
+          link(92, "deck.token.linked"),
+          link(93, "deck.token.linked", id(990)),
+        ],
+      }),
+    ).toEqual({ stored: 3, refused: [{ eventId: id(93), code: "PLACE_UNKNOWN" }] });
+    const body = async () => {
+      const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+      return JSON.parse(place!.body) as { tokens: string[] };
+    };
+    expect((await body()).tokens).toEqual([PRINTING]);
+    await as.mutation(api.events.push, { events: [link(94, "deck.token.unlinked")] });
+    expect((await body()).tokens).toEqual([]);
+  });
+
   it("takes a destination for new cards, and refuses one that does not exist (tracer F1)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

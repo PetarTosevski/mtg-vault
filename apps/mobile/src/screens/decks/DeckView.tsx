@@ -16,6 +16,7 @@ import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { DeckExport } from "./DeckExport.tsx";
+import { DeckTokens, LinkToken } from "./DeckTokens.tsx";
 import { DeckFrame } from "./DeckFrame.tsx";
 import { DeckFace } from "./DeckFace.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
@@ -247,12 +248,14 @@ function BuiltDeckView(props: DeckViewProps) {
             ))}
             {proxiesIn("side").map(proxyCard)}
           </SideCards>
+          <DeckTokens deck={deck} attempt={attempt} />
         </>
       }
       add={
         <>
           <OwnedSearch deck={deck} nameOf={nameOf} />
           <AddProxy deck={deck} attempt={attempt} />
+          <LinkToken deck={deck} attempt={attempt} />
         </>
       }
       more={

@@ -69,6 +69,8 @@ export {
   DeckKind,
   DeckBecameList,
   DeckFaceChosen,
+  DeckTokenLinked,
+  DeckTokenUnlinked,
   DeckFormatChanged,
   DeckDeleted,
   DeckLineAdded,

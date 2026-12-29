@@ -174,6 +174,29 @@ export const DeckFaceChosen = z.strictObject({
 export type DeckFaceChosen = z.infer<typeof DeckFaceChosen>;
 
 /**
+ * The user linked a token to a deck, or took the link away (tracer F6,
+ * decision mtg-1fb): the deck lists the tokens it makes, each as the printing
+ * whose art shows. A link is not a copy: no number is kept, and one token can
+ * be linked to any number of decks. Linking a linked token, or unlinking one
+ * that is not, changes nothing.
+ */
+export const DeckTokenLinked = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.token.linked"),
+  deckId: DeckId,
+  printingId: PrintingId,
+});
+export type DeckTokenLinked = z.infer<typeof DeckTokenLinked>;
+
+export const DeckTokenUnlinked = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.token.unlinked"),
+  deckId: DeckId,
+  printingId: PrintingId,
+});
+export type DeckTokenUnlinked = z.infer<typeof DeckTokenUnlinked>;
+
+/**
  * The deck's format changed (tracer 8h, mtg-i1y.85). Copies in a slot the new
  * format lacks are moved out first; a list deck's lines in such a slot become
  * lines of its cards with this event.
@@ -437,6 +460,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckProxyRemoved,
   DeckBecameList,
   DeckFaceChosen,
+  DeckTokenLinked,
+  DeckTokenUnlinked,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

@@ -440,6 +440,25 @@ export class Vault {
   }
 
   /**
+   * Links a token to a deck (tracer F6, decision mtg-1fb): the deck lists it,
+   * with its art. It is no copy, so the same token can be on many decks.
+   */
+  linkToken(deckId: DeckId, printingId: PrintingId): Promise<void> {
+    return this.#serial(async () => {
+      if (!(await this.#deps.catalog.getPrinting(printingId)))
+        throw new VaultError("PRINTING_UNKNOWN");
+      await this.#commit({ ...this.#envelope(), type: "deck.token.linked", deckId, printingId });
+    });
+  }
+
+  /** Takes a token off a deck's list. */
+  unlinkToken(deckId: DeckId, printingId: PrintingId): Promise<void> {
+    return this.#serial(() =>
+      this.#commit({ ...this.#envelope(), type: "deck.token.unlinked", deckId, printingId }),
+    );
+  }
+
+  /**
    * Changes a deck's format (tracer 8h, mtg-i1y.85). Cards in a slot the new
    * format lacks, such as the commander, move among the deck's cards.
    */

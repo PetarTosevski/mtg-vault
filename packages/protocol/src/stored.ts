@@ -88,6 +88,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     proxies: z.array(DeckLine).default([]),
     /** The card the user picked as its face (tracer 8h). */
     face: DeckFace.nullable().default(null),
+    /** The tokens linked to it, as the printings whose art shows (tracer F6). */
+    tokens: z.array(PrintingId).default([]),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

@@ -68,6 +68,8 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "deck.line.removed":
     case "deck.proxy.added":
     case "deck.proxy.removed":
+    case "deck.token.linked":
+    case "deck.token.unlinked":
     case "wish.added":
     case "wish.changed":
     case "wish.removed":
@@ -165,6 +167,9 @@ function changeOf(
     case "deck.proxy.added":
     case "deck.proxy.removed":
       return `Changing the proxies in ${deckName(event.deckId)}`;
+    case "deck.token.linked":
+    case "deck.token.unlinked":
+      return `Changing the tokens of ${deckName(event.deckId)}`;
     case "wish.added":
       return "Adding to the wishlist";
     case "wish.changed":

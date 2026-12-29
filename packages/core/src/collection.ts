@@ -93,6 +93,8 @@ export interface DeckState {
   readonly proxies: readonly DeckLine[];
   /** The card the user picked as its face (tracer 8h); null for none. */
   readonly face: DeckFace | null;
+  /** The tokens linked to it (tracer F6), in the order linked: printings, not copies. */
+  readonly tokens: readonly PrintingId[];
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -363,6 +365,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           lines: [],
           proxies: [],
           face: null,
+          tokens: [],
           deleted: false,
         }),
         applied,
@@ -397,6 +400,16 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     case "deck.face-chosen": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), face: event.face };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.token.linked":
+    case "deck.token.unlinked": {
+      const deck = liveDeck(state, event.deckId);
+      const others = deck.tokens.filter((id) => id !== event.printingId);
+      const tokens = event.type === "deck.token.linked" ? [...others, event.printingId] : others;
+      // A token already linked keeps its place in the list.
+      const same = tokens.length === deck.tokens.length;
+      const next: DeckState = same ? deck : { ...deck, tokens };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, next), applied };
     }
     case "deck.format-changed": {
       const deck = liveDeck(state, event.deckId);

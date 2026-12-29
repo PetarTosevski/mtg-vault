@@ -71,6 +71,7 @@ describe("stored collection rows", () => {
       lines: [],
       proxies: [],
       face: null,
+      tokens: [],
       deleted: false,
     });
     const list = {
@@ -79,6 +80,7 @@ describe("stored collection rows", () => {
       lines: [{ oracleId: copy.printingId, part: "main", count: 2 }],
       proxies: [{ oracleId: copy.printingId, part: "main", count: 1 }],
       face: { oracleId: copy.printingId, printingId: copy.printingId },
+      tokens: [copy.printingId],
       deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);
