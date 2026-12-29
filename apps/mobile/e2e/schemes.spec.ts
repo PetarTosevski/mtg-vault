@@ -58,6 +58,12 @@ test("an unfiled card is offered the box its scheme fits, and one press files it
   await expect(page.getByText("Scheme: Red · commons", { exact: true })).toBeVisible();
 
   await addCard(page, "Lightning Bolt", "Lightning Bolt (LEA)", 1);
+  // Right after adding, the card is offered the place too (tracer F3).
+  await expect(page.getByText("Lightning Bolt is in Unfiled. It could go to:")).toBeVisible();
+  const added = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...added.violations, ...added.incomplete].map((rule) => rule.id)).toEqual([]);
   await go(page, "Vault");
   await page.getByRole("button", { name: "Open Lightning Bolt in Unfiled" }).click();
   await expect(page.getByText("Suggested", { exact: true })).toBeVisible();

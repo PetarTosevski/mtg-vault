@@ -77,6 +77,8 @@ const key = (scheme: PlaceScheme | null): string => {
       return `rarity ${scheme.rarity}`;
     case "lands":
       return `lands ${scheme.lands}`;
+    case "foils":
+      return "foils";
   }
 };
 
@@ -105,11 +107,12 @@ export function schemeFromName(name: string): PlaceScheme | null {
   }
   const has = (...any: string[]) => any.some((word) => words.includes(word));
   if (has("land", "lands", "nonbasic", "basics")) {
-    if (colours.size > 0 || rarities.size > 0) return null;
+    if (colours.size > 0 || rarities.size > 0 || has("foil", "foils")) return null;
     const basic = has("basic", "basics");
     const nonbasic = has("nonbasic");
     return { kind: "lands", lands: basic === nonbasic ? "all" : basic ? "basic" : "nonbasic" };
   }
+  if (has("foil", "foils")) return colours.size > 0 || rarities.size > 0 ? null : { kind: "foils" };
   if (colours.size > 1 || rarities.size > 1) return null;
   const [colour] = colours;
   const [rarity] = rarities;
@@ -139,6 +142,8 @@ export function schemeName(scheme: PlaceScheme): string {
   switch (scheme.kind) {
     case "lands":
       return LAND_NAMES[scheme.lands];
+    case "foils":
+      return "Foils";
     case "rarity": {
       const words = RARITY_NAMES[scheme.rarity];
       return words[0]!.toUpperCase() + words.slice(1);
@@ -156,6 +161,8 @@ export interface FiledCard {
   readonly colours: string;
   readonly typeLine: string;
   readonly rarity: Rarity;
+  /** This copy is a foil (foil or etched). */
+  readonly foil: boolean;
 }
 
 /** A binder or box a card could go to. */
@@ -183,6 +190,8 @@ function fit(
   scheme: PlaceScheme,
   card: FiledCard,
 ): { score: number; part: boolean; colour: boolean } | null {
+  // A foil is offered the foils place first, whatever the card (mtg-i1y.104).
+  if (scheme.kind === "foils") return card.foil ? { score: 4, part: false, colour: false } : null;
   const types = typesOf(card.typeLine);
   const land = types.includes("Land");
   if (scheme.kind === "lands") {

@@ -159,6 +159,7 @@ describe("placesFor (tracer F2)", () => {
     colours,
     rarity,
     typeLine,
+    foil: false,
   });
   const numbers = (found: ReturnType<typeof placesFor>) =>
     found.map((place) =>
@@ -214,6 +215,20 @@ describe("placesFor (tracer F2)", () => {
     const pathway = card("U", "rare", "Instant // Land");
     expect(numbers(placesFor(pathway, places))).toEqual([1]);
     expect(numbers(placesFor(card("", "uncommon", "Artifact"), places))).toEqual([]);
+  });
+
+  it("offers a foil the foils place first, and a non-foil never (tracer F3)", () => {
+    const withFoils = { ...places, binders: [...places.binders, binder(6, { kind: "foils" })] };
+    expect(numbers(placesFor({ ...card("U", "common"), foil: true }, withFoils))).toEqual([
+      6, 11, 13, 1,
+    ]);
+    const island = { ...card("", "common", "Basic Land — Island"), foil: true };
+    expect(numbers(placesFor(island, withFoils))).toEqual([6, 14, 16]);
+    expect(numbers(placesFor(card("U", "common"), withFoils))).toEqual([11, 13, 1]);
+    expect(schemeFromName("Foils")).toEqual({ kind: "foils" });
+    expect(schemeFromName("Blue foils")).toBeNull();
+    expect(schemeName({ kind: "foils" })).toBe("Foils");
+    expect(sameScheme({ kind: "foils" }, { kind: "foils" })).toBe(true);
   });
 
   it("finds the section of a box named for the card's colours", () => {

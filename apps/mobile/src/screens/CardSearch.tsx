@@ -1,6 +1,13 @@
 import { isVaultError, priceSourceFor, readCardQuery, shownPrice } from "@mtg/core";
 import type { CardCatalog, CatalogStatus } from "@mtg/core";
-import type { CardPrinting, CopyAttributes, OracleId, PriceMarket } from "@mtg/protocol";
+import type {
+  CardPrinting,
+  CopyAttributes,
+  CopyId,
+  Location,
+  OracleId,
+  PriceMarket,
+} from "@mtg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
@@ -13,6 +20,7 @@ import { useVault } from "../vault-context.tsx";
 import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
 import { DestinationPicker } from "./places/DestinationPicker.tsx";
 import { describeLocation, destinationName } from "./places/describe.ts";
+import { Suggestions } from "./places/Suggestions.tsx";
 import { Button, Muted, Row } from "./places/ui.tsx";
 
 /** Where a found card goes instead of the chosen destination: e.g. the list of cards received in a trade. */
@@ -57,6 +65,8 @@ export function CardSearch(props: {
   const [open, setOpen] = useState<{ card: OracleId; printings: CardPrinting[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  /** The card just added to Unfiled, while it is offered the places that fit it (tracer F3). */
+  const [fresh, setFresh] = useState<{ id: CopyId; name: string } | null>(null);
   const latestQuery = useRef(query);
   const owned = useOwnedCounts();
   const [source] = useState(() => priceSourceFor(deviceRegion()));
@@ -99,19 +109,35 @@ export function CardSearch(props: {
   async function add(printing: CardPrinting, named = false) {
     setError(null);
     setAdded(null);
+    setFresh(null);
     if (props.into) return props.into.pick(printing, named);
     try {
-      const at = await run(async (v) => {
+      const { id, at } = await run(async (v) => {
         const to = v.destinationFor("search");
-        return v.whereIs(await v.addCopy({ printingId: printing.id, attributes: defaults, to }));
+        const copyId = await v.addCopy({ printingId: printing.id, attributes: defaults, to });
+        return { id: copyId, at: v.whereIs(copyId) };
       });
       // The Unfiled pile shows its own new cards; elsewhere, say where the card belongs.
       if (at.kind !== "unfiled") setAdded(`${printing.name} is in ${describeLocation(vault, at)}.`);
+      else setFresh({ id, name: printing.name });
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
     }
   }
+
+  async function file(card: { id: CopyId; name: string }, to: Location) {
+    setError(null);
+    try {
+      await run((v) => v.moveCopy(card.id, to));
+      setFresh(null);
+      setAdded(`${card.name} is in ${describeLocation(vault, to)}.`);
+    } catch (e) {
+      if (isVaultError(e)) setError(e.message);
+      else throw e;
+    }
+  }
+  const freshCopy = fresh ? vault.copy(fresh.id) : undefined;
 
   return (
     <View style={styles.search}>
@@ -145,6 +171,14 @@ export function CardSearch(props: {
         <Text role="status" style={styles.muted}>
           {added}
         </Text>
+      ) : null}
+      {fresh && freshCopy ? (
+        <Suggestions
+          copy={freshCopy}
+          name={fresh.name}
+          title={`${fresh.name} is in Unfiled. It could go to:`}
+          moveTo={(to) => void file(fresh, to)}
+        />
       ) : null}
       {query.trim() && results.length === 0 && catalogStatus.state === "ready" ? (
         <Text style={styles.muted}>No cards match “{query.trim()}”.</Text>

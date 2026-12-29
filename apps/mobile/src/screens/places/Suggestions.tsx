@@ -11,13 +11,16 @@ import { Button, Muted, Row } from "./ui.tsx";
  * .54, .103): the binders and boxes whose scheme fits it, best first. Nothing
  * moves unless the user presses one. A binder takes it in its next pocket; a
  * box with sections in the section named for its colour, and when it has none
- * the user picks the section.
+ * the user picks the section (where there is no way to pick one, right after
+ * adding, such a box is left out).
  */
 export function Suggestions(props: {
   copy: CopyState;
   name: string;
+  /** What stands above the places: "Suggested". */
+  title?: string;
   moveTo: (to: Location) => void;
-  onPickSection: (boxId: BoxId) => void;
+  onPickSection?: (boxId: BoxId) => void;
 }) {
   const { copy, name, moveTo, onPickSection } = props;
   const { vault } = useVault();
@@ -32,15 +35,22 @@ export function Suggestions(props: {
     colours: text.colours,
     typeLine: rules.typeLine,
     rarity: printing.rarity,
+    foil: copy.attributes.finish !== "nonfoil",
   };
   const binders = vault.binders();
   const boxes = vault.boxes();
-  const places = placesFor(card, { binders, boxes });
+  const needsPick = (boxId: BoxId) => {
+    const box = boxes.find((b) => b.id === boxId);
+    return box !== undefined && box.sections.length > 0 && !sectionFor(card, box);
+  };
+  const places = placesFor(card, { binders, boxes }).filter(
+    (place) => onPickSection !== undefined || place.kind !== "box" || !needsPick(place.boxId),
+  );
   if (places.length === 0) return null;
 
   return (
     <>
-      <Muted>Suggested</Muted>
+      <Muted>{props.title ?? "Suggested"}</Muted>
       <Row>
         {places.map((place) => {
           if (place.kind === "binder") {
@@ -60,7 +70,7 @@ export function Suggestions(props: {
           if (!box?.scheme) return null;
           const section = sectionFor(card, box);
           const into = section ? `${box.name}, ${section.name}` : box.name;
-          const pick = box.sections.length > 0 && !section;
+          const pick = needsPick(box.id);
           return (
             <Button
               key={box.id}
@@ -73,7 +83,7 @@ export function Suggestions(props: {
               }
               onPress={() =>
                 pick
-                  ? onPickSection(box.id)
+                  ? onPickSection?.(box.id)
                   : moveTo({ kind: "box", boxId: box.id, sectionId: section?.id ?? null })
               }
             />

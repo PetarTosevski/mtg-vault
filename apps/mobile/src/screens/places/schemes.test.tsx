@@ -172,4 +172,42 @@ describe("suggestions for an unfiled card (tracer F2)", () => {
     expect(await screen.findByText("Move to")).toBeOnTheScreen();
     expect(screen.queryByText("Suggested")).toBeNull();
   });
+
+  it("offers the places right after a card is added, a foil its Foils binder first (tracer F3)", async () => {
+    const user = userEvent.setup();
+    const { store } = await renderApp({
+      at: "/add",
+      seed: async (seeded) => {
+        await seedPlaces(seeded);
+        await seeded.createBinder("Foils", { kind: "foils" });
+      },
+    });
+    await user.type(await screen.findByLabelText("Search cards"), "Lightning Bolt");
+    await user.press(
+      await screen.findByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }),
+    );
+    expect(
+      await screen.findByText("Lightning Bolt is in Unfiled. It could go to:"),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /to Foils/ })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Move Lightning Bolt to Red, for Red" }));
+    expect(
+      await screen.findByText("Lightning Bolt is in Red, page 1, row 1, column 1."),
+    ).toBeOnTheScreen();
+    expect(await movedTo(store)).toMatchObject({ kind: "binder", page: 1 });
+    expect(screen.queryByText(/It could go to/)).toBeNull();
+
+    // The same card as a foil is offered the Foils binder before the others.
+    await user.press(screen.getByRole("button", { name: "Change what new cards are" }));
+    await user.press(screen.getByRole("button", { name: "New cards: Foil" }));
+    await user.press(
+      await screen.findByRole("button", { name: "Add Lightning Bolt (LEA) to Unfiled" }),
+    );
+    await screen.findByText("Lightning Bolt is in Unfiled. It could go to:");
+    const offered = screen
+      .getAllByRole("button", { name: /^Move Lightning Bolt to .*, for / })
+      .map((button) => button.props.accessibilityLabel as string);
+    expect(offered[0]).toBe("Move Lightning Bolt to Foils, for Foils");
+    expect(offered).toHaveLength(3);
+  });
 });
