@@ -106,10 +106,13 @@ export class InMemoryEventStore implements EventStore, SyncLog, DeviceCopy {
  * default; its printings are listed newest first.
  */
 export class FixtureCatalog extends MemoryCatalog {
-  constructor(printings: readonly CardPrinting[], version = "fixture") {
-    super(catalogFileOf(printings, version));
+  constructor(printings: readonly CardPrinting[], version = "fixture", made: MadeFacts = {}) {
+    super(catalogFileOf(printings, version, made));
   }
 }
+
+/** Facts a test gives its own made-up cards, by oracle id; what it leaves out is a plain artifact's. */
+export type MadeFacts = Readonly<Record<string, { typeLine?: string; text?: string }>>;
 
 /** Facts for a made-up card: a colourless artifact. */
 const PLAIN_RULES = {
@@ -132,10 +135,19 @@ const PLAIN_TEXT = { manaCost: "{1}", colours: "", text: "" };
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
+  made: MadeFacts = {},
 ): CatalogFileV6 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
-    return found ? rowRules(found) : PLAIN_RULES;
+    if (found) return rowRules(found);
+    const typeLine = made[oracleId]?.typeLine;
+    return typeLine === undefined ? PLAIN_RULES : { ...PLAIN_RULES, typeLine };
+  };
+  const textOf = (oracleId: string) => {
+    const text = made[oracleId]?.text;
+    return (
+      fixtureTexts.get(oracleId) ?? (text === undefined ? PLAIN_TEXT : { ...PLAIN_TEXT, text })
+    );
   };
   const cards = new Map<string, CardPrinting[]>();
   for (const printing of printings) {
@@ -163,7 +175,7 @@ export function catalogFileOf(
             columnsOf(p.prices ?? []),
           ]),
           rulesOf(first.oracleId),
-          fixtureTexts.get(first.oracleId) ?? PLAIN_TEXT,
+          textOf(first.oracleId),
         ];
       }),
   });

@@ -23,6 +23,9 @@ export function NewPlace(props: {
   const [chosen, setChosen] = useState<{ scheme: PlaceScheme | null } | null>(null);
   const scheme = chosen ? chosen.scheme : schemeFromName(name);
 
+  /** A box for non-basic lands is sectioned by the kinds of land in it (mtg-i1y.105). */
+  const byKind = kind === "box" && scheme?.kind === "lands" && scheme.lands !== "basic";
+
   async function create() {
     setError(null);
     try {
@@ -30,8 +33,9 @@ export function NewPlace(props: {
         const id = await run((v) => v.createBinder(name.trim(), scheme));
         props.onCreated({ kind, id });
       } else {
-        const names =
-          sections === "colours"
+        const names = byKind
+          ? []
+          : sections === "colours"
             ? [...COLOUR_SECTIONS]
             : sections === "none"
               ? []
@@ -65,6 +69,8 @@ export function NewPlace(props: {
         <>
           <Muted>3×3 pockets per page, as many pages as you fill.</Muted>
         </>
+      ) : byKind ? (
+        <Muted>Its sections are the kinds of land in it: shock lands, fetch lands and so on.</Muted>
       ) : (
         <>
           <Muted>Sections (dividers):</Muted>

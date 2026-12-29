@@ -61,6 +61,7 @@ export {
   type TakeApartChoice,
 } from "./take-apart.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
+export { landGroup, landKindName, type LandFacts } from "./land-kinds.ts";
 export {
   placesFor,
   schemeFromName,

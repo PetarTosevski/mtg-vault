@@ -3,7 +3,9 @@ import type { CopyState, FiledCard } from "@mtg/core";
 import type { BoxId, Location } from "@mtg/protocol";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useCardTexts, usePrintings } from "../../use-printings.ts";
+import { useLandGroups } from "../../use-land-group.ts";
 import { useVault } from "../../vault-context.tsx";
+import { sectionedByKind } from "./PlaceView.tsx";
 import { Button, Muted, Row } from "./ui.tsx";
 
 /**
@@ -28,6 +30,7 @@ export function Suggestions(props: {
   const printing = usePrintings(ids)?.get(copy.printingId);
   const text = useCardTexts(ids)?.get(copy.printingId);
   const rules = useCardRules(ids)?.get(copy.printingId);
+  const landGroups = useLandGroups(ids);
   if (copy.location.kind !== "unfiled" && copy.location.kind !== "from-trade") return null;
   if (!printing || !text || !rules) return null;
 
@@ -69,7 +72,10 @@ export function Suggestions(props: {
           const box = boxes.find((b) => b.id === place.boxId);
           if (!box?.scheme) return null;
           const section = sectionFor(card, box);
-          const into = section ? `${box.name}, ${section.name}` : box.name;
+          // A lands box files a land under its kind (tracer F4).
+          const kind = sectionedByKind(box) ? landGroups.get(copy.printingId) : undefined;
+          const part = section?.name ?? kind;
+          const into = part ? `${box.name}, ${part}` : box.name;
           const pick = needsPick(box.id);
           return (
             <Button

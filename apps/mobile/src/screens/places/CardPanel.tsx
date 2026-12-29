@@ -2,6 +2,7 @@ import { isVaultError, slotsOf } from "@mtg/core";
 import type { CopyState } from "@mtg/core";
 import type { BinderId, BinderPocket, BoxId, DeckPart, Location, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
+import { useLandGroups } from "../../use-land-group.ts";
 import { usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { sideOf, slotName } from "../decks/formats.ts";
@@ -49,6 +50,7 @@ export function CardPanel(props: {
   const [history, setHistory] = useState(false);
   const [prices, setPrices] = useState(false);
   const printing = usePrintings([copy.printingId])?.get(copy.printingId);
+  const landGroup = useLandGroups([copy.printingId]).get(copy.printingId);
   const [error, setError] = useState<string | null>(null);
   const name = nameOf(copy.printingId);
 
@@ -119,6 +121,7 @@ export function CardPanel(props: {
       <Muted>
         {`${printing ? `${edition(printing)} · ` : ""}${describeAttributes(copy.attributes)}`}
       </Muted>
+      {landGroup ? <Muted>{`Kind of land: ${landGroup}`}</Muted> : null}
       {describeDetails(copy.details).map((line) => (
         <Muted key={line}>{line}</Muted>
       ))}
