@@ -79,6 +79,8 @@ const key = (scheme: PlaceScheme | null): string => {
       return `lands ${scheme.lands}`;
     case "foils":
       return "foils";
+    case "tokens":
+      return "tokens";
   }
 };
 
@@ -107,11 +109,16 @@ export function schemeFromName(name: string): PlaceScheme | null {
   }
   const has = (...any: string[]) => any.some((word) => words.includes(word));
   if (has("land", "lands", "nonbasic", "basics")) {
-    if (colours.size > 0 || rarities.size > 0 || has("foil", "foils")) return null;
+    if (colours.size > 0 || rarities.size > 0 || has("foil", "foils", "token", "tokens"))
+      return null;
     const basic = has("basic", "basics");
     const nonbasic = has("nonbasic");
     return { kind: "lands", lands: basic === nonbasic ? "all" : basic ? "basic" : "nonbasic" };
   }
+  if (has("token", "tokens"))
+    return colours.size > 0 || rarities.size > 0 || has("foil", "foils")
+      ? null
+      : { kind: "tokens" };
   if (has("foil", "foils")) return colours.size > 0 || rarities.size > 0 ? null : { kind: "foils" };
   if (colours.size > 1 || rarities.size > 1) return null;
   const [colour] = colours;
@@ -144,6 +151,8 @@ export function schemeName(scheme: PlaceScheme): string {
       return LAND_NAMES[scheme.lands];
     case "foils":
       return "Foils";
+    case "tokens":
+      return "Tokens";
     case "rarity": {
       const words = RARITY_NAMES[scheme.rarity];
       return words[0]!.toUpperCase() + words.slice(1);
@@ -174,6 +183,12 @@ export type SuggestedPlace =
 const typesOf = (typeLine: string): string[] =>
   (typeLine.split(" // ")[0] ?? "").split("—")[0]!.trim().split(/\s+/);
 
+/** A token or an emblem: not a card of the game, kept apart from the collection's figures (mtg-i1y.104). */
+export function isToken(typeLine: string): boolean {
+  const types = typesOf(typeLine);
+  return types.includes("Token") || types.includes("Emblem");
+}
+
 /** A rarity the scheme names fits it; special and bonus printings fit no named rarity. */
 const rarityFits = (named: SchemeRarity | undefined, rarity: Rarity): boolean =>
   named === undefined || named === rarity || (named === "rare" && rarity === "mythic");
@@ -192,6 +207,10 @@ function fit(
 ): { score: number; part: boolean; colour: boolean } | null {
   // A foil is offered the foils place first, whatever the card (mtg-i1y.104).
   if (scheme.kind === "foils") return card.foil ? { score: 4, part: false, colour: false } : null;
+  // Tokens go to their own places, never by colour, rarity or land (mtg-i1y.103).
+  const token = isToken(card.typeLine);
+  if (scheme.kind === "tokens") return token ? { score: 3, part: false, colour: false } : null;
+  if (token) return null;
   const types = typesOf(card.typeLine);
   const land = types.includes("Land");
   if (scheme.kind === "lands") {
@@ -250,7 +269,7 @@ export function sectionFor(
   card: FiledCard,
   box: BoxState,
 ): BoxState["sections"][number] | undefined {
-  if (typesOf(card.typeLine).includes("Land")) return undefined;
+  if (typesOf(card.typeLine).includes("Land") || isToken(card.typeLine)) return undefined;
   const wanted = card.colours.length >= 2 ? "multicolour" : coloursName(card.colours).toLowerCase();
   return box.sections.find((section) => section.name.trim().toLowerCase() === wanted);
 }

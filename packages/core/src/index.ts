@@ -63,6 +63,7 @@ export {
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { landGroup, landKindName, type LandFacts } from "./land-kinds.ts";
 export {
+  isToken,
   placesFor,
   schemeFromName,
   schemeName,

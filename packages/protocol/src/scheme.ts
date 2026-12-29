@@ -24,5 +24,7 @@ export const PlaceScheme = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("rarity"), rarity: SchemeRarity }),
   z.strictObject({ kind: z.literal("lands"), lands: z.enum(["basic", "nonbasic", "all"]) }),
   z.strictObject({ kind: z.literal("foils") }),
+  /** Tokens and emblems (tracer F5). */
+  z.strictObject({ kind: z.literal("tokens") }),
 ]);
 export type PlaceScheme = z.infer<typeof PlaceScheme>;

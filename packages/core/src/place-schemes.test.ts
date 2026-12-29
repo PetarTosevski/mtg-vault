@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlaceScheme } from "@mtg/protocol";
 import type { BinderState, BoxState } from "./collection.ts";
 import {
+  isToken,
   placesFor,
   sameScheme,
   schemeFromName,
@@ -229,6 +230,21 @@ describe("placesFor (tracer F2)", () => {
     expect(schemeFromName("Blue foils")).toBeNull();
     expect(schemeName({ kind: "foils" })).toBe("Foils");
     expect(sameScheme({ kind: "foils" }, { kind: "foils" })).toBe(true);
+  });
+
+  it("offers a token only tokens places (tracer F5)", () => {
+    const withTokens = { ...places, boxes: [...places.boxes, box(17, { kind: "tokens" })] };
+    const goblin = card("R", "common", "Token Creature — Goblin");
+    expect(numbers(placesFor(goblin, withTokens))).toEqual([17]);
+    expect(numbers(placesFor(goblin, places))).toEqual([]);
+    expect(numbers(placesFor(card("", "common", "Emblem — Chandra"), withTokens))).toEqual([17]);
+    expect(numbers(placesFor(card("", "common", "Token Land — Island"), withTokens))).toEqual([17]);
+    expect(numbers(placesFor(card("R", "common"), withTokens))).toEqual([13, 2]);
+    expect(isToken("Token Creature — Goblin")).toBe(true);
+    expect(isToken("Creature — Goblin")).toBe(false);
+    expect(schemeFromName("Tokens")).toEqual({ kind: "tokens" });
+    expect(schemeFromName("Red tokens")).toBeNull();
+    expect(schemeName({ kind: "tokens" })).toBe("Tokens");
   });
 
   it("finds the section of a box named for the card's colours", () => {

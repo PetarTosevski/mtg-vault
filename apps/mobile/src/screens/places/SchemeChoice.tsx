@@ -33,7 +33,7 @@ const coloursOf = (scheme: PlaceScheme | null): Colours =>
       : null;
 
 const rarityOf = (scheme: PlaceScheme | null): SchemeRarity | undefined =>
-  scheme && scheme.kind !== "lands" && scheme.kind !== "foils" ? scheme.rarity : undefined;
+  scheme && "rarity" in scheme ? scheme.rarity : undefined;
 
 /** The scheme for these colours and this rarity; none when it names neither. */
 function schemeOf(colours: Colours, rarity: SchemeRarity | undefined): PlaceScheme | null {
@@ -48,7 +48,7 @@ function schemeOf(colours: Colours, rarity: SchemeRarity | undefined): PlaceSche
  * What a binder or a box is for (tracers F1 and F2, decisions mtg-i1y.54,
  * .103): none; the colours ticked (one for a colour's place, two or more for
  * cards of exactly those), colourless or multicolour, of one rarity or any;
- * one rarity of any colour; lands; or foils of any card (tracer F3).
+ * one rarity of any colour; lands; foils of any card (tracer F3); or tokens (tracer F5).
  */
 export function SchemeChoice(props: {
   value: PlaceScheme | null;
@@ -103,7 +103,7 @@ export function SchemeChoice(props: {
         <Button
           label="Any rarity"
           name="Rarity: any"
-          selected={rarity === undefined && value?.kind !== "lands" && value?.kind !== "foils"}
+          selected={rarity === undefined && (value === null || colours !== null)}
           onPress={() => onChange(schemeOf(colours, undefined))}
         />
         {RARITIES.map(([one, label]) => (
@@ -131,6 +131,12 @@ export function SchemeChoice(props: {
           name="Scheme: Foils"
           selected={value?.kind === "foils"}
           onPress={() => onChange({ kind: "foils" })}
+        />
+        <Button
+          label="Tokens"
+          name="Scheme: Tokens"
+          selected={value?.kind === "tokens"}
+          onPress={() => onChange({ kind: "tokens" })}
         />
       </Row>
       <Muted>{describeScheme(value)}</Muted>

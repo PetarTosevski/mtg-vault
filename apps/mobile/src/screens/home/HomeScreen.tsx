@@ -1,3 +1,4 @@
+import { isToken } from "@mtg/core";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -112,9 +113,12 @@ export function HomeScreen() {
 /** The canvas's third figure, the estimated value, waits for prices (mtg-e3t.39). */
 function Stats() {
   const { vault } = useVault();
-  const copies = vault.copies();
   const wide = useWindowDimensions().width >= WIDE;
-  const { counts } = useColours();
+  const { counts, rulesOf } = useColours();
+  // Tokens are kept apart from the collection's figures (mtg-i1y.104).
+  const owned = vault.copies();
+  const copies = owned.filter((copy) => !isToken(rulesOf(copy.printingId)?.typeLine ?? ""));
+  const tokens = owned.length - copies.length;
   const printings = usePrintings(copies.map((copy) => copy.printingId));
   const unique = new Set(
     copies.map((copy) => printings?.get(copy.printingId)?.oracleId ?? copy.printingId),
@@ -124,6 +128,7 @@ function Stats() {
     { label: "cards", value: copies.length },
     { label: "unique", value: unique },
     { label: "in decks", value: inDecks },
+    ...(tokens > 0 ? [{ label: "tokens", value: tokens }] : []),
   ];
   return (
     <View style={styles.summary}>
