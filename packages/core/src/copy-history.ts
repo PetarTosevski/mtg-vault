@@ -100,6 +100,7 @@ export function copyHistory(
       case "binder.marked":
       case "binder.scheme-set":
       case "box.created":
+      case "box.scheme-set":
       case "copy.edited":
       case "copy.marked":
       case "deck.became-list":

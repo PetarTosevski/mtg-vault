@@ -509,6 +509,41 @@ describe("events.push: places and moves (tracer 5)", () => {
     ).rejects.toThrow();
   });
 
+  it("keeps what a box is for, and refuses a scheme for a box that is not there (tracer F2)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const created = {
+      ...envelope(130),
+      type: "box.created",
+      boxId: id(430),
+      name: "Blue commons",
+      sections: [],
+    };
+    const schemed = (n: number, boxId: string, scheme: unknown) => ({
+      ...envelope(n),
+      type: "box.scheme-set",
+      boxId,
+      scheme,
+    });
+    const commons = { kind: "colours", identity: "U", rarity: "common" };
+    await as.mutation(api.events.push, { events: [created, schemed(131, id(430), commons)] });
+    const read = async () => {
+      const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+      return JSON.parse(place!.body) as { scheme: unknown };
+    };
+    expect(await read()).toMatchObject({ kind: "box", scheme: commons });
+
+    const lands = { kind: "lands", lands: "basic" };
+    const result = await as.mutation(api.events.push, {
+      events: [schemed(132, id(430), lands), schemed(133, id(999), lands)],
+    });
+    expect(result).toEqual({ stored: 1, refused: [{ eventId: id(133), code: "PLACE_UNKNOWN" }] });
+    expect((await read()).scheme).toEqual(lands);
+    await expect(
+      as.mutation(api.events.push, { events: [schemed(134, id(430), { kind: "rarity" })] }),
+    ).rejects.toThrow();
+  });
+
   it("keeps a deck's proxies between pushes, and refuses taking out one that is gone (tracer C3)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

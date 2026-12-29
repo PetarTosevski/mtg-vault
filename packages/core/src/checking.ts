@@ -73,6 +73,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
         binders.add(event.binderId);
         break;
       case "box.created":
+      case "box.scheme-set":
         boxes.add(event.boxId);
         break;
       case "deck.created":

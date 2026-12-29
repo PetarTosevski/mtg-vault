@@ -14,6 +14,7 @@ import { DetailsForm, edition } from "./DetailsForm.tsx";
 import { LeavePanel, WAYS_OUT } from "./LeavePanel.tsx";
 import type { Removed, WayOut } from "./LeavePanel.tsx";
 import { PocketGrid } from "./PocketGrid.tsx";
+import { Suggestions } from "./Suggestions.tsx";
 import { Button, ErrorText, Heading, Muted, Panel, Row } from "./ui.tsx";
 
 /**
@@ -145,6 +146,15 @@ export function CardPanel(props: {
       {history ? <CopyHistory copy={copy} name={name} /> : null}
       {prices ? <CopyPrices copy={copy} name={name} /> : null}
       <CopyMarks copy={copy} name={name} />
+      <Suggestions
+        copy={copy}
+        name={name}
+        moveTo={moveTo}
+        onPickSection={(id) => {
+          setBoxId(id);
+          setBinderId(null);
+        }}
+      />
       <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (
         <Muted>Create a binder, a box or a deck first.</Muted>

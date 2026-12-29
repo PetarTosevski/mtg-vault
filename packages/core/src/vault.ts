@@ -13,7 +13,7 @@ import {
 } from "@mtg/protocol";
 import type {
   BinderPocket,
-  BinderScheme,
+  PlaceScheme,
   CopyAttributes,
   CopyDetails,
   CopyMarks,
@@ -40,7 +40,7 @@ import type {
   SkippedEvent,
   WishState,
 } from "./collection.ts";
-import { sameScheme } from "./binder-schemes.ts";
+import { sameScheme } from "./place-schemes.ts";
 import { copyHistory } from "./copy-history.ts";
 import type { CopyStep } from "./copy-history.ts";
 import { DEFAULT_DESTINATIONS, pocketsAfterLast, sameDestination } from "./destinations.ts";
@@ -250,7 +250,7 @@ export class Vault {
   }
 
   /** A binder, with what it is for when the user chose a scheme (tracer F1). */
-  createBinder(name: string, scheme: BinderScheme | null = null): Promise<BinderId> {
+  createBinder(name: string, scheme: PlaceScheme | null = null): Promise<BinderId> {
     return this.#serial(async () => {
       const binderId = BinderId.parse(this.#deps.ids.next());
       const created = { ...this.#envelope(), type: "binder.created", binderId, name } as const;
@@ -265,7 +265,7 @@ export class Vault {
   }
 
   /** Says what a binder is for, or with null that it has no scheme (tracer F1). */
-  setBinderScheme(binderId: BinderId, scheme: BinderScheme | null): Promise<void> {
+  setBinderScheme(binderId: BinderId, scheme: PlaceScheme | null): Promise<void> {
     return this.#serial(async () => {
       const binder = this.#state.binders.get(binderId);
       if (binder && sameScheme(binder.scheme, scheme)) return;
@@ -273,15 +273,37 @@ export class Vault {
     });
   }
 
-  /** A box with its sections (dividers) in order; none for a box without sections. */
-  createBox(name: string, sectionNames: readonly string[]): Promise<BoxId> {
+  /** Says what a box is for, or with null that it has no scheme (tracer F2). */
+  setBoxScheme(boxId: BoxId, scheme: PlaceScheme | null): Promise<void> {
+    return this.#serial(async () => {
+      const box = this.#state.boxes.get(boxId);
+      if (box && sameScheme(box.scheme, scheme)) return;
+      await this.#commit({ ...this.#envelope(), type: "box.scheme-set", boxId, scheme });
+    });
+  }
+
+  /**
+   * A box with its sections (dividers) in order, none for a box without
+   * sections, and what it is for when the user chose a scheme (tracer F2).
+   */
+  createBox(
+    name: string,
+    sectionNames: readonly string[],
+    scheme: PlaceScheme | null = null,
+  ): Promise<BoxId> {
     return this.#serial(async () => {
       const boxId = BoxId.parse(this.#deps.ids.next());
       const sections = sectionNames.map((sectionName) => ({
         id: SectionId.parse(this.#deps.ids.next()),
         name: sectionName,
       }));
-      await this.#commit({ ...this.#envelope(), type: "box.created", boxId, name, sections });
+      const created = { ...this.#envelope(), type: "box.created", boxId, name, sections } as const;
+      if (scheme === null) await this.#commit(created);
+      else
+        await this.#commitAll([
+          created,
+          { ...this.#envelope(), type: "box.scheme-set", boxId, scheme },
+        ]);
       return boxId;
     });
   }

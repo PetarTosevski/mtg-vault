@@ -141,7 +141,10 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
         decks: wantedBy,
         removed,
       });
-    } else boxes.push({ id: place.id, name: place.name, sections: place.sections });
+    } else {
+      const { id, name, sections, scheme } = place;
+      boxes.push({ id, name, sections, scheme });
+    }
   }
   return collectionOf({ copies: copies.values(), binders, boxes, decks, wishes });
 }

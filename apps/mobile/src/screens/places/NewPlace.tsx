@@ -1,5 +1,5 @@
 import { COLOUR_SECTIONS, isVaultError, schemeFromName } from "@mtg/core";
-import type { BinderScheme } from "@mtg/protocol";
+import type { PlaceScheme } from "@mtg/protocol";
 import { useState } from "react";
 import { useVault } from "../../vault-context.tsx";
 import { SchemeChoice } from "./SchemeChoice.tsx";
@@ -20,7 +20,7 @@ export function NewPlace(props: {
   const [own, setOwn] = useState("");
   const [error, setError] = useState<string | null>(null);
   /** The scheme the user chose; until they choose, the name proposes one (mtg-i1y.54). */
-  const [chosen, setChosen] = useState<{ scheme: BinderScheme | null } | null>(null);
+  const [chosen, setChosen] = useState<{ scheme: PlaceScheme | null } | null>(null);
   const scheme = chosen ? chosen.scheme : schemeFromName(name);
 
   async function create() {
@@ -39,7 +39,7 @@ export function NewPlace(props: {
                   .split(",")
                   .map((s) => s.trim())
                   .filter((s) => s !== "");
-        const id = await run((v) => v.createBox(name.trim(), names));
+        const id = await run((v) => v.createBox(name.trim(), names, scheme));
         props.onCreated({ kind, id });
       }
     } catch (e) {
@@ -64,12 +64,6 @@ export function NewPlace(props: {
       {kind === "binder" ? (
         <>
           <Muted>3×3 pockets per page, as many pages as you fill.</Muted>
-          <Muted>
-            {chosen || !scheme
-              ? "What is it for? Tick the colours it holds."
-              : "What is it for? Proposed from its name; change it if it is wrong."}
-          </Muted>
-          <SchemeChoice value={scheme} onChange={(next) => setChosen({ scheme: next })} />
         </>
       ) : (
         <>
@@ -102,6 +96,12 @@ export function NewPlace(props: {
           ) : null}
         </>
       )}
+      <Muted>
+        {chosen || !scheme
+          ? "What is it for? Tick the colours, the rarity or the lands it holds."
+          : "What is it for? Proposed from its name; change it if it is wrong."}
+      </Muted>
+      <SchemeChoice value={scheme} onChange={(next) => setChosen({ scheme: next })} />
       <Row>
         <Button
           label="Create"

@@ -61,7 +61,14 @@ export {
   type TakeApartChoice,
 } from "./take-apart.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
-export { schemeFromName, schemeName } from "./binder-schemes.ts";
+export {
+  placesFor,
+  schemeFromName,
+  schemeName,
+  sectionFor,
+  type FiledCard,
+  type SuggestedPlace,
+} from "./place-schemes.ts";
 export { pricePoints, priceSourceFor, shownPrice, type PricePoint } from "./prices.ts";
 export { SyncedCatalog, type CatalogStatus } from "./synced-catalog.ts";
 export { changedSince, collectionOf, footprint } from "./checking.ts";

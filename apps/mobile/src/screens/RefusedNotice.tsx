@@ -60,6 +60,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "binder.created":
     case "binder.marked":
     case "binder.scheme-set":
+    case "box.scheme-set":
     case "box.created":
     case "deck.created":
     case "deck.line.added":
@@ -154,6 +155,8 @@ function changeOf(
       return "Changing a trade binder";
     case "binder.scheme-set":
       return "Changing what a binder is for";
+    case "box.scheme-set":
+      return "Changing what a box is for";
     case "deck.line.added":
       return `Listing a card in ${deckName(event.deckId)}`;
     case "deck.line.removed":

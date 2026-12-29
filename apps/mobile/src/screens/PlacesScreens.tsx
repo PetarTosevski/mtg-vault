@@ -1,4 +1,5 @@
-import type { BinderState, Vault } from "@mtg/core";
+import type { Vault } from "@mtg/core";
+import type { PlaceScheme } from "@mtg/protocol";
 import { useState } from "react";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet } from "react-native";
@@ -133,7 +134,11 @@ export function BinderScreen() {
           onPress={() => void run((v) => v.markBinder(binder.id, !binder.forTrade))}
         />
       </Row>
-      <BinderSchemeRow key={`scheme ${binder.id}`} binder={binder} />
+      <SchemeRow
+        key={`scheme ${binder.id}`}
+        place={binder}
+        onChange={(scheme) => void run((v) => v.setBinderScheme(binder.id, scheme))}
+      />
       <BinderPages
         key={binder.id}
         vault={vault}
@@ -148,42 +153,45 @@ export function BinderScreen() {
 
 export function BoxScreen() {
   const box = useNamed((vault) => vault.boxes());
-  const { vault } = useVault();
+  const { vault, run } = useVault();
   const { nameOf, setOpened } = useSession();
   if (!box) return <NotHere what="box" />;
   return (
     <>
       <ScreenHeader title={box.name} back={HOME} />
+      <SchemeRow
+        key={`scheme ${box.id}`}
+        place={box}
+        onChange={(scheme) => void run((v) => v.setBoxScheme(box.id, scheme))}
+      />
       <BoxView vault={vault} box={box} nameOf={nameOf} onOpen={setOpened} />
     </>
   );
 }
 
-/** What the binder is for, and changing it (tracer F1). */
-function BinderSchemeRow({ binder }: { binder: BinderState }) {
-  const { run } = useVault();
+/** What a binder or a box is for, and changing it (tracers F1, F2). */
+function SchemeRow(props: {
+  place: { name: string; scheme: PlaceScheme | null };
+  onChange: (scheme: PlaceScheme | null) => void;
+}) {
+  const { place, onChange } = props;
   const [changing, setChanging] = useState(false);
   return (
     <>
       <Row>
-        {changing ? null : <Muted>{describeScheme(binder.scheme)}</Muted>}
+        {changing ? null : <Muted>{describeScheme(place.scheme)}</Muted>}
         <Button
           label={changing ? "Done" : "Change scheme"}
           name={
             changing
-              ? `Done with the scheme of ${binder.name}`
-              : `Change the scheme of ${binder.name}`
+              ? `Done with the scheme of ${place.name}`
+              : `Change the scheme of ${place.name}`
           }
           expanded={changing}
           onPress={() => setChanging((open) => !open)}
         />
       </Row>
-      {changing ? (
-        <SchemeChoice
-          value={binder.scheme}
-          onChange={(scheme) => void run((v) => v.setBinderScheme(binder.id, scheme))}
-        />
-      ) : null}
+      {changing ? <SchemeChoice value={place.scheme} onChange={onChange} /> : null}
     </>
   );
 }

@@ -55,7 +55,11 @@ describe("stored collection rows", () => {
       },
     };
     expect(StoredCopy.parse(traded)).toEqual(traded);
-    expect(StoredPlace.parse(box)).toEqual(box);
+    // A box row written before box schemes (tracer F2) has none.
+    expect(StoredPlace.parse(box)).toEqual({ ...box, scheme: null });
+    const commons = { ...box, scheme: { kind: "colours", identity: "U", rarity: "common" } };
+    expect(StoredPlace.parse(commons)).toEqual(commons);
+    expect(() => StoredPlace.parse({ ...box, scheme: { kind: "rarity" } })).toThrow();
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     // A row written before trade binders and schemes reads as an ordinary binder with no scheme.
     expect(StoredPlace.parse(binder)).toEqual({ ...binder, forTrade: false, scheme: null });
