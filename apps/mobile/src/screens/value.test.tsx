@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import type { Vault } from "@mtg/core";
-import { fixturePrintings } from "@mtg/core/fakes";
+import { MemoryPriceHistory, fixturePrintings } from "@mtg/core/fakes";
 import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { renderApp } from "../testing/render-app.tsx";
+import { renderApp, testDeps, testServices } from "../testing/render-app.tsx";
 
 const sol = fixturePrintings[0]!;
 const counterspell = fixturePrintings[2]!;
@@ -117,6 +117,50 @@ describe("the bulk warning (tracer V2)", () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByRole("button", { name: "Open Sol Ring in Bulk, In the box" }),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe("the value over time (tracer V3)", () => {
+  const worth = (day: string, euros: number, unpriced = 0) => ({
+    day,
+    cardmarket: { amount: euros, unpriced },
+    tcgplayer: { amount: euros + 100, unpriced: 0 },
+  });
+  async function open(prices: MemoryPriceHistory) {
+    const deps = testDeps();
+    await renderApp({
+      at: "/",
+      deps,
+      services: Promise.resolve(testServices(deps, { prices })),
+      seed,
+    });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("button", { name: "Show the value over time" }));
+    return user;
+  }
+
+  it("lists the recorded days by the chosen market, newest first", async () => {
+    await open(
+      new MemoryPriceHistory([], [worth("2026-12-01", 12050), worth("2026-12-03", 13000, 2)]),
+    );
+    expect(await screen.findByText("By Cardmarket, each day it was recorded")).toBeOnTheScreen();
+    const days = screen.getAllByText(/^2026-12-\d\d$/).map((text) => text.props.children as string);
+    expect(days).toEqual(["2026-12-03", "2026-12-01"]);
+    expect(screen.getByText("€130.00")).toBeOnTheScreen();
+    expect(screen.getByText("€120.50")).toBeOnTheScreen();
+    expect(screen.getByText("2 without a price")).toBeOnTheScreen();
+  });
+
+  it("says when nothing is recorded yet, and offers another try when the server is not reached", async () => {
+    const prices = new MemoryPriceHistory();
+    prices.unreachable = true;
+    const user = await open(prices);
+    const again = await screen.findByRole("button", { name: "Read the value over time again" });
+    prices.unreachable = false;
+    await user.press(again);
+    expect(
+      await screen.findByText("No value recorded yet. It is recorded once a day."),
     ).toBeOnTheScreen();
   });
 });

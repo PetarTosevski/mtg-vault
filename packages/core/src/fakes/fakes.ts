@@ -5,7 +5,14 @@ import {
   columnsOf,
   rowRules,
 } from "@mtg/protocol";
-import type { CardPrinting, CatalogFile, EventId, PriceDay, PrintingId } from "@mtg/protocol";
+import type {
+  CardPrinting,
+  CatalogFile,
+  EventId,
+  PriceDay,
+  PrintingId,
+  ValueDay,
+} from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import { VaultError } from "../errors.ts";
@@ -316,10 +323,17 @@ export type RecordedPrices = PriceDay & { readonly printingId: PrintingId };
 /** Recorded prices held in memory; `unreachable` makes it fail like a server that is not answering. */
 export class MemoryPriceHistory implements PriceHistory {
   readonly #recorded: readonly RecordedPrices[];
+  readonly #values: readonly ValueDay[];
   unreachable = false;
 
-  constructor(recorded: readonly RecordedPrices[] = []) {
+  constructor(recorded: readonly RecordedPrices[] = [], values: readonly ValueDay[] = []) {
     this.#recorded = recorded;
+    this.#values = values;
+  }
+
+  valueDays(): Promise<ValueDay[]> {
+    if (this.unreachable) return Promise.reject(new VaultError("PRICE_HISTORY_NOT_REACHED"));
+    return Promise.resolve([...this.#values].sort((a, b) => a.day.localeCompare(b.day)));
   }
 
   daysOf(id: PrintingId): Promise<PriceDay[]> {

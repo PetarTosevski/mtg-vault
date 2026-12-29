@@ -49,11 +49,65 @@ const deps = (t: TestBackend): PriceRecordDeps => {
     ownedPage: (cursor) => t.query(internal.prices.ownedPage, opts(cursor)),
     wishedPage: (cursor) => t.query(internal.prices.wishedPage, opts(cursor)),
     record: (day, rows) => t.mutation(internal.prices.record, { day, rows }),
+    recordValues: async (day, rows) => {
+      await t.mutation(internal.prices.recordValues, { day, rows });
+    },
   };
 };
 
 const code = (error: unknown) =>
   error instanceof ConvexError ? (error.data as { code: string }).code : error;
+
+describe("recording what a collection is worth (tracer V3)", () => {
+  it("records each account's worth on the day, by both markets, and replaces the day when run again", async () => {
+    const t = makeTest();
+    const first = await signedInAs(t);
+    const second = await signedInAs(t);
+    const foil = {
+      ...added(3, sol.id),
+      attributes: { finish: "foil", condition: "NM", language: "en" },
+    };
+    // Sol Ring is 1.50 and 4.20 foil on Cardmarket, 1.99 on TCGplayer with no foil price;
+    // Counterspell has no non-foil price anywhere.
+    await first.as.mutation(api.events.push, {
+      events: [added(1, sol.id), added(2, counterspell.id), foil],
+    });
+    await second.as.mutation(api.events.push, { events: [added(4, boltM10.id)] });
+
+    await recordPrices(deps(t), listOn("2026-12-01"));
+    expect(await first.as.query(api.prices.valueHistory, {})).toEqual([
+      {
+        day: "2026-12-01",
+        cardmarket: { amount: 570, unpriced: 1 },
+        tcgplayer: { amount: 199, unpriced: 2 },
+      },
+    ]);
+    const theirs = await second.as.query(api.prices.valueHistory, {});
+    expect(theirs).toHaveLength(1);
+    expect(theirs[0]?.cardmarket.unpriced).toBe(0);
+
+    // The same day again, with other prices, replaces it; the next day adds one.
+    await recordPrices(deps(t), listOn("2026-12-01", 10));
+    await recordPrices(deps(t), listOn("2026-12-02", 100));
+    expect(
+      (await first.as.query(api.prices.valueHistory, {})).map((day) => [
+        day.day,
+        day.cardmarket.amount,
+      ]),
+    ).toEqual([
+      ["2026-12-01", 590],
+      ["2026-12-02", 770],
+    ]);
+  });
+
+  it("leaves out copies that left the collection, and has nothing for an account without cards", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    expect(await as.query(api.prices.valueHistory, {})).toEqual([]);
+    await recordPrices(deps(t), listOn("2026-12-01"));
+    expect(await as.query(api.prices.valueHistory, {})).toEqual([]);
+  });
+});
 
 describe("recording prices (tracer PH1)", () => {
   it("records a day for a printing someone owns, and none for one nobody has", async () => {
@@ -131,8 +185,8 @@ describe("recording prices (tracer PH1)", () => {
 
   it("reads what is tracked page by page and writes in batches", async () => {
     const pages = [
-      { printings: [sol.id], cards: [], cursor: "a", done: false },
-      { printings: [counterspell.id], cards: [], cursor: "b", done: true },
+      { printings: [sol.id], cards: [], owned: [], cursor: "a", done: false },
+      { printings: [counterspell.id], cards: [], owned: [], cursor: "b", done: true },
     ];
     const asked: (string | null)[] = [];
     const batches: number[] = [];
@@ -142,7 +196,9 @@ describe("recording prices (tracer PH1)", () => {
           asked.push(cursor);
           return Promise.resolve(pages[asked.length - 1]!);
         },
-        wishedPage: () => Promise.resolve({ printings: [], cards: [], cursor: "", done: true }),
+        wishedPage: () =>
+          Promise.resolve({ printings: [], cards: [], owned: [], cursor: "", done: true }),
+        recordValues: () => Promise.resolve(),
         record: (_day, rows) => {
           batches.push(rows.length);
           return Promise.resolve(rows.length);

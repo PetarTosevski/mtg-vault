@@ -14,14 +14,18 @@ import type { TrackedPage } from "./lib/priceRecord";
 import { testSecretMatches } from "./lib/testMode";
 
 const PRICE_DAY_VERSION = 1;
+const VALUE_DAY_VERSION = 1;
 
+const finish = v.union(v.literal("nonfoil"), v.literal("foil"), v.literal("etched"));
 const trackedPage = v.object({
   printings: v.array(v.string()),
   cards: v.array(v.string()),
+  owned: v.array(v.object({ ownerId: v.string(), printingId: v.string(), finish })),
   cursor: v.string(),
   done: v.boolean(),
 });
 const prices = v.array(v.union(v.number(), v.null()));
+const marketWorth = v.object({ amount: v.number(), unpriced: v.number() });
 
 /** The printings of a page of copies, of every account, that are still in a collection. */
 export const ownedPage = internalQuery({
@@ -29,11 +33,13 @@ export const ownedPage = internalQuery({
   returns: trackedPage,
   handler: async (ctx, { paginationOpts }): Promise<TrackedPage> => {
     const { page, continueCursor, isDone } = await ctx.db.query("copies").paginate(paginationOpts);
-    const printings = page.flatMap((row) => {
+    const owned = page.flatMap((row) => {
       const copy = StoredCopy.parse(JSON.parse(row.body));
-      return copy.gone ? [] : [copy.printingId];
+      const { printingId, attributes } = copy;
+      return copy.gone ? [] : [{ ownerId: row.ownerId, printingId, finish: attributes.finish }];
     });
-    return { printings: [...new Set(printings)], cards: [], cursor: continueCursor, done: isDone };
+    const printings = [...new Set(owned.map((copy) => copy.printingId))];
+    return { printings, cards: [], owned, cursor: continueCursor, done: isDone };
   },
 });
 
@@ -51,7 +57,13 @@ export const wishedPage = internalQuery({
       if (place.target.kind === "printing") printings.add(place.target.printingId);
       else cards.add(place.oracleId);
     }
-    return { printings: [...printings], cards: [...cards], cursor: continueCursor, done: isDone };
+    return {
+      printings: [...printings],
+      cards: [...cards],
+      owned: [],
+      cursor: continueCursor,
+      done: isDone,
+    };
   },
 });
 
@@ -80,6 +92,51 @@ export const record = internalMutation({
       written += 1;
     }
     return written;
+  },
+});
+
+/** Stores what each account's collection is worth on a day; a day already there is replaced. */
+export const recordValues = internalMutation({
+  args: {
+    day: v.string(),
+    rows: v.array(
+      v.object({ ownerId: v.string(), cardmarket: marketWorth, tcgplayer: marketWorth }),
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, { day, rows }) => {
+    for (const row of rows) {
+      const ownerId = ctx.db.normalizeId("users", row.ownerId);
+      if (!ownerId) continue;
+      const { cardmarket, tcgplayer } = row;
+      const there = await ctx.db
+        .query("valueDays")
+        .withIndex("by_owner_day", (q) => q.eq("ownerId", ownerId).eq("day", day))
+        .unique();
+      if (there) await ctx.db.patch(there._id, { cardmarket, tcgplayer });
+      else
+        await ctx.db.insert("valueDays", {
+          schemaVersion: VALUE_DAY_VERSION,
+          ownerId,
+          day,
+          cardmarket,
+          tcgplayer,
+        });
+    }
+    return null;
+  },
+});
+
+/** What the signed-in account's collection was worth on each recorded day, oldest first. */
+export const valueHistory = userQuery({
+  args: {},
+  returns: v.array(v.object({ day: v.string(), cardmarket: marketWorth, tcgplayer: marketWorth })),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("valueDays")
+      .withIndex("by_owner_day", (q) => q.eq("ownerId", ctx.userId))
+      .collect();
+    return rows.map(({ day, cardmarket, tcgplayer }) => ({ day, cardmarket, tcgplayer }));
   },
 });
 

@@ -90,8 +90,8 @@ describe("pricePoints", () => {
   });
 });
 
-describePriceHistoryContract("MemoryPriceHistory", (recorded) =>
-  Promise.resolve(new MemoryPriceHistory(recorded)),
+describePriceHistoryContract("MemoryPriceHistory", (recorded, values) =>
+  Promise.resolve(new MemoryPriceHistory(recorded, values)),
 );
 
 describe("MemoryPriceHistory", () => {

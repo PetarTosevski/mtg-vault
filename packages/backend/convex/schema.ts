@@ -95,6 +95,19 @@ export default defineSchema({
     prices: v.array(v.union(v.number(), v.null())),
   }).index("by_printing_day", ["printingId", "day"]),
 
+  /**
+   * What each account's collection was worth on a day (tracer V3, decision
+   * mtg-i1y.106), by Cardmarket and by TCGplayer: written by the daily price
+   * run, one row per account and day. Kept forever.
+   */
+  valueDays: defineTable({
+    schemaVersion: v.number(),
+    ownerId: v.id("users"),
+    day: v.string(),
+    cardmarket: v.object({ amount: v.number(), unpriced: v.number() }),
+    tcgplayer: v.object({ amount: v.number(), unpriced: v.number() }),
+  }).index("by_owner_day", ["ownerId", "day"]),
+
   /** Local test backend only: sign-in codes the fake sender stored instead of emailing. */
   testCodes: defineTable({ email: v.string(), code: v.string() }).index("by_email", ["email"]),
 });

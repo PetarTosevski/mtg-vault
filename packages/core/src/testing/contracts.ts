@@ -1,5 +1,5 @@
 import { CardPrinting, CatalogFile, VaultEvent } from "@mtg/protocol";
-import type { OracleId, PrintingId } from "@mtg/protocol";
+import type { OracleId, PrintingId, ValueDay } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import type {
   CardCatalog,
@@ -461,7 +461,10 @@ export function describeCatalogSourceContract(
 /** Rule 4: every PriceHistory implementation runs this suite; `create` starts it with these days recorded. */
 export function describePriceHistoryContract(
   name: string,
-  create: (recorded: readonly RecordedPrices[]) => Promise<PriceHistory>,
+  create: (
+    recorded: readonly RecordedPrices[],
+    values: readonly ValueDay[],
+  ) => Promise<PriceHistory>,
 ): void {
   describe(`${name} (PriceHistory contract)`, () => {
     const [sol, bolt] = fixturePrintings;
@@ -473,20 +476,35 @@ export function describePriceHistoryContract(
     });
 
     it("has no days for a printing nothing was recorded for", async () => {
-      const history = await create([day(sol.id, "2026-12-01", 120)]);
+      const history = await create([day(sol.id, "2026-12-01", 120)], []);
       expect(await history.daysOf(bolt.id)).toEqual([]);
     });
 
     it("gives a printing's own days, oldest first, whatever order they were recorded in", async () => {
-      const history = await create([
-        day(sol.id, "2026-12-03", 150),
-        day(bolt.id, "2026-12-02", 900),
-        day(sol.id, "2026-12-01", 120),
-      ]);
+      const history = await create(
+        [
+          day(sol.id, "2026-12-03", 150),
+          day(bolt.id, "2026-12-02", 900),
+          day(sol.id, "2026-12-01", 120),
+        ],
+        [],
+      );
       expect(await history.daysOf(sol.id)).toEqual([
         { day: "2026-12-01", prices: [120, null, null, 130, null, null] },
         { day: "2026-12-03", prices: [150, null, null, 160, null, null] },
       ]);
+    });
+
+    it("gives the collection's worth day by day, oldest first, and none before any was recorded", async () => {
+      expect(await (await create([], [])).valueDays()).toEqual([]);
+      const worth = (on: string, euros: number): ValueDay => ({
+        day: on,
+        cardmarket: { amount: euros, unpriced: 1 },
+        tcgplayer: { amount: euros + 25, unpriced: 2 },
+      });
+      const days = [worth("2026-12-03", 900), worth("2026-12-01", 700)];
+      const history = await create([], days);
+      expect(await history.valueDays()).toEqual([days[1], days[0]]);
     });
   });
 }

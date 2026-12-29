@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { newEmail, signIn } from "./support/account.ts";
+import { newEmail, recordPrices, signIn } from "./support/account.ts";
 import { addSolRing, go } from "./support/app.ts";
 
 test("the collection's value follows the market chosen on Me, on every device (tracer V1)", async ({
@@ -34,4 +34,18 @@ test("the collection's value follows the market chosen on Me, on every device (t
   await expect(figures.getByText("$1.99")).toBeVisible({ timeout: 15_000 });
   await phone.reload();
   await expect(figures.getByText("$1.99")).toBeVisible({ timeout: 15_000 });
+
+  // The daily run records what the collection is worth; home charts the days (tracer V3).
+  // Days of its own: the test backend records a day for every account, and other tests record theirs.
+  await recordPrices(phone, "2026-01-01");
+  await recordPrices(phone, "2026-01-02", 100);
+  await phone.getByRole("button", { name: "Show the value over time" }).click();
+  const days = phone.getByRole("list", { name: "The collection's value over time" });
+  const on = (day: string) => days.getByRole("listitem").filter({ hasText: day });
+  await expect(on("2026-01-02")).toContainText("$2.99");
+  await expect(on("2026-01-01")).toContainText("$1.99");
+  const chart = await new AxeBuilder({ page: phone })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...chart.violations, ...chart.incomplete].map((rule) => rule.id)).toEqual([]);
 });

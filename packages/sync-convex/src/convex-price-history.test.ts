@@ -7,9 +7,18 @@ import { ConvexPriceHistory } from "./convex-price-history.ts";
 
 const sol = fixturePrintings[0]!;
 
-describePriceHistoryContract("ConvexPriceHistory", async (recorded) => {
+describePriceHistoryContract("ConvexPriceHistory", async (recorded, values) => {
   const t = makeTest();
-  const { as } = await signedInAs(t);
+  const { as, userId } = await signedInAs(t);
+  // Another account's days are never this one's.
+  const other = await signedInAs(t);
+  for (const { day, ...worth } of values) {
+    const rows = [
+      { ownerId: userId, ...worth },
+      { ownerId: other.userId, ...worth, cardmarket: { amount: 1, unpriced: 0 } },
+    ];
+    await t.mutation(internal.prices.recordValues, { day, rows });
+  }
   // The server records day after day, and leaves a day older than a printing's newest alone.
   const inOrder = [...recorded].sort((a, b) => a.day.localeCompare(b.day));
   for (const { printingId, day, prices } of inOrder) {
@@ -37,6 +46,7 @@ describe("ConvexPriceHistory", () => {
       query: () => Promise.resolve([{ day: "yesterday", prices: [1] }]),
     });
     await expect(history.daysOf(sol.id)).rejects.toEqual(notReached);
+    await expect(history.valueDays()).rejects.toEqual(notReached);
   });
 
   it("gives up when the server does not answer in time", async () => {

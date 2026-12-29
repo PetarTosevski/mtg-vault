@@ -113,6 +113,7 @@ export {
   PRICE_COLUMNS,
   PriceColumns,
   PriceDay,
+  ValueDay,
   PriceSnapshot,
   PriceMarket,
   columnsOf,

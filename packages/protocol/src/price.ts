@@ -71,3 +71,21 @@ export function columnsOf(snapshots: readonly PriceSnapshot[]): PriceColumns {
  */
 export const PriceDay = z.strictObject({ day: z.iso.date(), prices: PriceColumns });
 export type PriceDay = z.infer<typeof PriceDay>;
+
+/** What a collection was worth by one market on a day: minor units, and how many copies had no price. */
+const MarketWorth = z.strictObject({
+  amount: z.int().nonnegative(),
+  unpriced: z.int().nonnegative(),
+});
+
+/**
+ * What an account's collection was worth on one day (tracer V3, decision
+ * mtg-i1y.106), by each market: every copy then in it at its printing's price
+ * for its finish, tokens left out.
+ */
+export const ValueDay = z.strictObject({
+  day: z.iso.date(),
+  cardmarket: MarketWorth,
+  tcgplayer: MarketWorth,
+});
+export type ValueDay = z.infer<typeof ValueDay>;

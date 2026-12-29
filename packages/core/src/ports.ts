@@ -6,6 +6,7 @@ import type {
   OracleId,
   PriceDay,
   PrintingId,
+  ValueDay,
   VaultEvent,
 } from "@mtg/protocol";
 import type { CardQuery, SearchedCard } from "./card-query.ts";
@@ -69,6 +70,12 @@ export interface PriceHistory {
    * cannot be read.
    */
   daysOf(id: PrintingId): Promise<PriceDay[]>;
+  /**
+   * What the account's collection was worth on each recorded day, oldest
+   * first (tracer V3); none before the first daily run. Throws
+   * PRICE_HISTORY_NOT_REACHED when they cannot be read.
+   */
+  valueDays(): Promise<ValueDay[]>;
 }
 
 /** The current time as an ISO 8601 UTC string (rule 2, C4). */
