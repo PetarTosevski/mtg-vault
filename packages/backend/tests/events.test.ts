@@ -448,6 +448,29 @@ describe("events.push: places and moves (tracer 5)", () => {
     expect((await body()).tokens).toEqual([]);
   });
 
+  it("keeps the bracket a deck aims for on its row, and refuses one out of range (tracer G4)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const deckId = id(900);
+    const created = {
+      ...envelope(90),
+      type: "deck.created",
+      deckId,
+      name: "Goblins",
+      format: "commander",
+    };
+    const aim = (n: number, bracket: number | null) => ({
+      ...envelope(n),
+      type: "deck.bracket.targeted",
+      deckId,
+      bracket,
+    });
+    await as.mutation(api.events.push, { events: [created, aim(91, 3)] });
+    const [place] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(place!.body)).toMatchObject({ bracket: 3 });
+    await expect(as.mutation(api.events.push, { events: [aim(92, 6)] })).rejects.toThrow();
+  });
+
   it("takes a destination for new cards, and refuses one that does not exist (tracer F1)", async () => {
     const t = makeTest();
     const { as } = await signedInAs(t);

@@ -13,6 +13,7 @@ import {
 } from "@mtg/protocol";
 import type {
   BinderPocket,
+  Bracket,
   PlaceScheme,
   CopyAttributes,
   CopyDetails,
@@ -455,6 +456,13 @@ export class Vault {
   unlinkToken(deckId: DeckId, printingId: PrintingId): Promise<void> {
     return this.#serial(() =>
       this.#commit({ ...this.#envelope(), type: "deck.token.unlinked", deckId, printingId }),
+    );
+  }
+
+  /** Sets the Commander bracket a deck aims for (tracer G4); null for no aim. */
+  targetBracket(deckId: DeckId, bracket: Bracket | null): Promise<void> {
+    return this.#serial(() =>
+      this.#commit({ ...this.#envelope(), type: "deck.bracket.targeted", deckId, bracket }),
     );
   }
 

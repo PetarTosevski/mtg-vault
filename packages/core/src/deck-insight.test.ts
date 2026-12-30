@@ -1,0 +1,104 @@
+import { CardRules } from "@mtg/protocol";
+import type { CardTag } from "@mtg/protocol";
+import { describe, expect, it } from "vitest";
+import {
+  againstTarget,
+  bracketKindsOf,
+  bracketLimit,
+  estimateBracket,
+  roleOf,
+} from "./deck-insight.ts";
+
+const card = (more: { tags?: CardTag[]; gameChanger?: true; typeLine?: string } = {}) =>
+  CardRules.parse({
+    oracleId: "00000000-0000-4000-8000-000000000001",
+    identity: "",
+    typeLine: "Artifact",
+    manaValue: 2,
+    commander: "legal",
+    ...more,
+  });
+const times = (count: number, rules: CardRules) => Array.from({ length: count }, () => rules);
+
+describe("a deck's estimated bracket (tracer G4)", () => {
+  const changer = card({ gameChanger: true });
+  const turn = card({ tags: ["extra-turn"] });
+
+  it("is 2 when nothing limited is in it, whatever tutors and fast mana it has", () => {
+    const deck = [card(), card({ tags: ["tutor", "fast-mana"] }), turn, undefined];
+    expect(estimateBracket(deck)).toEqual({
+      bracket: 2,
+      because: [],
+      counts: {
+        "game-changer": 0,
+        "mass-land-denial": 0,
+        "extra-turn": 1,
+        "fast-mana": 1,
+        tutor: 1,
+      },
+    });
+  });
+
+  it("is 3 with up to three Game Changers, or with more than one extra-turn card", () => {
+    expect(estimateBracket(times(3, changer))).toMatchObject({
+      bracket: 3,
+      because: ["game-changer"],
+    });
+    expect(estimateBracket([turn, turn])).toMatchObject({ bracket: 3, because: ["extra-turn"] });
+  });
+
+  it("is 4 with a fourth Game Changer, or any mass land denial", () => {
+    expect(estimateBracket(times(4, changer))).toMatchObject({
+      bracket: 4,
+      because: ["game-changer"],
+    });
+    expect(estimateBracket([changer, card({ tags: ["mass-land-denial"] })])).toMatchObject({
+      bracket: 4,
+      because: ["mass-land-denial"],
+    });
+  });
+
+  it("knows each bracket's limits", () => {
+    expect(bracketLimit(1, "extra-turn")).toBe(0);
+    expect(bracketLimit(2, "game-changer")).toBe(0);
+    expect(bracketLimit(3, "game-changer")).toBe(3);
+    expect(bracketLimit(3, "mass-land-denial")).toBe(0);
+    expect(bracketLimit(3, "extra-turn")).toBeUndefined();
+    expect(bracketLimit(4, "mass-land-denial")).toBeUndefined();
+    expect(bracketLimit(2, "tutor")).toBeUndefined();
+  });
+
+  it("says which kinds a card is", () => {
+    expect(bracketKindsOf(card({ gameChanger: true, tags: ["ramp", "tutor"] }))).toEqual([
+      "game-changer",
+      "tutor",
+    ]);
+    expect(bracketKindsOf(undefined)).toEqual([]);
+  });
+});
+
+describe("a card's role in a deck (tracer G5)", () => {
+  it("is the one it is counted under", () => {
+    expect(roleOf(card({ tags: ["ramp"] }))).toBe("ramp");
+    expect(roleOf(card({ tags: ["draw"] }))).toBe("draw");
+    expect(roleOf(card({ tags: ["counterspell"] }))).toBe("interaction");
+    expect(roleOf(card({ tags: ["tutor"] }))).toBe("tutor");
+    expect(roleOf(card())).toBe("plan");
+    expect(roleOf(undefined)).toBe("unknown");
+  });
+
+  it("counts a wipe as a wipe, not as removal, and a land as a land whatever else it does", () => {
+    expect(roleOf(card({ tags: ["removal", "board-wipe"] }))).toBe("board-wipe");
+    expect(roleOf(card({ tags: ["ramp"], typeLine: "Land" }))).toBe("land");
+    // The back of a two-faced card being a land does not make the card one.
+    expect(roleOf(card({ tags: ["removal"], typeLine: "Sorcery // Land" }))).toBe("interaction");
+  });
+
+  it("says when a count is well off its target", () => {
+    expect(againstTarget(8, 10)).toBe("low");
+    expect(againstTarget(9, 10)).toBe("fine");
+    expect(againstTarget(12, 10)).toBe("fine");
+    expect(againstTarget(13, 10)).toBe("high");
+    expect(againstTarget(0, null)).toBe("fine");
+  });
+});

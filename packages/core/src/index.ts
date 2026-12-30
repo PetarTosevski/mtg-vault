@@ -29,6 +29,19 @@ export { copyHistory, type CopyStep } from "./copy-history.ts";
 export { COLOUR_GROUPS, colourGroupOf, countColours, type ColourGroup } from "./colours.ts";
 export { DECK_RULES, hasPart, slotsOf, type DeckRules, type DeckSlotPart } from "./decks.ts";
 export {
+  BRACKET_KINDS,
+  DECK_ROLES,
+  ROLE_TARGETS,
+  againstTarget,
+  bracketKindsOf,
+  bracketLimit,
+  estimateBracket,
+  roleOf,
+  type BracketEstimate,
+  type BracketKind,
+  type DeckRole,
+} from "./deck-insight.ts";
+export {
   DECK_LAYOUTS,
   MANA_GROUPS,
   TYPE_GROUPS,

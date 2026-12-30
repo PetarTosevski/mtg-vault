@@ -2,6 +2,7 @@ import { addedTo, copyOf, inOneCopy as workOn } from "./working-copy.ts";
 import { NO_DETAILS, NO_MARKS } from "@mtg/protocol";
 import type {
   BinderId,
+  Bracket,
   PlaceScheme,
   BoxId,
   CopyAttributes,
@@ -95,6 +96,8 @@ export interface DeckState {
   readonly face: DeckFace | null;
   /** The tokens linked to it (tracer F6), in the order linked: printings, not copies. */
   readonly tokens: readonly PrintingId[];
+  /** The Commander bracket it aims for (tracer G4); null for none. */
+  readonly bracket: Bracket | null;
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -366,6 +369,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           proxies: [],
           face: null,
           tokens: [],
+          bracket: null,
           deleted: false,
         }),
         applied,
@@ -410,6 +414,10 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const same = tokens.length === deck.tokens.length;
       const next: DeckState = same ? deck : { ...deck, tokens };
       return { ...state, decks: copyOf(state.decks).set(deck.id, next), applied };
+    }
+    case "deck.bracket.targeted": {
+      const deck: DeckState = { ...liveDeck(state, event.deckId), bracket: event.bracket };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
     }
     case "deck.format-changed": {
       const deck = liveDeck(state, event.deckId);

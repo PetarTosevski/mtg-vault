@@ -73,6 +73,8 @@ export {
   DeckFaceChosen,
   DeckTokenLinked,
   DeckTokenUnlinked,
+  Bracket,
+  DeckBracketTargeted,
   DeckFormatChanged,
   DeckDeleted,
   DeckLineAdded,

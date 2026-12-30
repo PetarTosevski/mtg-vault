@@ -196,6 +196,23 @@ export const DeckTokenUnlinked = z.strictObject({
 });
 export type DeckTokenUnlinked = z.infer<typeof DeckTokenUnlinked>;
 
+/** A Commander bracket, 1 (Exhibition) to 5 (cEDH). */
+export const Bracket = z.int().min(1).max(5);
+export type Bracket = z.infer<typeof Bracket>;
+
+/**
+ * The user set the bracket a deck aims for, or took the aim away with null
+ * (tracer G4, decision mtg-i1y.59 point 1). The deck's estimated bracket is
+ * shown against it.
+ */
+export const DeckBracketTargeted = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.bracket.targeted"),
+  deckId: DeckId,
+  bracket: Bracket.nullable(),
+});
+export type DeckBracketTargeted = z.infer<typeof DeckBracketTargeted>;
+
 /**
  * The deck's format changed (tracer 8h, mtg-i1y.85). Copies in a slot the new
  * format lacks are moved out first; a list deck's lines in such a slot become
@@ -462,6 +479,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckFaceChosen,
   DeckTokenLinked,
   DeckTokenUnlinked,
+  DeckBracketTargeted,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

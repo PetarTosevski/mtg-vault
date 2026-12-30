@@ -114,6 +114,7 @@ export function copyHistory(
       case "deck.proxy.removed":
       case "deck.token.linked":
       case "deck.token.unlinked":
+      case "deck.bracket.targeted":
       case "intake.destination-chosen":
       case "prices.source-chosen":
       case "wish.added":

@@ -44,6 +44,7 @@ describe("built decks (tracer 8)", () => {
         proxies: [],
         face: null,
         tokens: [],
+        bracket: null,
         deleted: false,
       },
     ]);

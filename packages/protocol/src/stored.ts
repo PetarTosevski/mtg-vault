@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CopyAttributes, CopyDetails, CopyMarks, NO_DETAILS, NO_MARKS } from "./copy.ts";
-import { BoxSections, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
+import { BoxSections, Bracket, DeckFormat, DeckKind, PlaceName, Removal } from "./events.ts";
 import { BinderId, BoxId, CopyId, DeckId, EventId, PrintingId, WishId } from "./ids.ts";
 import { PlaceScheme } from "./scheme.ts";
 import { Wish } from "./wish.ts";
@@ -90,6 +90,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     face: DeckFace.nullable().default(null),
     /** The tokens linked to it, as the printings whose art shows (tracer F6). */
     tokens: z.array(PrintingId).default([]),
+    /** The Commander bracket it aims for (tracer G4); null for none. */
+    bracket: Bracket.nullable().default(null),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

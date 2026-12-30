@@ -105,6 +105,21 @@ describe("changing a deck's format (tracer 8h)", () => {
   });
 });
 
+describe("the bracket a deck aims for (tracer G4)", () => {
+  it("is set, changed and taken away, and survives a replay", async () => {
+    const { vault, store } = await setup();
+    const goblins = await vault.createDeck("Goblins", "commander");
+    const bracket = () => vault.decks().map((deck) => deck.bracket);
+    expect(bracket()).toEqual([null]);
+    await vault.targetBracket(goblins, 3);
+    expect(bracket()).toEqual([3]);
+    const replayed = replay((await store.readAll()).map((event) => VaultEvent.parse(event)));
+    expect([...replayed.state.decks.values()].map((deck) => deck.bracket)).toEqual([3]);
+    await vault.targetBracket(goblins, null);
+    expect(bracket()).toEqual([null]);
+  });
+});
+
 describe("a deck's tokens (tracer F6)", () => {
   it("are links: one token on many decks, never twice on one, and off again", async () => {
     const { vault, store } = await setup();
