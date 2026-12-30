@@ -1,6 +1,6 @@
 import { isVaultError, readCardQuery, readQuery, searchedPlaces, SEARCH_LIMIT } from "@mtg/core";
-import type { CopyState, DeckState } from "@mtg/core";
-import type { CardPrinting, PrintingId } from "@mtg/protocol";
+import type { CopyState, DeckCard, DeckState, Vault } from "@mtg/core";
+import type { CardPrinting, DeckPart, OracleId, PrintingId } from "@mtg/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardImageUrl } from "../../card-image.tsx";
@@ -52,10 +52,25 @@ interface Cell {
   name: string;
   /** Undefined while the device's card list has no facts for the card. */
   manaValue: number | undefined;
-  /** The copy a tap moves into the deck; none for a card the user has no free copy of. */
+  /** The copy a tap moves into a built deck; none for a card the user has no free copy of. */
   copy: CopyState | undefined;
+  /** The card, where the card list told it: what a proxy stands in for. */
+  oracleId: OracleId | undefined;
+  /** Greyed out: not a card the user owns. */
+  greyed: boolean;
   /** Under the card: how many, and where. */
   foot: string;
+}
+
+/**
+ * The colours a commander deck is built in: those of its commanders, as the
+ * card list writes them ("UBR"). Null without a commander, or while the card
+ * list has not told about one.
+ */
+export function deckColours(commanders: readonly DeckCard[]): string | null {
+  const leaders = commanders.flatMap((card) => card.rules ?? []);
+  if (leaders.length === 0 || leaders.length < commanders.length) return null;
+  return [..."WUBRG"].filter((c) => leaders.some((rules) => rules.identity.includes(c))).join("");
 }
 
 export function Book(props: {
@@ -63,8 +78,13 @@ export function Book(props: {
   /** The colours of the deck's commanders, as the card list writes them ("UBR"); null without one. */
   identity: string | null;
   nameOf: (id: PrintingId) => string;
+  /**
+   * For a list deck: lists the card a tap chose, owned or not. Without it the
+   * deck is a built one, where a tap moves an owned copy in.
+   */
+  list?: (printingId: PrintingId, part: DeckPart) => void;
 }) {
-  const { deck, identity, nameOf } = props;
+  const { deck, identity, nameOf, list } = props;
   const { vault, catalog, run } = useVault();
   const [width, setWidth] = useState(0);
   const wide = width >= SPREAD;
@@ -76,6 +96,9 @@ export function Book(props: {
   const [page, setPage] = useState(0);
   const [part, setPart] = useState<"main" | "side">("main");
   const [error, setError] = useState<string | null>(null);
+  /** A card tapped that there is no copy of to move in: what to do about it is asked. */
+  const [lacking, setLacking] = useState<Cell | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const into = part === "main" ? deck.name : `the ${sideOf(deck.format).place} of ${deck.name}`;
 
   // The tabs a deck's colours leave: a mono-blue deck has no use for a red one.
@@ -91,7 +114,8 @@ export function Book(props: {
   const inDeck = (copy: CopyState) =>
     copy.location.kind === "deck" && copy.location.deckId === deck.id;
   const owned = vault.copies();
-  const free = owned.filter((copy) => !inDeck(copy));
+  // A list deck lists cards wherever their copies are; a built one takes copies from outside it.
+  const free = list ? owned : owned.filter((copy) => !inDeck(copy));
   const ownedIds = owned.map((copy) => copy.printingId);
   const printings = usePrintings(ownedIds);
   const ownedRules = useCardRules(ownedIds);
@@ -123,7 +147,7 @@ export function Book(props: {
       else freeOf.set(oracleId, [copy]);
     }
     const here = new Set(
-      owned.filter(inDeck).map((copy) => printings?.get(copy.printingId)?.oracleId),
+      (list ? [] : owned.filter(inDeck)).map((copy) => printings?.get(copy.printingId)?.oracleId),
     );
     cells = listed.map((card) => {
       const mine = freeOf.get(card.oracleId) ?? [];
@@ -133,6 +157,8 @@ export function Book(props: {
         name: card.name,
         manaValue: listedRules?.get(card.id)?.manaValue,
         copy: mine[0],
+        oracleId: card.oracleId,
+        greyed: mine.length === 0 && !here.has(card.oracleId),
         foot:
           mine.length > 0
             ? `×${mine.length} owned`
@@ -161,14 +187,35 @@ export function Book(props: {
         }),
     );
     const valueOf = (id: PrintingId) => ownedRules?.get(id)?.manaValue;
-    cells = stacksOf(matching)
-      .map(({ key, first, count }) => ({
+    const oracleOf = (id: PrintingId) => printings?.get(id)?.oracleId;
+    // A built deck takes a copy from a place, so each place shows; a list deck lists the card.
+    const byCard = new Map<string, CopyState[]>();
+    for (const copy of list ? matching : []) {
+      const key = oracleOf(copy.printingId) ?? copy.printingId;
+      const alike = byCard.get(key);
+      if (alike) alike.push(copy);
+      else byCard.set(key, [copy]);
+    }
+    const faces = list
+      ? [...byCard].flatMap(([key, copies]) => {
+          const [first] = copies;
+          return first ? [{ key, first, foot: `×${copies.length} owned` }] : [];
+        })
+      : stacksOf(matching).map(({ key, first, count }) => ({
+          key,
+          first,
+          foot: `×${count} · ${describeLocation(vault, first.location)}`,
+        }));
+    cells = faces
+      .map(({ key, first, foot }) => ({
         key,
         printingId: first.printingId,
         name: nameOf(first.printingId),
         manaValue: valueOf(first.printingId),
         copy: first,
-        foot: `×${count} · ${describeLocation(vault, first.location)}`,
+        oracleId: oracleOf(first.printingId),
+        greyed: false,
+        foot,
       }))
       .sort((a, b) => (a.manaValue ?? 0) - (b.manaValue ?? 0) || a.name.localeCompare(b.name));
   }
@@ -182,14 +229,44 @@ export function Book(props: {
       setPage(0);
     };
 
-  async function bringIn(copy: CopyState) {
+  async function attempt(work: (v: Vault) => Promise<unknown>, said: string | null = null) {
     setError(null);
+    setDone(null);
     try {
-      await run((v) => v.moveCopy(copy.id, { kind: "deck", deckId: deck.id, part }));
+      await run(work);
+      setLacking(null);
+      setDone(said);
     } catch (e) {
       if (isVaultError(e)) setError(e.message);
       else throw e;
     }
+  }
+  /** What a tap on a card does, and how its button says so. */
+  function tapOf(cell: Cell): { name: string; press: () => void } {
+    const { copy } = cell;
+    if (list) {
+      return {
+        name: `List ${cell.name} in ${into}`,
+        press: () => {
+          setDone(null);
+          list(cell.printingId, part);
+        },
+      };
+    }
+    if (copy) {
+      const to = { kind: "deck", deckId: deck.id, part } as const;
+      return {
+        name: `Add ${cell.name} from ${describeLocation(vault, copy.location)} to ${into}`,
+        press: () => void attempt((v) => v.moveCopy(copy.id, to)),
+      };
+    }
+    return {
+      name: `${cell.name}, ${cell.foot.toLowerCase()}`,
+      press: () => {
+        setDone(null);
+        setLacking(cell);
+      },
+    };
   }
 
   return (
@@ -261,34 +338,31 @@ export function Book(props: {
               : everything
                 ? "No card matches."
                 : text.trim() !== ""
-                  ? `You own no other cards matching “${text.trim()}”.`
+                  ? list
+                    ? `You own no cards matching “${text.trim()}”.`
+                    : `You own no other cards matching “${text.trim()}”.`
                   : free.length === 0
-                    ? "You own no cards outside this deck."
+                    ? list
+                      ? "You own no cards yet."
+                      : "You own no cards outside this deck."
                     : "You own no other cards like this."}
           </Text>
         ) : null}
         {shown.map((cell) => {
-          const { copy } = cell;
-          const place = copy ? describeLocation(vault, copy.location) : "";
+          const tap = tapOf(cell);
           return (
             <View key={cell.key} style={[styles.cell, wide && styles.cellWide]}>
               <Pressable
                 role="button"
-                accessibilityLabel={
-                  copy
-                    ? `Add ${cell.name} from ${place} to ${into}`
-                    : `${cell.name}, ${cell.foot.toLowerCase()}`
-                }
-                accessibilityState={{ disabled: !copy }}
-                disabled={!copy}
-                onPress={() => (copy ? void bringIn(copy) : undefined)}
+                accessibilityLabel={tap.name}
+                onPress={tap.press}
                 style={styles.face}
               >
                 <Image
                   source={{ uri: cardImageUrl(cell.printingId) }}
                   alt=""
                   accessibilityIgnoresInvertColors
-                  style={[styles.image, !copy && styles.greyed]}
+                  style={[styles.image, cell.greyed && styles.greyed]}
                   resizeMode="cover"
                 />
               </Pressable>
@@ -307,6 +381,44 @@ export function Book(props: {
           );
         })}
       </View>
+      {lacking ? (
+        <View role="group" aria-label={`No copy of ${lacking.name} to add`} style={styles.lacking}>
+          <Muted>{`${lacking.name}: ${lacking.greyed ? "you don't own it" : "your copies are in this deck"}.`}</Muted>
+          <Row>
+            {lacking.oracleId ? (
+              <Button
+                label="Add a proxy"
+                name={`Add a proxy of ${lacking.name} to ${into}`}
+                onPress={() => {
+                  const { oracleId, name } = lacking;
+                  if (!oracleId) return;
+                  void attempt(
+                    (v) => v.addProxy(deck.id, oracleId, part),
+                    `A proxy of ${name} is in ${into}.`,
+                  );
+                }}
+              />
+            ) : null}
+            <Button
+              label="Add to wishlist"
+              name={`Add ${lacking.name} to the wishlist, for ${deck.name}`}
+              onPress={() => {
+                const { printingId, name } = lacking;
+                void attempt(
+                  (v) => v.addWish({ printingId, decks: [deck.id] }),
+                  `${name} is on the wishlist, for ${deck.name}.`,
+                );
+              }}
+            />
+            <Button label="Neither" name="Close the choice" onPress={() => setLacking(null)} />
+          </Row>
+        </View>
+      ) : null}
+      {done ? (
+        <Text role="status" style={styles.done}>
+          {done}
+        </Text>
+      ) : null}
       {everything && listed.length >= SEARCH_LIMIT ? (
         <Muted>{`Showing the first ${SEARCH_LIMIT}. Type more to narrow it down.`}</Muted>
       ) : null}
@@ -358,6 +470,8 @@ const INK = "#1A1206";
 
 const styles = StyleSheet.create({
   book: { gap: 8 },
+  lacking: { gap: 6 },
+  done: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
   unread: { fontFamily: fonts.body, fontSize: 12, color: colors.accent },
   tabs: { flexDirection: "row", gap: 4 },
   tab: {

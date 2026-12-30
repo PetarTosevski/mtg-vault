@@ -24,6 +24,7 @@ import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
 import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Muted, Row } from "../places/ui.tsx";
+import { Book, deckColours } from "./Book.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
@@ -97,6 +98,7 @@ export function ListDeckView(props: DeckViewProps) {
   const cards = cardsIn("main");
   const sideCards = cardsIn("side");
   const check = checkDeck(deck.format, commanders, cards, sideCards, signature);
+  const identity = deckColours(commanders);
   const signsOf = (key: string) => check.signs.get(key) ?? [];
   /** The line each listed copy in the deck fills, with the copies that could take its place. */
   const pullOf = new Map(
@@ -371,6 +373,12 @@ export function ListDeckView(props: DeckViewProps) {
       }}
       add={
         <>
+          <Book
+            deck={deck}
+            identity={identity}
+            nameOf={nameOf}
+            list={(printingId, part) => void attempt((v) => v.listCard(deck.id, printingId, part))}
+          />
           <CardSearch
             label={`Search all cards to list in ${deck.name}`}
             into={{ name: deck.name, pick: (printing) => listCard(printing, "main") }}

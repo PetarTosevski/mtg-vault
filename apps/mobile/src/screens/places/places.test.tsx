@@ -456,7 +456,6 @@ describe("list decks (tracer 8c)", () => {
     await createDeck(user, "Commander", "Goblins", "List");
     expect(await screen.findByText("Commander · 0/99")).toBeOnTheScreen();
     expect(screen.getByText("No cards on this list yet.")).toBeOnTheScreen();
-    expect(screen.queryByLabelText("Search cards you own")).toBeNull();
 
     await list(user, toList, "Bolt", "Add Lightning Bolt (LEA) to Goblins");
     await list(user, toList, "Bolt", "Add Lightning Bolt (LEA) to Goblins");

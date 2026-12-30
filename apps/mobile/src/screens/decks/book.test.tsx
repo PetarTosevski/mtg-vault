@@ -47,7 +47,7 @@ describe("the book of a built deck (tracer G1)", () => {
 
   it("shows all cards by choice, with the ones not owned greyed out and not to add", async () => {
     const user = userEvent.setup();
-    await renderApp({
+    const { store } = await renderApp({
       seed: async (vault) => {
         const deckId = await vault.createDeck("Burn", "modern");
         const to = { kind: "deck", deckId, part: "main" } as const;
@@ -63,12 +63,48 @@ describe("the book of a built deck (tracer G1)", () => {
     expect(
       await screen.findByRole("button", { name: "Add Lightning Bolt from Unfiled to Burn" }),
     ).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Sol Ring, in deck" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sol Ring, in deck" })).toBeOnTheScreen();
     await press(user, "Mana value 2");
-    expect(await screen.findByRole("button", { name: "Counterspell, not owned" })).toBeDisabled();
-    expect(screen.getByText("Not owned")).toBeOnTheScreen();
+    expect(await screen.findByText("Not owned")).toBeOnTheScreen();
+
+    // A card there is no copy of to move in: a proxy, or the wishlist.
+    await press(user, "Counterspell, not owned");
+    expect(screen.getByText("Counterspell: you don't own it.")).toBeOnTheScreen();
+    await press(user, "Add a proxy of Counterspell to Burn");
+    expect(await screen.findByText("A proxy of Counterspell is in Burn.")).toBeOnTheScreen();
+    await press(user, "Counterspell, not owned");
+    await press(user, "Add Counterspell to the wishlist, for Burn");
+    expect(await screen.findByText("Counterspell is on the wishlist, for Burn.")).toBeOnTheScreen();
+    const events = await store.readAll();
+    expect(events.map((event) => event.type).slice(-2)).toEqual(["deck.proxy.added", "wish.added"]);
+    const wish = events.at(-1);
+    expect(wish?.type === "wish.added" && wish.wish.decks).toHaveLength(1);
 
     await user.type(screen.getByLabelText("Search all cards"), "zzz");
     expect(await screen.findByText("No card matches.")).toBeOnTheScreen();
+  });
+
+  it("sits beside the search of a list deck, where a tap lists any card, owned or not", async () => {
+    const user = userEvent.setup();
+    const { store } = await renderApp({
+      seed: async (vault) => {
+        await vault.createDeck("Burn", "modern", "list");
+        await vault.addCopy({ printingId: bolt!.id, attributes });
+        await vault.addCopy({ printingId: bolt!.id, attributes });
+      },
+    });
+    await go(user, "Open deck Burn");
+    expect(await screen.findByLabelText("Search all cards to list in Burn")).toBeOnTheScreen();
+    // Two copies of a card are one face in a list deck's book.
+    expect(await screen.findByText("×2 owned")).toBeOnTheScreen();
+    await press(user, "List Lightning Bolt in Burn");
+    await press(user, "Show all cards");
+    await press(user, "Mana value 2");
+    await press(user, "List Counterspell in Burn");
+    await waitFor(async () => {
+      const lines = (await store.readAll()).filter((event) => event.type === "deck.line.added");
+      expect(lines).toHaveLength(2);
+    });
+    expect((await store.readAll()).filter((event) => event.type === "copy.moved")).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ import { useVault } from "../../vault-context.tsx";
 import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Muted } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
-import { Book } from "./Book.tsx";
+import { Book, deckColours } from "./Book.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { DeckExport } from "./DeckExport.tsx";
@@ -93,12 +93,7 @@ function BuiltDeckView(props: DeckViewProps) {
     main: checkedIn("main", cards),
     side: checkedIn("side", side),
   };
-  // The colours a commander deck is built in: those of its commanders, once the card list has told them.
-  const leaders = all.commander.flatMap((card) => card.rules ?? []);
-  const identity =
-    leaders.length === 0 || leaders.length < all.commander.length
-      ? null
-      : [..."WUBRG"].filter((c) => leaders.some((rules) => rules.identity.includes(c))).join("");
+  const identity = deckColours(all.commander);
   const check = checkDeck(deck.format, all.commander, all.main, all.side, all.signature);
   const signsOf = (copy: CopyState) => check.signs.get(copy.id) ?? [];
   // Alike copies share a row only when they also share their signs.
