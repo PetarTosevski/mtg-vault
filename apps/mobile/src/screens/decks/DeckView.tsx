@@ -9,10 +9,10 @@ import type { Stack } from "../../stacks.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
-import { describeLocation } from "../places/describe.ts";
 import { Marks } from "../places/marks.tsx";
-import { Button, ErrorText, Field, Muted, Row } from "../places/ui.tsx";
+import { Button, ErrorText, Muted } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
+import { Book } from "./Book.tsx";
 import { CardRow } from "./CardRow.tsx";
 import { ChangeFormat } from "./ChangeFormat.tsx";
 import { DeckExport } from "./DeckExport.tsx";
@@ -26,9 +26,6 @@ import { SideCards } from "./SideCards.tsx";
 import { Signs } from "./signs.tsx";
 import { EndDeck } from "./TakeApart.tsx";
 import { useListDeck } from "./use-list-deck.ts";
-
-/** Rows shown for one search; typing more of the name narrows it down. */
-const MAX_ROWS = 30;
 
 /** One deck, built or list (decision mtg-i1y.28). */
 export function DeckView(props: DeckViewProps) {
@@ -96,6 +93,12 @@ function BuiltDeckView(props: DeckViewProps) {
     main: checkedIn("main", cards),
     side: checkedIn("side", side),
   };
+  // The colours a commander deck is built in: those of its commanders, once the card list has told them.
+  const leaders = all.commander.flatMap((card) => card.rules ?? []);
+  const identity =
+    leaders.length === 0 || leaders.length < all.commander.length
+      ? null
+      : [..."WUBRG"].filter((c) => leaders.some((rules) => rules.identity.includes(c))).join("");
   const check = checkDeck(deck.format, all.commander, all.main, all.side, all.signature);
   const signsOf = (copy: CopyState) => check.signs.get(copy.id) ?? [];
   // Alike copies share a row only when they also share their signs.
@@ -253,7 +256,7 @@ function BuiltDeckView(props: DeckViewProps) {
       }
       add={
         <>
-          <OwnedSearch deck={deck} nameOf={nameOf} />
+          <Book deck={deck} identity={identity} nameOf={nameOf} />
           <AddProxy deck={deck} attempt={attempt} />
           <LinkToken deck={deck} attempt={attempt} />
         </>
@@ -266,83 +269,6 @@ function BuiltDeckView(props: DeckViewProps) {
         </>
       }
     />
-  );
-}
-
-/** Finds cards you own outside this deck and where each one is; one tap moves it in (mtg-i1y.81). */
-function OwnedSearch({ deck, nameOf }: { deck: DeckState; nameOf: (id: PrintingId) => string }) {
-  const { vault, run } = useVault();
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [part, setPart] = useState<"main" | "side">("main");
-  const into = part === "main" ? deck.name : `the ${sideOf(deck.format).place} of ${deck.name}`;
-  const wanted = query.trim().toLowerCase();
-  const found =
-    wanted === ""
-      ? []
-      : stacksOf(
-          vault
-            .copies()
-            .filter(
-              (copy) =>
-                !(copy.location.kind === "deck" && copy.location.deckId === deck.id) &&
-                nameOf(copy.printingId).toLowerCase().includes(wanted),
-            ),
-        );
-
-  async function bringIn(copy: CopyState) {
-    setError(null);
-    try {
-      await run((v) => v.moveCopy(copy.id, { kind: "deck", deckId: deck.id, part }));
-    } catch (e) {
-      if (isVaultError(e)) setError(e.message);
-      else throw e;
-    }
-  }
-
-  return (
-    <>
-      <Field label="Search cards you own" value={query} onChange={setQuery} />
-      {wanted === "" ? null : (
-        <Row>
-          <Muted>Add to</Muted>
-          <Button
-            label="Deck"
-            name="Add to the deck"
-            selected={part === "main"}
-            onPress={() => setPart("main")}
-          />
-          <Button
-            label={sideOf(deck.format).title}
-            name={`Add to the ${sideOf(deck.format).place}`}
-            selected={part === "side"}
-            onPress={() => setPart("side")}
-          />
-        </Row>
-      )}
-      <ErrorText>{error}</ErrorText>
-      {wanted !== "" && found.length === 0 ? (
-        <Muted>{`You own no other cards matching “${query.trim()}”.`}</Muted>
-      ) : null}
-      {found.slice(0, MAX_ROWS).map(({ key, first, count }) => {
-        const name = nameOf(first.printingId);
-        const place = describeLocation(vault, first.location);
-        return (
-          <CardRow key={key} id={first.printingId} name={name} count={count} detail={place}>
-            <Marks copy={first} />
-            <Button
-              label="Add"
-              kind="primary"
-              name={`Add ${name} from ${place} to ${into}`}
-              onPress={() => void bringIn(first)}
-            />
-          </CardRow>
-        );
-      })}
-      {found.length > MAX_ROWS ? (
-        <Muted>{`${found.length - MAX_ROWS} more. Type more of the name.`}</Muted>
-      ) : null}
-    </>
   );
 }
 

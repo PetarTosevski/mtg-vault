@@ -285,11 +285,11 @@ describe("built decks (tracer 8)", () => {
     expect(await screen.findByText("Modern · 0/60")).toBeOnTheScreen();
 
     await user.type(screen.getByLabelText("Search cards you own"), "sol");
-    expect(await screen.findByText("Sol Ring ×2")).toBeOnTheScreen();
+    expect(await screen.findByText("×2 · Unfiled")).toBeOnTheScreen();
     const add = { name: "Add Sol Ring from Unfiled to Burn" };
     await user.press(screen.getByRole("button", add));
     expect(await screen.findByText("Modern · 1/60")).toBeOnTheScreen();
-    expect(await screen.findByText(/^Unfiled$/)).toBeOnTheScreen();
+    expect(await screen.findByText("×1 · Unfiled")).toBeOnTheScreen();
     await user.press(screen.getByRole("button", add));
     expect(await screen.findByText("Modern · 2/60")).toBeOnTheScreen();
     expect(screen.getByText("You own no other cards matching “sol”.")).toBeOnTheScreen();
