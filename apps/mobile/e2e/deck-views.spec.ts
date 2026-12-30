@@ -45,7 +45,13 @@ test("a deck shows as stacks by type, by mana value or as a list, and downloads 
     .analyze();
   expect([...scan.violations, ...scan.incomplete].map((rule) => rule.id)).toEqual([]);
 
-  await page.getByRole("button", { name: "By mana value" }).click();
+  // The chosen view says it is chosen, not only by its look (mtg-e3t.59).
+  const byType = page.getByRole("button", { name: "Stacks by type" });
+  const byValue = page.getByRole("button", { name: "By mana value" });
+  await expect(byType).toHaveAttribute("aria-pressed", "true");
+  await expect(byValue).toHaveAttribute("aria-pressed", "false");
+  await byValue.click();
+  await expect(byValue).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Mana value 1 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Mana value 2 1" })).toBeVisible();
   await page.getByRole("button", { name: "List", exact: true }).click();

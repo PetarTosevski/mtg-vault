@@ -40,6 +40,8 @@ export function Button(props: {
       accessibilityLabel={props.name ?? props.label}
       accessibilityState={{ selected: !!props.selected, disabled: !!props.disabled }}
       {...(props.expanded === undefined ? {} : { "aria-expanded": props.expanded })}
+      // The web drops `selected` for a button (mtg-e3t.59): one of several options says it there too.
+      {...(props.selected === undefined ? {} : { "aria-pressed": props.selected })}
       disabled={props.disabled}
       onPress={props.onPress}
       style={[
