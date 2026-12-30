@@ -162,6 +162,19 @@ export const DeckBecameList = z.strictObject({
 export type DeckBecameList = z.infer<typeof DeckBecameList>;
 
 /**
+ * A list deck became a built deck (decision mtg-i1y.109): every card it listed
+ * is one of the user's copies in it and it has reached its format's size, so
+ * its list is done with, and so are proxies left over on it. Sent by the device that saw it
+ * happen; a deck that is built already stays as it is (rule 11).
+ */
+export const DeckBecameBuilt = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.became-built"),
+  deckId: DeckId,
+});
+export type DeckBecameBuilt = z.infer<typeof DeckBecameBuilt>;
+
+/**
  * The user picked a card as the deck's face, or none (tracer 8h, mtg-i1y.33):
  * for formats without a commander, whose face it is otherwise.
  */
@@ -476,6 +489,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckProxyAdded,
   DeckProxyRemoved,
   DeckBecameList,
+  DeckBecameBuilt,
   DeckFaceChosen,
   DeckTokenLinked,
   DeckTokenUnlinked,

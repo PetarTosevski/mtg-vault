@@ -1,5 +1,6 @@
 import type { DeckPart, OracleId, PrintingId } from "@mtg/protocol";
 import type { CopyState, DeckState } from "./collection.ts";
+import { DECK_RULES } from "./decks.ts";
 
 /*
  * A list deck's cards (tracer 8c, decision mtg-i1y.28): each line lists a
@@ -74,3 +75,27 @@ export function fillList(
 /** How many proxies a deck is played with: those beside it do not count (tracer C3). */
 export const proxiesPlayed = ({ lines }: FilledList): number =>
   lines.filter(({ part }) => part !== "side").reduce((sum, { proxied }) => sum + proxied, 0);
+
+/** The cards a format's slots hold, beside the ones its counter counts. */
+const SLOT_CARDS = { commander: 1, oathbreaker: 2 } as const;
+
+/**
+ * Whether a list deck is fully built (decision mtg-i1y.109): the user's own
+ * copies in it fill every card it lists, no proxy standing in, and the deck
+ * with its slots has reached its format's size (100 for Commander, the 60
+ * minimum of a constructed format). A format without a size never says so.
+ */
+export function isFullyBuilt(
+  deck: Pick<DeckState, "id" | "deckKind" | "format" | "lines" | "proxies">,
+  copies: readonly CopyState[],
+  oracleOf: (printingId: PrintingId) => OracleId | undefined,
+): boolean {
+  const { cards, besides } = DECK_RULES[deck.format];
+  if (deck.deckKind !== "list" || cards === null) return false;
+  const { lines, unlisted } = fillList(deck, copies, oracleOf);
+  if (lines.some((line) => line.missing + line.proxied > 0)) return false;
+  const played = [...lines.flatMap((line) => line.copies), ...unlisted].filter(
+    ({ location }) => location.kind === "deck" && location.part !== "side",
+  );
+  return played.length >= cards + (besides === null ? 0 : SLOT_CARDS[besides]);
+}

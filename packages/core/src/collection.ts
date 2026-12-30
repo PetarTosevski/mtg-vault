@@ -401,6 +401,13 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const list: DeckState = { ...deck, deckKind: "list", lines: event.lines, proxies: [] };
       return { ...state, decks: copyOf(state.decks).set(deck.id, list), applied };
     }
+    case "deck.became-built": {
+      const deck = liveDeck(state, event.deckId);
+      // Two devices may both see the deck completed: the second changes nothing.
+      if (deck.deckKind === "built") return { ...state, applied };
+      const built: DeckState = { ...deck, deckKind: "built", lines: [], proxies: [] };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, built), applied };
+    }
     case "deck.face-chosen": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), face: event.face };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };

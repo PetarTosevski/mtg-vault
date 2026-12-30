@@ -231,3 +231,59 @@ describe("list decks (tracer 8c)", () => {
     expect(collectionOf(changedSince(emptyCollection, state)).decks).toEqual(state.decks);
   });
 });
+
+describe("a list deck that is fully built (decision mtg-i1y.109)", () => {
+  const bolt = fixturePrintings.find((printing) => printing.name === "Lightning Bolt")!;
+  const kindOf = (vault: Vault, deckId: DeckId) => vault.deck(deckId)?.deckKind;
+
+  async function listDeck(format: DeckFormat, held: number) {
+    const made = await setup();
+    const deckId = await made.vault.createDeck("Burn", format, "list");
+    await made.vault.listCard(deckId, bolt.id);
+    for (let n = 0; n < held; n++) await made.vault.moveCopy(await made.add(), inDeck(deckId));
+    const addBolt = () =>
+      made.vault.addCopy({ printingId: bolt.id, attributes: nm, to: inDeck(deckId) });
+    return { ...made, deckId, addBolt };
+  }
+
+  it("becomes a built deck once every listed card is owned in it and it has its format's size", async () => {
+    const { store, vault, add, deckId, addBolt } = await listDeck("modern", 58);
+    // Large enough with the listed card, which is still missing.
+    await vault.moveCopy(await add(), inDeck(deckId));
+    await vault.moveCopy(await add(), inDeck(deckId));
+    expect(kindOf(vault, deckId)).toBe("list");
+    await vault.addProxy(deckId, bolt.oracleId);
+    // A proxy is not a card the user owns.
+    expect(kindOf(vault, deckId)).toBe("list");
+    await addBolt();
+    expect(vault.deck(deckId)).toMatchObject({ deckKind: "built", lines: [], proxies: [] });
+    expect(vault.copiesInDeck(deckId)).toHaveLength(61);
+    const events = (await store.readAll()).map((event) => VaultEvent.parse(event));
+    expect(events.filter((event) => event.type === "deck.became-built")).toHaveLength(1);
+    // Another device that saw the same changes nothing, and is not refused.
+    const again = { ...events.at(-1)!, id: events[0]!.id.replace(/^./, "f") };
+    expect(replay([...events, VaultEvent.parse(again)]).skipped).toEqual([]);
+  });
+
+  it("stays a list deck while it is short of its format's size", async () => {
+    const { vault, deckId, addBolt } = await listDeck("modern", 58);
+    await addBolt();
+    expect(kindOf(vault, deckId)).toBe("list");
+  });
+
+  it("counts a Commander deck to 100 with its commander, and never a format without a size", async () => {
+    const commander = await listDeck("commander", 98);
+    await commander.addBolt();
+    expect(kindOf(commander.vault, commander.deckId)).toBe("list");
+    await commander.vault.moveCopy(await commander.add(), {
+      kind: "deck",
+      deckId: commander.deckId,
+      part: "commander",
+    });
+    expect(kindOf(commander.vault, commander.deckId)).toBe("built");
+
+    const casual = await listDeck("casual", 70);
+    await casual.addBolt();
+    expect(kindOf(casual.vault, casual.deckId)).toBe("list");
+  });
+});

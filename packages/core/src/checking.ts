@@ -82,6 +82,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.proxy.added":
       case "deck.proxy.removed":
       case "deck.became-list":
+      case "deck.became-built":
       case "deck.face-chosen":
       case "deck.token.linked":
       case "deck.token.unlinked":

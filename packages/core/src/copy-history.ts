@@ -103,6 +103,7 @@ export function copyHistory(
       case "box.scheme-set":
       case "copy.edited":
       case "copy.marked":
+      case "deck.became-built":
       case "deck.became-list":
       case "deck.created":
       case "deck.deleted":

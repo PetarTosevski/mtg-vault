@@ -50,6 +50,7 @@ import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
 import type { Return, TakeApartChoice } from "./take-apart.ts";
 import { hasPart } from "./decks.ts";
+import { isFullyBuilt } from "./deck-list.ts";
 import { byPriority } from "./wishes.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
@@ -940,6 +941,32 @@ export class Vault {
     return [...lines.values()];
   }
 
+  /**
+   * The list decks that `state` leaves fully built become built decks with the
+   * same write (decision mtg-i1y.109). A deck short of cards is told apart
+   * without asking the card list anything.
+   */
+  async #builtNow(state: CollectionState): Promise<VaultEvent[]> {
+    const events: VaultEvent[] = [];
+    for (const deck of state.decks.values()) {
+      if (deck.deleted || deck.deckKind !== "list") continue;
+      const copies = [...state.copies.values()].filter(
+        ({ gone, location }) => !gone && location.kind === "deck" && location.deckId === deck.id,
+      );
+      const none = () => undefined;
+      // Unknown cards fill nothing, so this only passes a deck that is large enough.
+      if (!isFullyBuilt({ ...deck, lines: [] }, copies, none)) continue;
+      const oracles = new Map<PrintingId, OracleId>();
+      for (const { printingId } of copies) {
+        const printing = await this.#deps.catalog.getPrinting(printingId);
+        if (printing) oracles.set(printingId, printing.oracleId);
+      }
+      if (isFullyBuilt(deck, copies, (id) => oracles.get(id)))
+        events.push({ ...this.#envelope(), type: "deck.became-built", deckId: deck.id });
+    }
+    return events;
+  }
+
   #commit(candidate: VaultEvent): Promise<void> {
     return this.#commitAll([candidate]);
   }
@@ -951,8 +978,10 @@ export class Vault {
   async #commitAll(candidates: readonly VaultEvent[]): Promise<void> {
     if (candidates.length === 0) return;
     const events = candidates.map((candidate) => VaultEvent.parse(candidate));
-    const next = applyAll(this.#state, events);
-    await this.#deps.store.append(events);
+    const done = applyAll(this.#state, events);
+    const built = (await this.#builtNow(done)).map((candidate) => VaultEvent.parse(candidate));
+    const next = applyAll(done, built);
+    await this.#deps.store.append([...events, ...built]);
     this.#state = next;
   }
 }

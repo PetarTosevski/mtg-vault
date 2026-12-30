@@ -75,6 +75,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "wish.changed":
     case "wish.removed":
     case "deck.became-list":
+    case "deck.became-built":
     case "deck.face-chosen":
     case "deck.format-changed":
     case "deck.deleted":
@@ -184,6 +185,8 @@ function changeOf(
       return "Choosing where prices come from";
     case "deck.became-list":
       return `Taking ${deckName(event.deckId)} apart`;
+    case "deck.became-built":
+      return `Making ${deckName(event.deckId)} a built deck`;
     case "deck.face-chosen":
       return `Choosing the face of ${deckName(event.deckId)}`;
     case "deck.format-changed":
