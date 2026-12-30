@@ -1,6 +1,7 @@
 import {
   NO_CHOICES,
   checkDeck,
+  deckTarget,
   choosePull,
   isVaultError,
   isWishedFor,
@@ -11,7 +12,7 @@ import {
 } from "@mtg/core";
 import type { CopyState, DeckCard, FilledLine, PullLine, Vault } from "@mtg/core";
 import type { DeckEntry } from "@mtg/export-deck";
-import type { CardPrinting, CopyId, DeckPart } from "@mtg/protocol";
+import type { CardPrinting, CopyId, DeckPart, PrintingId } from "@mtg/protocol";
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -30,9 +31,11 @@ import { ChangeFormat } from "./ChangeFormat.tsx";
 import { CopyMenu, describeCopy } from "./CopyMenu.tsx";
 import { DeckFrame } from "./DeckFrame.tsx";
 import { DeckFace } from "./DeckFace.tsx";
+import { Inspector } from "./Inspector.tsx";
+import type { Strip } from "./Strips.tsx";
 import { DeckExport } from "./DeckExport.tsx";
 import { DeckTokens, LinkToken } from "./DeckTokens.tsx";
-import type { DeckViewProps } from "./DeckView.tsx";
+import type { DeckBodyProps } from "./DeckView.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
@@ -55,7 +58,7 @@ const missingKey = (line: FilledLine, n: number) => `missing:${line.part}:${line
  * pull list (tracer 8d) says which copies to fetch for them; any card's copy
  * can be changed on the card itself.
  */
-export function ListDeckView(props: DeckViewProps) {
+export function ListDeckView(props: DeckBodyProps) {
   const { deck, nameOf } = props;
   const { vault, run } = useVault();
   const list = useListDeck(deck);
@@ -139,6 +142,56 @@ export function ListDeckView(props: DeckViewProps) {
     ...proxied.filter((line) => line.part === "main").map((proxy) => ({ proxy })),
     ...missingPulls.filter((pull) => pull.line.part === "main").map((pull) => ({ pull })),
   ];
+  const listIn = (printingId: PrintingId, part: DeckPart) =>
+    void attempt((v) => v.listCard(deck.id, printingId, part));
+  // The deck's cards for the builder: a copy taken out goes to Unfiled and leaves its line to fill.
+  const strips: Strip[] = items.map((item): Strip => {
+    if ("stack" in item) {
+      const { key, first, count } = item.stack;
+      const name = nameOf(first.printingId);
+      return {
+        key,
+        printingId: first.printingId,
+        name,
+        rules: rules?.get(first.printingId),
+        count,
+        signs: signsOf(first.id),
+        remove: {
+          name: `Take ${name} out of ${deck.name}, to Unfiled`,
+          work: (v) => v.moveCopy(first.id, { kind: "unfiled" }),
+        },
+      };
+    }
+    const line = "proxy" in item ? item.proxy : item.pull.line;
+    const printing = list.cardOf(line.oracleId);
+    const name = printing?.name ?? "…";
+    const proxy = "proxy" in item;
+    return {
+      key: (proxy ? proxyKey : missingKey)(line, 0),
+      printingId: printing?.id,
+      name,
+      rules: printing ? rules?.get(printing.id) : undefined,
+      count: proxy ? line.proxied : line.missing,
+      note: proxy ? "Proxy" : "Missing",
+      signs: signsOf((proxy ? proxyKey : missingKey)(line, 0)),
+      remove: proxy
+        ? {
+            name: `Remove a proxy of ${name} from ${deck.name}`,
+            work: (v) => v.removeProxy(deck.id, line.oracleId, line.part),
+          }
+        : {
+            name: `Take ${name} off the list of ${deck.name}`,
+            work: (v) => v.unlistCard(deck.id, line.oracleId, line.part),
+          },
+    };
+  });
+  const leaders = [
+    ...real.filter((copy) => partOf(copy) === "commander").map((copy) => nameOf(copy.printingId)),
+    ...lines
+      .filter((line) => line.part === "commander" && line.missing + line.proxied > 0)
+      .map((line) => list.cardOf(line.oracleId)?.name ?? "…"),
+  ];
+  const target = deckTarget(deck.format, commanders.length, signature.length);
   const printingOf = (item: Item) =>
     "stack" in item
       ? item.stack.first.printingId
@@ -371,14 +424,20 @@ export function ListDeckView(props: DeckViewProps) {
           </>
         ),
       }}
+      book={(inspect) => (
+        <Book deck={deck} identity={identity} nameOf={nameOf} list={listIn} inspect={inspect} />
+      )}
+      inspector={(inspected) => (
+        <Inspector deck={deck} inspected={inspected} strips={strips} list={listIn} />
+      )}
+      strips={strips}
+      leader={leaders.length > 0 ? leaders.join(" & ") : null}
+      full={target !== null && cards.length >= target}
+      building={props.building}
+      onBuilding={props.onBuilding}
+      attempt={attempt}
       add={
         <>
-          <Book
-            deck={deck}
-            identity={identity}
-            nameOf={nameOf}
-            list={(printingId, part) => void attempt((v) => v.listCard(deck.id, printingId, part))}
-          />
           <CardSearch
             label={`Search all cards to list in ${deck.name}`}
             into={{ name: deck.name, pick: (printing) => listCard(printing, "main") }}

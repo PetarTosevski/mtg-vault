@@ -145,3 +145,15 @@ export async function renderApp({
 export async function go(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
   await user.press(await screen.findByRole("link", { name }));
 }
+
+/**
+ * Opens a deck from the vault on its decklist. A deck that is not full yet
+ * opens in the builder (tracer G2), where its cards are strips.
+ */
+export async function openDeck(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+): Promise<void> {
+  await go(user, `Open deck ${name}`);
+  await user.press(await screen.findByRole("button", { name: "Show the decklist" }));
+}

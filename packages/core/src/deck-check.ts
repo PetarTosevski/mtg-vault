@@ -114,6 +114,10 @@ export function checkDeck(
   };
 }
 
+/** A card's standing in a deck format's card pool; undefined for a format without one, or when not known here. */
+export const legalityInFormat = (format: DeckFormat, rules: CardRules) =>
+  legalityFor(DECK_RULES[format], rules);
+
 /** The card's standing in the format's card pool; undefined without a pool, or when not known here. */
 function legalityFor({ pool }: DeckRules, rules: CardRules): PoolLegality | undefined {
   if (pool === null) return undefined;

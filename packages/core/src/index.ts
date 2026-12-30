@@ -12,6 +12,7 @@ export {
   DECK_SIGNS,
   checkDeck,
   deckTarget,
+  legalityInFormat,
   type DeckCard,
   type DeckCheck,
   type DeckSign,

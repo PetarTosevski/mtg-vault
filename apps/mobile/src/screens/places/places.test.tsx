@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { fixturePrintings } from "@mtg/core/fakes";
 import { fireEvent, screen, userEvent, within } from "@testing-library/react-native";
-import { go, renderApp } from "../../testing/render-app.tsx";
+import { go, openDeck, renderApp } from "../../testing/render-app.tsx";
 
 const sol = fixturePrintings[0]!;
 const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
@@ -275,6 +275,8 @@ async function createDeck(
   await user.press(screen.getByRole("button", { name: `${kind} deck` }));
   await user.type(screen.getByLabelText("Deck name"), name);
   await user.press(screen.getByRole("button", { name: "Create deck" }));
+  // A new deck opens in the builder (tracer G2); these tests are about its decklist.
+  await user.press(await screen.findByRole("button", { name: "Show the decklist" }));
 }
 
 describe("built decks (tracer 8)", () => {
@@ -305,7 +307,7 @@ describe("built decks (tracer 8)", () => {
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Into deck Azula" }));
     expect(await screen.findByLabelText("Unfiled: 0 cards")).toBeOnTheScreen();
-    await go(user, "Open deck Azula");
+    await openDeck(user, "Azula");
     expect(await screen.findByText("Commander · 1/99")).toBeOnTheScreen();
 
     await user.press(screen.getByRole("button", { name: "Open Sol Ring in Azula" }));
@@ -502,7 +504,7 @@ describe("list decks (tracer 8c)", () => {
         name: "Add Sol Ring from Rares, page 1, row 2, column 3 to Azula",
       }),
     );
-    await user.press(screen.getByRole("link", { name: "Open deck Goblins" }));
+    await openDeck(user, "Goblins");
     expect(await screen.findByText("In deck Azula")).toBeOnTheScreen();
     await user.press(
       screen.getByRole("button", { name: "Bring Sol Ring from deck Azula into Goblins" }),
@@ -557,7 +559,7 @@ describe("list decks (tracer 8c)", () => {
     await go(user, "Add cards");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Unfiled" }));
     await user.press(await screen.findByRole("button", { name: "Into deck Goblins" }));
-    await go(user, "Open deck Goblins");
+    await openDeck(user, "Goblins");
     await user.press(await screen.findByRole("button", { name: "Open Sol Ring in Goblins" }));
     expect(screen.getByText("Now: Goblins")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Make Sol Ring the commander" })).toBeNull();

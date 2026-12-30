@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { deckTab, startNew } from "./support/app.ts";
+import { deckTab, showDecklist, startNew } from "./support/app.ts";
 
 test("a Legacy list deck has a sideboard, and signs for its own format (tracer 8f)", async ({
   page,
@@ -13,6 +13,7 @@ test("a Legacy list deck has a sideboard, and signs for its own format (tracer 8
   await page.getByRole("button", { name: "List deck" }).click();
   await page.getByLabel("Deck name").fill("Burn");
   await page.getByRole("button", { name: "Create deck" }).click();
+  await showDecklist(page);
   await expect(page.getByText("Legacy · 0/60")).toBeVisible();
 
   await deckTab(page, "Add");

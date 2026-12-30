@@ -10,6 +10,7 @@ import {
   expectUnfiled,
   go,
   openPlace,
+  showDecklist,
 } from "./support/app.ts";
 
 // Every test signs in as a new account, so it starts with an empty vault.
@@ -93,6 +94,8 @@ test("a deck has its own address: reload and back work, and a deleted one says s
   await createDeck(page, { name: "Burn", format: "Modern", kind: "Built" });
   await expect(page.getByText("Modern · 0/60")).toBeVisible();
   await page.reload();
+  // After a reload a deck that is not full opens in the builder again.
+  await showDecklist(page);
   await expect(page.getByText("Modern · 0/60")).toBeVisible({ timeout: 15_000 });
   await go(page, "Me");
   await page.goBack();

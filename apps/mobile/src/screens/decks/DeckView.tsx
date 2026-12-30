@@ -19,6 +19,8 @@ import { DeckExport } from "./DeckExport.tsx";
 import { DeckTokens, LinkToken } from "./DeckTokens.tsx";
 import { DeckFrame } from "./DeckFrame.tsx";
 import { DeckFace } from "./DeckFace.tsx";
+import { Inspector } from "./Inspector.tsx";
+import type { Strip } from "./Strips.tsx";
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { ListDeckView } from "./ListDeckView.tsx";
 import { AddProxy, ProxyCard, ProxyWarning, proxyKey } from "./Proxies.tsx";
@@ -29,11 +31,10 @@ import { useListDeck } from "./use-list-deck.ts";
 
 /** One deck, built or list (decision mtg-i1y.28). */
 export function DeckView(props: DeckViewProps) {
-  return props.deck.deckKind === "list" ? (
-    <ListDeckView {...props} />
-  ) : (
-    <BuiltDeckView {...props} />
-  );
+  // Kept here, so the mode the user chose stays when the deck turns from built to list.
+  const [building, setBuilding] = useState<boolean | null>(null);
+  const body = { ...props, building, onBuilding: setBuilding };
+  return props.deck.deckKind === "list" ? <ListDeckView {...body} /> : <BuiltDeckView {...body} />;
 }
 
 export interface DeckViewProps {
@@ -46,12 +47,19 @@ export interface DeckViewProps {
   onLayout: (layout: DeckLayout) => void;
 }
 
+/** What both kinds of deck are shown with. */
+export interface DeckBodyProps extends DeckViewProps {
+  /** Whether the builder shows, once the user has chosen; null until then. */
+  building: boolean | null;
+  onBuilding: (building: boolean) => void;
+}
+
 /**
  * One built deck: its face (the commander, mtg-i1y.33), its counter, its
  * cards with their signs (tracer 8b) in the chosen view and as text to
  * export (tracer 8g), and a search that brings in cards you own.
  */
-function BuiltDeckView(props: DeckViewProps) {
+function BuiltDeckView(props: DeckBodyProps) {
   const { deck, nameOf } = props;
   const { vault, run } = useVault();
   const list = useListDeck(deck);
@@ -138,6 +146,40 @@ function BuiltDeckView(props: DeckViewProps) {
       />
     </CardRow>
   );
+  // The deck's cards for the builder: a copy taken out goes to Unfiled, to be filed from there.
+  const strips: Strip[] = [
+    ...stacks.map(({ key, first, count }) => ({
+      key,
+      printingId: first.printingId,
+      name: nameOf(first.printingId),
+      rules: rules?.get(first.printingId),
+      count,
+      signs: signsOf(first),
+      remove: {
+        name: `Take ${nameOf(first.printingId)} out of ${deck.name}, to Unfiled`,
+        work: (v: Vault) => v.moveCopy(first.id, { kind: "unfiled" }),
+      },
+    })),
+    ...proxiesIn("main").map((line) => {
+      const printing = list.cardOf(line.oracleId);
+      const name = printing?.name ?? "…";
+      return {
+        key: proxyKey(line, 0),
+        printingId: printing?.id,
+        name,
+        rules: rulesOfProxy(line),
+        count: line.proxied,
+        note: "Proxy" as const,
+        signs: check.signs.get(proxyKey(line, 0)) ?? [],
+        remove: {
+          name: `Remove a proxy of ${name} from ${deck.name}`,
+          work: (v: Vault) => v.removeProxy(deck.id, line.oracleId, line.part),
+        },
+      };
+    }),
+  ];
+  const leader =
+    commanders.length > 0 ? commanders.map((copy) => nameOf(copy.printingId)).join(" & ") : null;
   const proxyCard = (line: FilledLine) => (
     <ProxyCard
       key={`${line.part}:${line.oracleId}`}
@@ -249,9 +291,16 @@ function BuiltDeckView(props: DeckViewProps) {
           <DeckTokens deck={deck} attempt={attempt} />
         </>
       }
+      book={(inspect) => <Book deck={deck} identity={identity} nameOf={nameOf} inspect={inspect} />}
+      inspector={(inspected) => <Inspector deck={deck} inspected={inspected} strips={strips} />}
+      strips={strips}
+      leader={leader}
+      full={target !== null && all.main.length >= target}
+      building={props.building}
+      onBuilding={props.onBuilding}
+      attempt={attempt}
       add={
         <>
-          <Book deck={deck} identity={identity} nameOf={nameOf} />
           <AddProxy deck={deck} attempt={attempt} />
           <LinkToken deck={deck} attempt={attempt} />
         </>

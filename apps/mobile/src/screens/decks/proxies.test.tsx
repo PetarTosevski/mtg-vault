@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { FixtureCatalog, fixturePrintings } from "@mtg/core/fakes";
 import { CardPrinting } from "@mtg/protocol";
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
-import { go, renderApp, testDeps } from "../../testing/render-app.tsx";
+import { openDeck, renderApp, testDeps } from "../../testing/render-app.tsx";
 
 const mockSaveTextFile = jest.fn<(name: string, mediaType: string, text: string) => void>();
 jest.mock("../../save-file", () => ({
@@ -26,7 +26,7 @@ describe("proxies in decks (tracer C3)", () => {
         await vault.addCopy({ printingId: sol!.id, attributes, to });
       },
     });
-    await go(user, "Open deck Krenko");
+    await openDeck(user, "Krenko");
     expect(screen.queryByText(/^▲ Warning/)).toBeNull();
     await press(user, "Add a proxy to Krenko");
     await press(user, "Proxy for: commander");
@@ -64,7 +64,7 @@ describe("proxies in decks (tracer C3)", () => {
         await vault.listCard(deckId, bolt!.id);
       },
     });
-    await go(user, "Open deck Burn");
+    await openDeck(user, "Burn");
     expect(await screen.findByText("Vintage · 2/60 · 2 missing")).toBeOnTheScreen();
     await press(user, "Use a proxy of Lightning Bolt in Burn");
     expect(await screen.findByText("Vintage · 2/60 · 1 missing")).toBeOnTheScreen();
@@ -110,7 +110,7 @@ describe("a deck's tokens (tracer F6)", () => {
         await vault.addCopy({ printingId: goblin.id, attributes });
       },
     });
-    await go(user, "Open deck Krenko");
+    await openDeck(user, "Krenko");
     expect(screen.queryByRole("heading", { name: /^Tokens/ })).toBeNull();
     await press(user, "Link a token to Krenko");
     const search = screen.getByLabelText("Search tokens for Krenko");

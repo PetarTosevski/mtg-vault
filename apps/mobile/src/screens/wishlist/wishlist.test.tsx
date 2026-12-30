@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fixturePrintings } from "@mtg/core/fakes";
 import { screen, userEvent } from "@testing-library/react-native";
-import { go, renderApp } from "../../testing/render-app.tsx";
+import { go, openDeck, renderApp } from "../../testing/render-app.tsx";
 
 jest.mock("../../region", () => ({ deviceRegion: () => "DE" }));
 
@@ -43,7 +43,7 @@ describe("the wishlist (tracer W1)", () => {
         for (const card of [sol!, bolt!, bolt!]) await vault.listCard(deckId, card.id);
       },
     });
-    await go(user, "Open deck Burn");
+    await openDeck(user, "Burn");
     await press(user, "Add 2 not owned to the wishlist");
     expect(await screen.findByText("★ Wishlisted")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /not owned to the wishlist$/ })).toBeNull();

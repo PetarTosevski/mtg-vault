@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { newEmail, signIn } from "./support/account.ts";
-import { expectUnfiled, go, openPlace } from "./support/app.ts";
+import { expectUnfiled, go, openPlace, showDecklist } from "./support/app.ts";
 
 async function scan(page: Page) {
   const result = await new AxeBuilder({ page })
@@ -56,6 +56,7 @@ test("a collection file and a deck list import, and only the difference the seco
   await phone.getByRole("checkbox", { name: "I just bought 1 Lightning Bolt" }).click();
   expect(await scan(phone)).toEqual([]);
   await phone.getByRole("button", { name: "Import the deck" }).click();
+  await showDecklist(phone);
   await expect(phone.getByText("Vintage · 5/60 · 1 missing")).toBeVisible();
   await expect(phone.getByRole("heading", { name: "Sideboard 1/15" })).toBeVisible();
   await go(phone, "Vault");
@@ -106,5 +107,6 @@ test("a deck imports from its Scryfall link (tracer I3)", async ({ page }) => {
   await page.getByRole("button", { name: "Import as Vintage" }).click();
   await page.getByRole("button", { name: "No, they are new cards" }).click();
   await page.getByRole("button", { name: "Import the deck" }).click();
+  await showDecklist(page);
   await expect(page.getByText("Vintage · 2/60")).toBeVisible();
 });

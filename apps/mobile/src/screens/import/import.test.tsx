@@ -50,6 +50,7 @@ describe("importing a deck (tracer I2)", () => {
     await nameIt(user);
     await press(user, "Yes, all of them are in my vault");
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Vintage · 4/60 · 4 missing")).toBeOnTheScreen();
     await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
@@ -62,6 +63,7 @@ describe("importing a deck (tracer I2)", () => {
     await nameIt(user);
     await press(user, "No, they are new cards");
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Vintage · 4/60")).toBeOnTheScreen();
     await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 1 card" })).toBeOnTheScreen();
@@ -72,6 +74,7 @@ describe("importing a deck (tracer I2)", () => {
     expect(screen.getByText(/^2 cards to add/)).toBeOnTheScreen();
     await press(user, "No, they are new cards");
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Vintage · 6/60")).toBeOnTheScreen();
 
     await open(user, `${LIST}2 Counterspell\n`);
@@ -92,6 +95,7 @@ describe("importing a deck (tracer I2)", () => {
     expect(screen.getByText(/Becomes a list deck\. 1 card you own moves/)).toBeOnTheScreen();
     await user.press(screen.getByRole("checkbox", { name: "I just bought 2 Lightning Bolt" }));
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Vintage · 4/60 · 1 missing")).toBeOnTheScreen();
     await go(user, "Add cards");
     expect(await screen.findByRole("button", { name: "Unfiled: 0 cards" })).toBeOnTheScreen();
@@ -108,6 +112,7 @@ describe("importing a deck (tracer I2)", () => {
     await user.type(screen.getByLabelText("Name of the imported deck"), "Goblins");
     await press(user, "No, they are new cards");
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Commander · 1/99")).toBeOnTheScreen();
     expect(
       screen.getByRole("button", { name: "Open Krenko, Mob Boss, commander of Goblins" }),
@@ -200,6 +205,7 @@ describe("importing a deck from its link (tracer I3)", () => {
     await press(user, "Import as Vintage");
     await press(user, "No, they are new cards");
     await press(user, "Import the deck");
+    await press(user, "Show the decklist");
     expect(await screen.findByText("Vintage · 2/60")).toBeOnTheScreen();
   });
 

@@ -1,6 +1,13 @@
-import { isVaultError, readCardQuery, readQuery, searchedPlaces, SEARCH_LIMIT } from "@mtg/core";
+import {
+  isVaultError,
+  legalityInFormat,
+  readCardQuery,
+  readQuery,
+  searchedPlaces,
+  SEARCH_LIMIT,
+} from "@mtg/core";
 import type { CopyState, DeckCard, DeckState, Vault } from "@mtg/core";
-import type { CardPrinting, DeckPart, OracleId, PrintingId } from "@mtg/protocol";
+import type { CardPrinting, CardRules, DeckPart, OracleId, PrintingId } from "@mtg/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardImageUrl } from "../../card-image.tsx";
@@ -11,7 +18,8 @@ import { useCardTexts, usePrintings } from "../../use-printings.ts";
 import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Muted, Row } from "../places/ui.tsx";
-import { sideOf } from "./formats.ts";
+import { FORMAT_NAMES, sideOf } from "./formats.ts";
+import type { Inspect } from "./Strips.tsx";
 
 /*
  * The book (tracer G1, decision mtg-i1y.107; canvas "Deck builder v2
@@ -19,7 +27,9 @@ import { sideOf } from "./formats.ts";
  * user's own cards or, by choice, every card, where the ones not owned are
  * greyed out. Colour tabs, mana value gems and a typed search narrow the page;
  * a deck with a commander shows only cards in its colours. A tap on an owned
- * card moves that copy into the deck.
+ * card moves that copy into the deck; beside an inspector (tracer G2) a tap
+ * shows the card there instead, where it is added from. A card banned or not
+ * legal in the deck's format says so, and can still be added.
  */
 
 /** Cards to a page: one page of the book where it is narrow, a spread of two where it has the room. */
@@ -60,6 +70,8 @@ interface Cell {
   greyed: boolean;
   /** Under the card: how many, and where. */
   foot: string;
+  /** Its standing in the deck's format, when that is not simply legal. */
+  standing: "Banned" | "Not legal" | null;
 }
 
 /**
@@ -83,8 +95,10 @@ export function Book(props: {
    * deck is a built one, where a tap moves an owned copy in.
    */
   list?: (printingId: PrintingId, part: DeckPart) => void;
+  /** Beside an inspector: a tap shows the card there, and it is added from there. */
+  inspect?: Inspect | undefined;
 }) {
-  const { deck, identity, nameOf, list } = props;
+  const { deck, identity, nameOf, list, inspect } = props;
   const { vault, catalog, run } = useVault();
   const [width, setWidth] = useState(0);
   const wide = width >= SPREAD;
@@ -136,6 +150,10 @@ export function Book(props: {
   const listed = everything && found?.asked === asked ? found.cards : [];
   const listedRules = useCardRules(listed.map((card) => card.id));
 
+  const standingOf = (rules: CardRules | undefined): Cell["standing"] => {
+    const standing = rules ? legalityInFormat(deck.format, rules) : undefined;
+    return standing === "banned" ? "Banned" : standing === "not_legal" ? "Not legal" : null;
+  };
   let cells: Cell[];
   if (everything) {
     const freeOf = new Map<string, CopyState[]>();
@@ -165,6 +183,7 @@ export function Book(props: {
             : here.has(card.oracleId)
               ? "In deck"
               : "Not owned",
+        standing: standingOf(listedRules?.get(card.id)),
       };
     });
   } else {
@@ -216,6 +235,7 @@ export function Book(props: {
         oracleId: oracleOf(first.printingId),
         greyed: false,
         foot,
+        standing: standingOf(ownedRules?.get(first.printingId)),
       }))
       .sort((a, b) => (a.manaValue ?? 0) - (b.manaValue ?? 0) || a.name.localeCompare(b.name));
   }
@@ -244,6 +264,12 @@ export function Book(props: {
   /** What a tap on a card does, and how its button says so. */
   function tapOf(cell: Cell): { name: string; press: () => void } {
     const { copy } = cell;
+    if (inspect) {
+      return {
+        name: `Inspect ${cell.name}`,
+        press: () => inspect.pick({ printingId: cell.printingId, name: cell.name }),
+      };
+    }
     if (list) {
       return {
         name: `List ${cell.name} in ${into}`,
@@ -313,21 +339,23 @@ export function Book(props: {
           );
         })}
       </View>
-      <Row>
-        <Muted>Add to</Muted>
-        <Button
-          label="Deck"
-          name="Add to the deck"
-          selected={part === "main"}
-          onPress={() => setPart("main")}
-        />
-        <Button
-          label={sideOf(deck.format).title}
-          name={`Add to the ${sideOf(deck.format).place}`}
-          selected={part === "side"}
-          onPress={() => setPart("side")}
-        />
-      </Row>
+      {inspect ? null : (
+        <Row>
+          <Muted>Add to</Muted>
+          <Button
+            label="Deck"
+            name="Add to the deck"
+            selected={part === "main"}
+            onPress={() => setPart("main")}
+          />
+          <Button
+            label={sideOf(deck.format).title}
+            name={`Add to the ${sideOf(deck.format).place}`}
+            selected={part === "side"}
+            onPress={() => setPart("side")}
+          />
+        </Row>
+      )}
       <ErrorText>{error}</ErrorText>
       {identity === null ? null : <Muted>Showing cards in this deck's colours.</Muted>}
       <View role="group" aria-label="Cards to add" style={styles.page}>
@@ -350,13 +378,17 @@ export function Book(props: {
         ) : null}
         {shown.map((cell) => {
           const tap = tapOf(cell);
+          const picked = inspect?.picked === cell.printingId;
           return (
             <View key={cell.key} style={[styles.cell, wide && styles.cellWide]}>
               <Pressable
                 role="button"
                 accessibilityLabel={tap.name}
+                {...(inspect
+                  ? { "aria-pressed": picked, accessibilityState: { selected: picked } }
+                  : {})}
                 onPress={tap.press}
-                style={styles.face}
+                style={[styles.face, picked && styles.facePicked]}
               >
                 <Image
                   source={{ uri: cardImageUrl(cell.printingId) }}
@@ -377,6 +409,11 @@ export function Book(props: {
               <Text style={styles.foot} numberOfLines={1}>
                 {cell.foot}
               </Text>
+              {cell.standing ? (
+                <Text style={styles.standing} numberOfLines={2}>
+                  {`▲ ${cell.standing} in ${FORMAT_NAMES[deck.format]}`}
+                </Text>
+              ) : null}
             </View>
           );
         })}
@@ -501,7 +538,9 @@ const styles = StyleSheet.create({
   cellWide: { width: "12.5%" },
   face: { width: "100%", aspectRatio: 63 / 88, borderRadius: 7, overflow: "hidden" },
   image: { width: "100%", height: "100%", backgroundColor: "#0A0A0C" },
+  facePicked: { borderWidth: 3, borderColor: GOLD },
   greyed: { opacity: 0.35 },
+  standing: { fontFamily: fonts.bodySemibold, fontSize: 10, color: "#7A2413", textAlign: "center" },
   gemOnCard: {
     position: "absolute",
     left: 0,
