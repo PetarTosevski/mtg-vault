@@ -3,9 +3,11 @@
  * Node action in `catalogBuild.ts` passes the network, compression and
  * storage in, and tests pass fakes.
  */
-import { TAGGER_LISTS, buildCatalog } from "@mtg/catalog-scryfall";
+import { TAG_SEARCHES, buildCatalog } from "@mtg/catalog-scryfall";
 import type { Tagged } from "@mtg/catalog-scryfall";
+import type { CardTag } from "@mtg/protocol";
 import {
+  CARD_TAGS,
   CATALOG_SCHEMA_VERSION,
   CatalogFileV7,
   ScryfallBulkIndex,
@@ -28,24 +30,23 @@ export interface Published {
 const MAX_TAG_PAGES = 200;
 
 /** Where a tag's list starts: one card per page entry, whatever its printings. */
-const tagSearch = (tag: string) =>
-  `https://api.scryfall.com/cards/search?unique=cards&q=${encodeURIComponent(`otag:${tag}`)}`;
+const tagSearch = (query: string) =>
+  `https://api.scryfall.com/cards/search?unique=cards&q=${encodeURIComponent(query)}`;
 
 /**
- * What Scryfall's community tags say cards do in a deck (tracers G4 and G5,
- * decision mtg-i1y.59 points 1 and 2): each list is a search, read page by
- * page. A list that can't be read is left out with a warning, so a tag Scryfall
+ * What Scryfall says cards do in a deck (tracers G4 and G5, decision
+ * mtg-i1y.59 points 1 and 2): each tag's list is a search, read page by page. A list that can't be read is left out with a warning, so a tag Scryfall
  * renames costs that one fact and not the day's card list and prices.
  */
 export async function readTagged(
   fetchPage: (url: string) => Promise<unknown>,
   warn: (message: string) => void = console.warn,
 ): Promise<Tagged> {
-  const tagged: Partial<Record<(typeof TAGGER_LISTS)[number], Set<string>>> = {};
-  for (const tag of TAGGER_LISTS) {
+  const tagged: Partial<Record<CardTag, Set<string>>> = {};
+  for (const tag of CARD_TAGS) {
     const cards = new Set<string>();
     try {
-      let url: string | undefined = tagSearch(tag);
+      let url: string | undefined = tagSearch(TAG_SEARCHES[tag]);
       for (let pages = 0; url !== undefined && pages < MAX_TAG_PAGES; pages += 1) {
         const page: ScryfallSearchPage = ScryfallSearchPage.parse(await fetchPage(url));
         for (const card of page.data) {

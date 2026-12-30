@@ -161,7 +161,7 @@ describe("a Commander deck's bracket (tracer G4)", () => {
   const deps = () => ({
     ...testDeps(),
     catalog: new FixtureCatalog([...fixturePrintings, changer, quake], "fixture", {
-      [changer.oracleId]: { gameChanger: true, tags: ["tutor"] },
+      [changer.oracleId]: { gameChanger: true, tags: ["tutor", "fast-mana"] },
       [quake.oracleId]: { tags: ["mass-land-denial"] },
     }),
   });

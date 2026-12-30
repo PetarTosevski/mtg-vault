@@ -88,6 +88,7 @@ describe("readTagged", () => {
             data: [{ card_faces: [{ oracle_id: uuid(9) }] }],
             has_more: false,
           });
+        if (url.includes("gamechanger%3Afastmana")) return Promise.resolve(page([7]));
         return Promise.resolve(page([]));
       },
       (message) => warned.push(message),
@@ -95,6 +96,8 @@ describe("readTagged", () => {
     expect(tagged.ramp).toEqual(new Set([uuid(1), uuid(2), uuid(3)]));
     expect(tagged.draw).toEqual(new Set([uuid(9)]));
     expect(tagged.removal).toEqual(new Set());
+    // Fast mana is Scryfall's own list of permanent fast mana Game Changers.
+    expect(tagged["fast-mana"]).toEqual(new Set([uuid(7)]));
     expect(tagged.tutor).toBeUndefined();
     expect(warned).toHaveLength(1);
     expect(asked[0]).toBe("https://api.scryfall.com/cards/search?unique=cards&q=otag%3Aramp");

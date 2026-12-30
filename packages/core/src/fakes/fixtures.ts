@@ -102,7 +102,7 @@ export const fixtureRules: readonly CardRules[] = [
     manaValue: 1,
     commander: "legal",
     legalities: "nnnbrnb",
-    tags: ["ramp", "fast-mana"],
+    tags: ["ramp"],
   },
   {
     oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",

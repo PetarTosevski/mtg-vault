@@ -88,7 +88,7 @@ export async function buildCatalog(
     // The card's name as its newest printing spells it (Scryfall's own choice).
     const name = printings[0]?.name ?? "";
     const read = withPartner(rulesByCard.get(oracleId)!, idOf);
-    const tags = tagsOf(oracleId, read.manaValue, tagged);
+    const tags = tagsOf(oracleId, tagged);
     const rules = tags.length > 0 ? { ...read, tags } : read;
     cards.push([
       oracleId,

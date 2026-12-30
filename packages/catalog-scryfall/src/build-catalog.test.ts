@@ -1,7 +1,8 @@
 import { CatalogFileV7 } from "@mtg/protocol";
+import type { CardTag } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
-import type { TaggerList, Tagged } from "./index.ts";
+import type { Tagged } from "./index.ts";
 
 // Hand-made Scryfall records (rule Q3): ids are made up, names only for reading.
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -253,7 +254,7 @@ describe("buildCatalog", () => {
 describe("what a card does in a deck (tracers G4 and G5)", () => {
   const rulesOf = async (overrides: Record<string, unknown>, tagged: Tagged) =>
     (await buildAt(lines(card(1, overrides)), PRICES_AT, tagged)).catalog.cards[0]![4];
-  const on = (...lists: TaggerList[]): Tagged =>
+  const on = (...lists: CardTag[]): Tagged =>
     Object.fromEntries(lists.map((list) => [list, new Set([BOLT])]));
 
   it("keeps Scryfall's Game Changers", async () => {
@@ -273,13 +274,14 @@ describe("what a card does in a deck (tracers G4 and G5)", () => {
     expect(await rulesOf({}, { ramp: new Set([uuid(2)]) })).not.toHaveProperty("tags");
   });
 
-  it("calls a ritual fast mana, and a mana rock only when it costs one or less", async () => {
-    expect((await rulesOf({}, on("ritual"))).tags).toEqual(["fast-mana"]);
-    expect((await rulesOf({ cmc: 1 }, on("mana-rock", "ramp"))).tags).toEqual([
-      "ramp",
-      "fast-mana",
-    ]);
-    expect((await rulesOf({ cmc: 2 }, on("mana-rock", "ramp"))).tags).toEqual(["ramp"]);
+  it("calls fast mana what Scryfall lists as a permanent fast mana Game Changer, a land too", async () => {
+    const land = { type_line: "Legendary Land", cmc: 0, game_changer: true };
+    expect(await rulesOf(land, on("fast-mana"))).toMatchObject({
+      gameChanger: true,
+      tags: ["fast-mana"],
+    });
+    // Ramp alone is not fast mana, however cheap.
+    expect((await rulesOf({ cmc: 1 }, on("ramp"))).tags).toEqual(["ramp"]);
   });
 });
 

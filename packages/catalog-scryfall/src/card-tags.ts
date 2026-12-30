@@ -3,46 +3,30 @@ import type { CardTag } from "@mtg/protocol";
 
 /*
  * What a card does in a deck (tracers G4 and G5, decision mtg-i1y.59 points 1
- * and 2), from Scryfall's community tags: each list is a search for
- * `otag:<name>`, fetched by the server and passed in here. Checked against
- * Scryfall on 2026-12-30: no tag names fast mana, so it is read from two that
- * exist (a ritual, or a mana rock that costs one mana or less).
+ * and 2): each tag is a Scryfall search, fetched by the server and passed in
+ * here. Roles come from Scryfall's community tags (`otag:`). Fast mana is the
+ * official "permanent fast mana" kind of Game Changer (user 2026-12-30): a
+ * permanent that makes more mana than it costs, lands included, which Scryfall
+ * lists as `gamechanger:fastmana`. Checked against Scryfall on 2026-12-30.
  */
 
-/** The Scryfall tags the build reads, as `otag:` writes them. */
-export const TAGGER_LISTS = [
-  "ramp",
-  "draw",
-  "removal",
-  "counterspell",
-  "board-wipe",
-  "tutor",
-  "extra-turn",
-  "mass-land-denial",
-  "mana-rock",
-  "ritual",
-] as const;
-export type TaggerList = (typeof TAGGER_LISTS)[number];
+/** The Scryfall search that lists each tag's cards. */
+export const TAG_SEARCHES: Readonly<Record<CardTag, string>> = {
+  ramp: "otag:ramp",
+  draw: "otag:draw",
+  removal: "otag:removal",
+  counterspell: "otag:counterspell",
+  "board-wipe": "otag:board-wipe",
+  tutor: "otag:tutor",
+  "extra-turn": "otag:extra-turn",
+  "mass-land-denial": "otag:mass-land-denial",
+  "fast-mana": "gamechanger:fastmana",
+};
 
-/** The cards on each list, by oracle id (rule 10). A list that was not read has none. */
-export type Tagged = Readonly<Partial<Record<TaggerList, ReadonlySet<string>>>>;
-
-/** A mana rock this cheap is fast mana: Sol Ring, the Moxen. */
-const FAST_ROCK = 1;
+/** The cards with each tag, by oracle id (rule 10). A tag whose list was not read has none. */
+export type Tagged = Readonly<Partial<Record<CardTag, ReadonlySet<string>>>>;
 
 /** A card's tags, in `CARD_TAGS` order. */
-export function tagsOf(oracleId: string, manaValue: number, tagged: Tagged): CardTag[] {
-  const on = (list: TaggerList) => tagged[list]?.has(oracleId) ?? false;
-  const has: Readonly<Record<CardTag, boolean>> = {
-    ramp: on("ramp"),
-    draw: on("draw"),
-    removal: on("removal"),
-    counterspell: on("counterspell"),
-    "board-wipe": on("board-wipe"),
-    tutor: on("tutor"),
-    "extra-turn": on("extra-turn"),
-    "mass-land-denial": on("mass-land-denial"),
-    "fast-mana": on("ritual") || (on("mana-rock") && manaValue <= FAST_ROCK),
-  };
-  return CARD_TAGS.filter((tag) => has[tag]);
+export function tagsOf(oracleId: string, tagged: Tagged): CardTag[] {
+  return CARD_TAGS.filter((tag) => tagged[tag]?.has(oracleId) ?? false);
 }

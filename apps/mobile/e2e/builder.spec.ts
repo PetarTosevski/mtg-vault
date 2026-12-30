@@ -20,7 +20,7 @@ test("a deck is built from the book, with its cards as strips and its bracket ch
   // The bracket the cards point to, and a tile that points its cards out.
   const check = page.getByRole("group", { name: "Bracket check" });
   await expect(check.getByText("Estimated bracket 2")).toBeVisible();
-  const tile = check.getByRole("button", { name: "Fast mana: 1" });
+  const tile = check.getByRole("button", { name: "Fast mana: 0" });
   await tile.click();
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   await tile.click();
