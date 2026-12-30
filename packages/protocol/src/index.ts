@@ -8,6 +8,8 @@ export {
   PoolLegality,
   legalityIn,
   writeLegalities,
+  CARD_TAGS,
+  CardTag,
   type PoolFormat,
   ColourIdentity,
   CommanderAllowance,
@@ -21,14 +23,14 @@ export {
   CatalogCardRowV3,
   CatalogCardRowV4,
   CatalogFile,
-  CatalogFileV6,
+  CatalogFileV7,
   CatalogPrintingRow,
   CatalogPrintingRowV3,
   rowRules,
 } from "./catalog.ts";
 export { ArchidektDeck, ArchidektDeckId } from "./archidekt.ts";
 export { ManaBoxDeck, ManaBoxDeckId } from "./manabox.ts";
-export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck } from "./scryfall.ts";
+export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck, ScryfallSearchPage } from "./scryfall.ts";
 export {
   Condition,
   CopyAttributes,

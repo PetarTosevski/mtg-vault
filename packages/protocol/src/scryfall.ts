@@ -88,6 +88,8 @@ export const ScryfallCard = z.object({
   }),
   /** Missing only on records that predate prices: then the printing has none. */
   prices: Prices.optional(),
+  /** On Commander's Game Changers list. */
+  game_changer: z.boolean().optional(),
 });
 export type ScryfallCard = z.infer<typeof ScryfallCard>;
 
@@ -127,3 +129,19 @@ export const ScryfallDeck = z.object({
   name: z.string(),
   entries: z.record(z.string(), z.array(ScryfallDeckEntry)),
 });
+
+/**
+ * One page of a Scryfall card search, as far as a tag list needs it: which
+ * cards, and where the next page is.
+ */
+export const ScryfallSearchPage = z.object({
+  data: z.array(
+    z.object({
+      oracle_id: z.uuid().optional(),
+      card_faces: z.array(z.object({ oracle_id: z.uuid().optional() })).optional(),
+    }),
+  ),
+  has_more: z.boolean(),
+  next_page: z.url().optional(),
+});
+export type ScryfallSearchPage = z.infer<typeof ScryfallSearchPage>;

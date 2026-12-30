@@ -12,7 +12,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
-import { refreshCatalog } from "./lib/catalogRefresh";
+import { readTagged, refreshCatalog } from "./lib/catalogRefresh";
 import type { Published } from "./lib/catalogRefresh";
 import { priceRecordDeps, recordPrices } from "./lib/priceRecord";
 import { testMode } from "./lib/testMode";
@@ -22,6 +22,8 @@ const SCRYFALL_HEADERS = {
   "User-Agent": "MTGVault/0.1 (+https://vault.dualityheart.com)",
   Accept: "application/json",
 };
+
+const TAG_PAGE_PAUSE_MS = 100;
 
 async function get(url: string): Promise<Response> {
   const res = await fetch(url, { headers: SCRYFALL_HEADERS });
@@ -101,6 +103,12 @@ function refreshFromScryfall(ctx: ActionCtx): Promise<string> {
       const res = await get(url);
       if (res.body) yield* gunzippedLines(res.body);
     },
+    tagged: () =>
+      readTagged(async (url: string): Promise<unknown> => {
+        // Scryfall asks for 50 to 100 ms between requests.
+        await new Promise((resolve) => setTimeout(resolve, TAG_PAGE_PAUSE_MS));
+        return (await get(url)).json();
+      }),
     hash: async (text: string): Promise<string> => (await sha256(text)).slice(0, 16),
     latest: async (): Promise<Published | null> => ctx.runQuery(internal.catalog.latest, {}),
     publish: (file: CatalogFile, updatedAt: string): Promise<void> => publish(ctx, file, updatedAt),

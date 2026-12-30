@@ -3,8 +3,14 @@
  * Node action in `catalogBuild.ts` passes the network, compression and
  * storage in, and tests pass fakes.
  */
-import { buildCatalog } from "@mtg/catalog-scryfall";
-import { CATALOG_SCHEMA_VERSION, CatalogFileV6, ScryfallBulkIndex } from "@mtg/protocol";
+import { TAGGER_LISTS, buildCatalog } from "@mtg/catalog-scryfall";
+import type { Tagged } from "@mtg/catalog-scryfall";
+import {
+  CATALOG_SCHEMA_VERSION,
+  CatalogFileV7,
+  ScryfallBulkIndex,
+  ScryfallSearchPage,
+} from "@mtg/protocol";
 
 /** Scryfall's bulk file with every card in English (or its printed language). */
 const BULK_TYPE = "default_cards";
@@ -18,20 +24,60 @@ export interface Published {
   scryfallUpdatedAt: string;
 }
 
+/** A search can't sensibly have more pages than this: stop rather than follow links for ever. */
+const MAX_TAG_PAGES = 200;
+
+/** Where a tag's list starts: one card per page entry, whatever its printings. */
+const tagSearch = (tag: string) =>
+  `https://api.scryfall.com/cards/search?unique=cards&q=${encodeURIComponent(`otag:${tag}`)}`;
+
+/**
+ * What Scryfall's community tags say cards do in a deck (tracers G4 and G5,
+ * decision mtg-i1y.59 points 1 and 2): each list is a search, read page by
+ * page. A list that can't be read is left out with a warning, so a tag Scryfall
+ * renames costs that one fact and not the day's card list and prices.
+ */
+export async function readTagged(
+  fetchPage: (url: string) => Promise<unknown>,
+  warn: (message: string) => void = console.warn,
+): Promise<Tagged> {
+  const tagged: Partial<Record<(typeof TAGGER_LISTS)[number], Set<string>>> = {};
+  for (const tag of TAGGER_LISTS) {
+    const cards = new Set<string>();
+    try {
+      let url: string | undefined = tagSearch(tag);
+      for (let pages = 0; url !== undefined && pages < MAX_TAG_PAGES; pages += 1) {
+        const page: ScryfallSearchPage = ScryfallSearchPage.parse(await fetchPage(url));
+        for (const card of page.data) {
+          const oracleId = card.oracle_id ?? card.card_faces?.[0]?.oracle_id;
+          if (oracleId !== undefined) cards.add(oracleId);
+        }
+        url = page.has_more ? page.next_page : undefined;
+      }
+      tagged[tag] = cards;
+    } catch (error) {
+      warn(`Scryfall's "${tag}" tag could not be read, so no card has it: ${String(error)}`);
+    }
+  }
+  return tagged;
+}
+
 export interface RefreshDeps {
   /** GET https://api.scryfall.com/bulk-data, as parsed JSON. */
   fetchIndex(): Promise<unknown>;
   /** The lines of a gzipped JSON Lines file, as they download. */
   lines(url: string): AsyncIterable<string>;
+  /** What Scryfall's community tags say cards do in a deck: `readTagged`. */
+  tagged(): Promise<Tagged>;
   /** A short hash of `text`: the version of a card list. */
   hash(text: string): Promise<string>;
   latest(): Promise<Published | null>;
   /** Stores a new card list. */
-  publish(file: CatalogFileV6, scryfallUpdatedAt: string): Promise<void>;
+  publish(file: CatalogFileV7, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
   /** Records the day's prices of the printings someone owns or wishes for (tracer PH1). */
-  recordPrices(catalog: Pick<CatalogFileV6, "pricesAt" | "cards">): Promise<void>;
+  recordPrices(catalog: Pick<CatalogFileV7, "pricesAt" | "cards">): Promise<void>;
 }
 
 export type RefreshOutcome = "scryfall-unchanged" | "cards-unchanged" | "published";
@@ -46,9 +92,11 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
   if (current && latest.scryfallUpdatedAt === bulk.updated_at) return "scryfall-unchanged";
 
   // The bulk file's date is when Scryfall took its prices.
+  const tagged = await deps.tagged();
   const { catalog, invalid, unknownRulebreakers } = await buildCatalog(
     deps.lines(bulk.jsonl_download_uri),
     bulk.updated_at,
+    tagged,
   );
   if (invalid > MAX_INVALID_LINES) {
     throw new Error(`${invalid} Scryfall cards did not parse; the card list was not updated.`);
@@ -64,6 +112,6 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";
   }
-  await deps.publish(CatalogFileV6.parse({ ...catalog, version }), bulk.updated_at);
+  await deps.publish(CatalogFileV7.parse({ ...catalog, version }), bulk.updated_at);
   return "published";
 }

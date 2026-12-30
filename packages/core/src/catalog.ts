@@ -93,7 +93,8 @@ export class MemoryCatalog implements CardCatalog {
     const row = file.cards[card]!;
     const [oracleId, name, chosen, printings] = row;
     const rules = file.schemaVersion === 1 ? undefined : { oracleId, ...file.cards[card]![4] };
-    const text = file.schemaVersion === 6 ? file.cards[card]![5] : undefined;
+    const text =
+      file.schemaVersion === 6 || file.schemaVersion === 7 ? file.cards[card]![5] : undefined;
     const matches = (at: number) => {
       const [, set, collectorNumber, rarity] = printings[at]!;
       return query.matches({ name, printing: { set, collectorNumber, rarity }, rules, text });
@@ -145,7 +146,8 @@ export class MemoryCatalog implements CardCatalog {
   textOf(id: PrintingId): Promise<CardText | undefined> {
     const at = this.#byPrinting.get(id);
     // Only a list from version 6 on has it (rule 7).
-    if (!at || this.#file.schemaVersion !== 6) return Promise.resolve(undefined);
+    if (!at || (this.#file.schemaVersion !== 6 && this.#file.schemaVersion !== 7))
+      return Promise.resolve(undefined);
     return Promise.resolve({ ...this.#file.cards[at[0]]![5] });
   }
 

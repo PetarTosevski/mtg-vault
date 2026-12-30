@@ -1,5 +1,7 @@
-import { CATALOG_SCHEMA_VERSION, CatalogFileV6, ScryfallCard, rowRules } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFileV7, ScryfallCard, rowRules } from "@mtg/protocol";
 import type { CardText, PriceColumns, Rarity } from "@mtg/protocol";
+import { tagsOf } from "./card-tags.ts";
+import type { Tagged } from "./card-tags.ts";
 import { readRules, unknownRulebreaker, withPartner } from "./card-rules.ts";
 import type { ReadRules } from "./card-rules.ts";
 import { readText } from "./card-text.ts";
@@ -29,7 +31,7 @@ const NOT_REGULAR = new Set(["promo", "memorabilia", "token", "funny"]);
 
 export interface BuildResult {
   /** The card list without its version (the caller derives it from the content). */
-  catalog: Omit<CatalogFileV6, "version">;
+  catalog: Omit<CatalogFileV7, "version">;
   /** Lines that did not parse as a Scryfall card: a few are tolerated, many mean Scryfall changed. */
   invalid: number;
   /** Rulebreaker commanders the build does not know: their decks get wrong signs until added. */
@@ -39,10 +41,12 @@ export interface BuildResult {
 /**
  * Builds the card list from the bulk file's lines (JSON Lines; blank lines are
  * ignored). `pricesAt` is when Scryfall took the prices: the bulk file's `updated_at`.
+ * `tagged` is what Scryfall's community tags say the cards do in a deck.
  */
 export async function buildCatalog(
   lines: AsyncIterable<string> | Iterable<string>,
   pricesAt: string,
+  tagged: Tagged = {},
 ): Promise<BuildResult> {
   const byCard = new Map<string, Printing[]>();
   const rulesByCard = new Map<string, ReadRules>();
@@ -83,7 +87,9 @@ export async function buildCatalog(
     const chosen = printings.indexOf(defaultPrinting(printings));
     // The card's name as its newest printing spells it (Scryfall's own choice).
     const name = printings[0]?.name ?? "";
-    const rules = withPartner(rulesByCard.get(oracleId)!, idOf);
+    const read = withPartner(rulesByCard.get(oracleId)!, idOf);
+    const tags = tagsOf(oracleId, read.manaValue, tagged);
+    const rules = tags.length > 0 ? { ...read, tags } : read;
     cards.push([
       oracleId,
       name,
@@ -95,7 +101,7 @@ export async function buildCatalog(
   }
   cards.sort((a, b) => a[1].localeCompare(b[1], "en") || a[0].localeCompare(b[0]));
   // Every row is checked against the protocol before anything leaves the build (rule 6).
-  const catalog = CatalogFileV6.omit({ version: true }).parse({
+  const catalog = CatalogFileV7.omit({ version: true }).parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     pricesAt,
     cards,

@@ -1,12 +1,13 @@
 import {
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV6,
+  CatalogFileV7,
   VaultEvent,
   columnsOf,
   rowRules,
 } from "@mtg/protocol";
 import type {
   CardPrinting,
+  CardRules,
   CatalogFile,
   EventId,
   PriceDay,
@@ -119,7 +120,9 @@ export class FixtureCatalog extends MemoryCatalog {
 }
 
 /** Facts a test gives its own made-up cards, by oracle id; what it leaves out is a plain artifact's. */
-export type MadeFacts = Readonly<Record<string, { typeLine?: string; text?: string }>>;
+export type MadeFacts = Readonly<
+  Record<string, { typeLine?: string; text?: string; gameChanger?: true; tags?: CardRules["tags"] }>
+>;
 
 /** Facts for a made-up card: a colourless artifact. */
 const PLAIN_RULES = {
@@ -143,12 +146,17 @@ export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
   made: MadeFacts = {},
-): CatalogFileV6 {
+): CatalogFileV7 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     if (found) return rowRules(found);
-    const typeLine = made[oracleId]?.typeLine;
-    return typeLine === undefined ? PLAIN_RULES : { ...PLAIN_RULES, typeLine };
+    const { typeLine, gameChanger, tags } = made[oracleId] ?? {};
+    return {
+      ...PLAIN_RULES,
+      ...(typeLine === undefined ? {} : { typeLine }),
+      ...(gameChanger ? { gameChanger } : {}),
+      ...(tags ? { tags } : {}),
+    };
   };
   const textOf = (oracleId: string) => {
     const text = made[oracleId]?.text;
@@ -160,7 +168,7 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV6.parse({
+  return CatalogFileV7.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     pricesAt: FIXTURE_PRICES_AT,

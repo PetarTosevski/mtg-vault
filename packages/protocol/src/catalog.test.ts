@@ -130,6 +130,29 @@ describe("CatalogFile", () => {
     expect(CatalogFile.safeParse({ ...listOf(plain), schemaVersion: 5 }).success).toBe(false);
   });
 
+  it("parses a version 7 list, whose cards say what they do in a deck", () => {
+    const rules = {
+      identity: "",
+      typeLine: "Artifact",
+      manaValue: 0,
+      commander: "legal",
+      legalities: "lllllll",
+    };
+    const row = [...printing, [null, null, null, null, null, null]];
+    const text = { manaCost: "{0}", colours: "", text: "" };
+    const listOf = (more: object) => ({
+      schemaVersion: 7,
+      version: "abc",
+      pricesAt: "2026-12-14T22:06:57.193+00:00",
+      cards: [[file.cards[0]![0], "Made-up Mox", 0, [row], { ...rules, ...more }, text]],
+    });
+    const tagged = listOf({ gameChanger: true, tags: ["ramp", "fast-mana"] });
+    expect(CatalogFile.parse(tagged)).toEqual(tagged);
+    expect(CatalogFile.parse(listOf({}))).toEqual(listOf({}));
+    for (const bad of [{ gameChanger: false }, { tags: [] }, { tags: ["wincon"] }])
+      expect(CatalogFile.safeParse(listOf(bad)).success).toBe(false);
+  });
+
   it("writes and reads a card's legality in each format", () => {
     const legalities = writeLegalities({
       standard: "not_legal",

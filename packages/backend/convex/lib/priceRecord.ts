@@ -7,7 +7,7 @@
  */
 import { isToken } from "@mtg/core";
 import { PRICE_COLUMNS } from "@mtg/protocol";
-import type { CatalogFileV6, Finish, PriceColumns } from "@mtg/protocol";
+import type { CatalogFileV7, Finish, PriceColumns } from "@mtg/protocol";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 
@@ -83,7 +83,7 @@ async function tracked(deps: PriceRecordDeps) {
  * price, or of a printing the list does not know, counts as unpriced. Tokens
  * and emblems are left out (mtg-i1y.104).
  */
-function valuesOf(owned: TrackedPage["owned"], catalog: Pick<CatalogFileV6, "cards">): DayValue[] {
+function valuesOf(owned: TrackedPage["owned"], catalog: Pick<CatalogFileV7, "cards">): DayValue[] {
   const known = new Map<string, { prices: PriceColumns; token: boolean }>();
   for (const [, , , printings, rules] of catalog.cards) {
     const token = isToken(rules.typeLine);
@@ -115,7 +115,7 @@ function valuesOf(owned: TrackedPage["owned"], catalog: Pick<CatalogFileV6, "car
  */
 export async function recordPrices(
   deps: PriceRecordDeps,
-  catalog: Pick<CatalogFileV6, "pricesAt" | "cards">,
+  catalog: Pick<CatalogFileV7, "pricesAt" | "cards">,
 ): Promise<number> {
   const { printings, cards, owned } = await tracked(deps);
   const rows: DayPrices[] = [];

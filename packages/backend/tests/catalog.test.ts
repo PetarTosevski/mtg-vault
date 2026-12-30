@@ -1,7 +1,7 @@
 import { CATALOG_SCHEMA_VERSION, CatalogFile, POOL_FORMATS } from "@mtg/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import { MAX_INVALID_LINES, refreshCatalog } from "../convex/lib/catalogRefresh";
+import { MAX_INVALID_LINES, readTagged, refreshCatalog } from "../convex/lib/catalogRefresh";
 import type { Published, RefreshDeps } from "../convex/lib/catalogRefresh";
 import { makeTest, signedInAs } from "./setup";
 
@@ -47,6 +47,7 @@ function fakes(lines: string[], published: Published | null) {
     async *lines() {
       for (const line of lines) yield await Promise.resolve(line);
     },
+    tagged: () => Promise.resolve({ ramp: new Set([uuid(1)]) }),
     hash: (text) => Promise.resolve(`v${text.length}`),
     latest: () => Promise.resolve(published),
     publish: (file) => {
@@ -65,6 +66,41 @@ function fakes(lines: string[], published: Published | null) {
   return { deps, calls };
 }
 
+describe("readTagged", () => {
+  const page = (ids: number[], next?: string) => ({
+    data: ids.map((n) => ({ oracle_id: uuid(n) })),
+    has_more: next !== undefined,
+    ...(next === undefined ? {} : { next_page: next }),
+  });
+
+  it("reads every page of each tag's search, and leaves out a list it can't read", async () => {
+    const asked: string[] = [];
+    const warned: string[] = [];
+    const tagged = await readTagged(
+      (url) => {
+        asked.push(url);
+        if (url.includes("otag%3Aramp")) return Promise.resolve(page([1, 2], "https://next/ramp"));
+        if (url === "https://next/ramp") return Promise.resolve(page([3]));
+        if (url.includes("otag%3Atutor")) return Promise.reject(new Error("404"));
+        // A two-faced card says which card it is on its front face.
+        if (url.includes("otag%3Adraw"))
+          return Promise.resolve({
+            data: [{ card_faces: [{ oracle_id: uuid(9) }] }],
+            has_more: false,
+          });
+        return Promise.resolve(page([]));
+      },
+      (message) => warned.push(message),
+    );
+    expect(tagged.ramp).toEqual(new Set([uuid(1), uuid(2), uuid(3)]));
+    expect(tagged.draw).toEqual(new Set([uuid(9)]));
+    expect(tagged.removal).toEqual(new Set());
+    expect(tagged.tutor).toBeUndefined();
+    expect(warned).toHaveLength(1);
+    expect(asked[0]).toBe("https://api.scryfall.com/cards/search?unique=cards&q=otag%3Aramp");
+  });
+});
+
 describe("refreshCatalog", () => {
   it("builds and publishes a card list from Scryfall's file", async () => {
     const { deps, calls } = fakes([scryfallCard(10), scryfallCard(11)], null);
@@ -72,6 +108,10 @@ describe("refreshCatalog", () => {
     expect(calls.published).toHaveLength(1);
     const file = CatalogFile.parse(calls.published[0]);
     expect(file.cards[0]?.[3]).toHaveLength(2);
+    // What Scryfall's tags say the card does comes with it (tracer G4).
+    expect(file.schemaVersion === CATALOG_SCHEMA_VERSION && file.cards[0]?.[4].tags).toEqual([
+      "ramp",
+    ]);
     expect(file.version).toMatch(/^v\d+$/);
   });
 

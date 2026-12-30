@@ -64,6 +64,25 @@ export type CommanderAllowance = z.infer<typeof CommanderAllowance>;
 export const CommanderPairing = z.strictObject({ as: z.string().min(1), with: z.string().min(1) });
 export type CommanderPairing = z.infer<typeof CommanderPairing>;
 
+/**
+ * What a card does in a deck (tracers G4 and G5, decision mtg-i1y.59 points 1
+ * and 2), as Scryfall's community tags say: the roles a deck is counted by, and
+ * the kinds of card the Commander brackets limit.
+ */
+export const CARD_TAGS = [
+  "ramp",
+  "draw",
+  "removal",
+  "counterspell",
+  "board-wipe",
+  "tutor",
+  "extra-turn",
+  "mass-land-denial",
+  "fast-mana",
+] as const;
+export const CardTag = z.enum(CARD_TAGS);
+export type CardTag = z.infer<typeof CardTag>;
+
 export const CardRules = z.strictObject({
   oracleId: OracleId,
   identity: ColourIdentity,
@@ -84,6 +103,10 @@ export const CardRules = z.strictObject({
   anyDeckSize: z.literal(true).optional(),
   /** As commander: cards allowed despite their colours. */
   allows: z.array(CommanderAllowance).min(1).optional(),
+  /** On Commander's Game Changers list; missing on card lists from before tracer G4. */
+  gameChanger: z.literal(true).optional(),
+  /** What it does in a deck, in `CARD_TAGS` order; missing for a card with none of them. */
+  tags: z.array(CardTag).min(1).optional(),
 });
 export type CardRules = z.infer<typeof CardRules>;
 

@@ -102,6 +102,7 @@ export const fixtureRules: readonly CardRules[] = [
     manaValue: 1,
     commander: "legal",
     legalities: "nnnbrnb",
+    tags: ["ramp", "fast-mana"],
   },
   {
     oracleId: "4457ed35-7c10-48c8-9776-456485fdf070",
@@ -110,6 +111,7 @@ export const fixtureRules: readonly CardRules[] = [
     manaValue: 1,
     commander: "legal",
     legalities: "nnlllll",
+    tags: ["removal"],
   },
   {
     oracleId: "cc187110-1148-4090-bbb8-e205694a39f5",
@@ -118,6 +120,7 @@ export const fixtureRules: readonly CardRules[] = [
     manaValue: 2,
     commander: "legal",
     legalities: "nnlllll",
+    tags: ["counterspell"],
   },
   {
     oracleId: "68418069-f615-40ef-ae0d-764192acae00",

@@ -1,6 +1,7 @@
-import { CatalogFileV6 } from "@mtg/protocol";
+import { CatalogFileV7 } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
+import type { TaggerList, Tagged } from "./index.ts";
 
 // Hand-made Scryfall records (rule Q3): ids are made up, names only for reading.
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -136,7 +137,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV6.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV7.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;
@@ -246,6 +247,39 @@ describe("buildCatalog", () => {
       for (const line of lines(card(1), card(2))) yield await Promise.resolve(line);
     }
     expect((await buildCatalog(stream())).catalog.cards[0]?.[3]).toHaveLength(2);
+  });
+});
+
+describe("what a card does in a deck (tracers G4 and G5)", () => {
+  const rulesOf = async (overrides: Record<string, unknown>, tagged: Tagged) =>
+    (await buildAt(lines(card(1, overrides)), PRICES_AT, tagged)).catalog.cards[0]![4];
+  const on = (...lists: TaggerList[]): Tagged =>
+    Object.fromEntries(lists.map((list) => [list, new Set([BOLT])]));
+
+  it("keeps Scryfall's Game Changers", async () => {
+    expect((await rulesOf({ game_changer: true }, {})).gameChanger).toBe(true);
+    expect(await rulesOf({ game_changer: false }, {})).not.toHaveProperty("gameChanger");
+    expect(await rulesOf({}, {})).not.toHaveProperty("gameChanger");
+  });
+
+  it("tags a card with the lists it is on, in a fixed order", async () => {
+    expect((await rulesOf({}, on("tutor", "removal", "draw"))).tags).toEqual([
+      "draw",
+      "removal",
+      "tutor",
+    ]);
+    expect(await rulesOf({}, on())).not.toHaveProperty("tags");
+    // Another card's lists are not this one's.
+    expect(await rulesOf({}, { ramp: new Set([uuid(2)]) })).not.toHaveProperty("tags");
+  });
+
+  it("calls a ritual fast mana, and a mana rock only when it costs one or less", async () => {
+    expect((await rulesOf({}, on("ritual"))).tags).toEqual(["fast-mana"]);
+    expect((await rulesOf({ cmc: 1 }, on("mana-rock", "ramp"))).tags).toEqual([
+      "ramp",
+      "fast-mana",
+    ]);
+    expect((await rulesOf({ cmc: 2 }, on("mana-rock", "ramp"))).tags).toEqual(["ramp"]);
   });
 });
 

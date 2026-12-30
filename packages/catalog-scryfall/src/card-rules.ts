@@ -93,6 +93,7 @@ export function readRules(card: ScryfallCard, oracleId: string): ReadRules {
       ...(pairings.length > 0 ? { pairings } : {}),
       ...(breaker?.anyDeckSize ? { anyDeckSize: true } : {}),
       ...(allows.length > 0 ? { allows } : {}),
+      ...(card.game_changer ? { gameChanger: true } : {}),
     },
   };
 }

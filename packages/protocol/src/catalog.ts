@@ -103,7 +103,7 @@ const CatalogCardRowV6 = z
   .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
 
 /** The version the build writes. A server whose newest list is older builds a new one. */
-export const CATALOG_SCHEMA_VERSION = 6;
+export const CATALOG_SCHEMA_VERSION = 7;
 
 const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -139,18 +139,28 @@ const CatalogFileV5 = z.strictObject({
 });
 
 /** Version 6: every card also has its rules text, costs, colours and numbers (tracer S1b). */
-export const CatalogFileV6 = z.strictObject({
+const CatalogFileV6 = z.strictObject({
   ...CatalogFileV3.shape,
-  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  schemaVersion: z.literal(6),
   cards: z.array(CatalogCardRowV6),
 });
-export type CatalogFileV6 = z.infer<typeof CatalogFileV6>;
+
+/**
+ * Version 7 has version 6's shape; its facts also say which cards are Game
+ * Changers and what a card does in a deck (tracer G4).
+ */
+export const CatalogFileV7 = z.strictObject({
+  ...CatalogFileV6.shape,
+  schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+});
+export type CatalogFileV7 = z.infer<typeof CatalogFileV7>;
 
 /**
  * Any card list a device may hold or be served (rule 7). Version 1 has no
  * deck-building facts, version 2 no prices and version 3 legality only in
  * Commander, version 4 does not know companions and version 5 has nothing a
- * search asks beyond those facts; each can go once no device still has one
+ * search asks beyond those facts, and version 6 knows neither Game Changers
+ * nor what a card does in a deck; each can go once no device still has one
  * cached.
  */
 export const CatalogFile = z.discriminatedUnion("schemaVersion", [
@@ -160,5 +170,6 @@ export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV4,
   CatalogFileV5,
   CatalogFileV6,
+  CatalogFileV7,
 ]);
 export type CatalogFile = z.infer<typeof CatalogFile>;
