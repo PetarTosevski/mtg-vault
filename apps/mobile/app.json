@@ -5,11 +5,21 @@
     "scheme": "mtgvault",
     "version": "0.0.1",
     "orientation": "portrait",
+    "android": {
+      "package": "com.dualityheart.mtgvault"
+    },
     "web": {
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": [["expo-router", { "asyncRoutes": false }]],
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },

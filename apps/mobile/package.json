@@ -8,6 +8,7 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "eas": "pnpm dlx eas-cli@27.10.0",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "e2e": "expo export -p web --output-dir dist && node ../../scripts/with-test-env.mjs playwright test"
