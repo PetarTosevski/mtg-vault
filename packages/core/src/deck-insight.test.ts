@@ -26,9 +26,11 @@ const times = (count: number, rules: CardRules) => Array.from({ length: count },
 describe("a deck's estimated bracket (tracer G4)", () => {
   const changer = card({ gameChanger: true });
   const turn = card({ tags: ["extra-turn"] });
+  /** A fast-mana Game Changer: every card with the tag is one. */
+  const fast = card({ gameChanger: true, tags: ["fast-mana"] });
 
-  it("is 2 when nothing limited is in it, whatever tutors and fast mana it has", () => {
-    const deck = [card(), card({ tags: ["tutor", "fast-mana"] }), turn, undefined];
+  it("is 2 when nothing limited is in it, whatever tutors it has and with one extra-turn card", () => {
+    const deck = [card(), card({ tags: ["tutor"] }), turn, undefined];
     expect(estimateBracket(deck)).toEqual({
       bracket: 2,
       because: [],
@@ -37,32 +39,44 @@ describe("a deck's estimated bracket (tracer G4)", () => {
         "game-changer": 0,
         "mass-land-denial": 0,
         "extra-turn": 1,
-        "fast-mana": 1,
+        "fast-mana": 0,
         tutor: 1,
       },
     });
   });
 
-  it("is 3 with up to three Game Changers, or with more than one extra-turn card", () => {
+  it("is 3 with up to three Game Changers, none of them fast mana", () => {
+    expect(estimateBracket([changer])).toMatchObject({ bracket: 3, because: ["game-changer"] });
     expect(estimateBracket(times(3, changer))).toMatchObject({
       bracket: 3,
       because: ["game-changer"],
     });
-    expect(estimateBracket([turn, turn])).toMatchObject({ bracket: 3, because: ["extra-turn"] });
   });
 
-  it("is 4 with a fourth Game Changer, or any mass land denial", () => {
+  it("is 4 with four to six Game Changers, up to three fast mana, or several extra-turn cards", () => {
     expect(estimateBracket(times(4, changer))).toMatchObject({
       bracket: 4,
       because: ["game-changer"],
     });
+    expect(estimateBracket(times(6, changer))).toMatchObject({ bracket: 4 });
+    expect(estimateBracket([fast])).toMatchObject({ bracket: 4, because: ["fast-mana"] });
+    expect(estimateBracket(times(3, fast))).toMatchObject({ bracket: 4, because: ["fast-mana"] });
+    expect(estimateBracket([turn, turn])).toMatchObject({ bracket: 4, because: ["extra-turn"] });
+  });
+
+  it("is 5 with a seventh Game Changer, a fourth fast mana one, or any mass land denial", () => {
+    expect(estimateBracket(times(7, changer))).toMatchObject({
+      bracket: 5,
+      because: ["game-changer"],
+    });
+    expect(estimateBracket(times(4, fast))).toMatchObject({ bracket: 5, because: ["fast-mana"] });
     expect(estimateBracket([changer, card({ tags: ["mass-land-denial"] })])).toMatchObject({
-      bracket: 4,
+      bracket: 5,
       because: ["mass-land-denial"],
     });
   });
 
-  it("is 4 with a two-card combo that fits no lower bracket, and 3 with a lock (tracer C2)", () => {
+  it("is 4 with a two-card combo that fits no lower bracket, 3 with a lock, 5 with one that denies lands (tracer C2)", () => {
     const strong = { id: "strong", bracket: 4 };
     const lock = { id: "lock", bracket: 3 };
     const loop = { id: "loop", bracket: 1 };
@@ -74,10 +88,15 @@ describe("a deck's estimated bracket (tracer G4)", () => {
       because: [],
       combos: [lock],
     });
-    expect(estimateBracket([changer], [lock, strong, denial])).toMatchObject({
+    expect(estimateBracket([changer], [lock, strong])).toMatchObject({
       bracket: 4,
       because: [],
-      combos: [strong, denial],
+      combos: [strong],
+    });
+    expect(estimateBracket([changer], [lock, strong, denial])).toMatchObject({
+      bracket: 5,
+      because: [],
+      combos: [denial],
     });
     // Cards and combos can both be why.
     expect(estimateBracket(times(4, changer), [strong])).toMatchObject({
@@ -85,17 +104,17 @@ describe("a deck's estimated bracket (tracer G4)", () => {
       because: ["game-changer"],
       combos: [strong],
     });
-    expect([5, 4, 3, 2, 1].map((bracket) => comboBracket({ bracket }))).toEqual([4, 4, 3, 2, 2]);
+    expect([5, 4, 3, 2, 1].map((bracket) => comboBracket({ bracket }))).toEqual([5, 4, 3, 2, 2]);
   });
 
-  it("knows each bracket's limits", () => {
-    expect(bracketLimit(1, "extra-turn")).toBe(0);
-    expect(bracketLimit(2, "game-changer")).toBe(0);
-    expect(bracketLimit(3, "game-changer")).toBe(3);
-    expect(bracketLimit(3, "mass-land-denial")).toBe(0);
-    expect(bracketLimit(3, "extra-turn")).toBeUndefined();
-    expect(bracketLimit(4, "mass-land-denial")).toBeUndefined();
-    expect(bracketLimit(2, "tutor")).toBeUndefined();
+  it("knows each bracket's limits (Wizards' update of 2026-12-14)", () => {
+    const limits = (kind: Parameters<typeof bracketLimit>[1]) =>
+      ([1, 2, 3, 4, 5] as const).map((bracket) => bracketLimit(bracket, kind));
+    expect(limits("game-changer")).toEqual([0, 0, 3, 6, undefined]);
+    expect(limits("fast-mana")).toEqual([0, 0, 0, 3, undefined]);
+    expect(limits("extra-turn")).toEqual([1, 1, 1, undefined, undefined]);
+    expect(limits("mass-land-denial")).toEqual([0, 0, 0, 0, undefined]);
+    expect(limits("tutor")).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   it("says which kinds a card is", () => {

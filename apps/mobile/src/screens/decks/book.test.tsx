@@ -182,8 +182,9 @@ describe("a Commander deck's bracket (tracer G4)", () => {
     });
     await go(user, "Open deck Krenko");
     const check = within(await screen.findByLabelText("Bracket check"));
-    expect(await check.findByText("Estimated bracket 3")).toBeOnTheScreen();
-    expect(check.getByText("1 Game Changer")).toBeOnTheScreen();
+    // One Game Changer fits bracket 3, but not a fast-mana one.
+    expect(await check.findByText("Estimated bracket 4")).toBeOnTheScreen();
+    expect(check.getByText("1 fast-mana Game Changer")).toBeOnTheScreen();
     expect(check.getByRole("button", { name: "Fast mana: 1" })).toBeOnTheScreen();
     expect(check.getByRole("button", { name: "Tutors: 1" })).toBeOnTheScreen();
     // Sol Ring alone is no combo.
@@ -197,7 +198,7 @@ describe("a Commander deck's bracket (tracer G4)", () => {
 
     // Against a target the limits show, and breaking it is a warning.
     await press(user, "Aim for bracket 2");
-    expect(await check.findByText("Estimated bracket 3 · target 2")).toBeOnTheScreen();
+    expect(await check.findByText("Estimated bracket 4 · target 2")).toBeOnTheScreen();
     expect(check.getByText("▲ Warning: above your target of bracket 2")).toBeOnTheScreen();
     expect(check.getByRole("button", { name: "Game Changers: 1 / 0 over" })).toBeOnTheScreen();
     expect((await store.readAll()).at(-1)).toMatchObject({
@@ -205,12 +206,12 @@ describe("a Commander deck's bracket (tracer G4)", () => {
       bracket: 2,
     });
     await press(user, "Stop aiming for bracket 2");
-    expect(await check.findByText("Estimated bracket 3")).toBeOnTheScreen();
+    expect(await check.findByText("Estimated bracket 4")).toBeOnTheScreen();
 
-    // Mass land destruction puts any deck in bracket 4.
+    // Mass land destruction fits only bracket 5.
     await press(user, "Inspect Test Quake");
     await press(user, "Add Test Quake from Unfiled to Krenko");
-    expect(await check.findByText("Estimated bracket 4")).toBeOnTheScreen();
+    expect(await check.findByText("Estimated bracket 5")).toBeOnTheScreen();
     expect(check.getByText("Mass land destruction")).toBeOnTheScreen();
   });
 

@@ -3,7 +3,8 @@ import type { Bracket, CardRules, CardTag, OracleId, TwoCardCombo } from "@mtg/p
 /*
  * What a deck's cards say about it beyond its legality (canvas "Deck builder
  * v2 (Grimoire)", decision mtg-i1y.59 points 1 and 2): the Commander bracket
- * it looks like, from the kinds of card the brackets limit, and its cards by
+ * it looks like, from the kinds of card and the combos the brackets limit (as
+ * of Wizards' update of 2026-12-14, decision mtg-i1y.113), and its cards by
  * the role they play. Both read the facts the card list carries; a card
  * without facts on this device counts for nothing.
  */
@@ -29,32 +30,40 @@ export function bracketKindsOf(rules: CardRules | undefined): BracketKind[] {
 }
 
 /**
- * The most cards of a kind a bracket allows; undefined for no limit. Brackets
- * 1 and 2 have no Game Changers and bracket 3 up to three; none below 4 has
- * mass land denial; below 3 a deck does not chain extra turns, read here as
- * more than one such card (none at all in bracket 1).
+ * The most cards of a kind a bracket allows; undefined for no limit. From
+ * Wizards' Commander Brackets update of 2026-12-14 (decision mtg-i1y.113):
+ * brackets 1 and 2 have no Game Changers, bracket 3 up to three and none of
+ * them fast mana, bracket 4 up to six with up to three fast mana; below 4 a
+ * deck does not mean to take several extra turns, read as more than one such
+ * card, as the update suggests; only bracket 5 has mass land denial. Tutors
+ * have had no limit since 2025-10-21.
  */
 export function bracketLimit(bracket: Bracket, kind: BracketKind): number | undefined {
-  if (bracket >= 4) return undefined;
+  if (bracket >= 5) return undefined;
   switch (kind) {
     case "game-changer":
-      return bracket === 3 ? 3 : 0;
+      return bracket === 4 ? 6 : bracket === 3 ? 3 : 0;
+    case "fast-mana":
+      return bracket === 4 ? 3 : 0;
     case "mass-land-denial":
       return 0;
     case "extra-turn":
-      return bracket === 3 ? undefined : bracket === 2 ? 1 : 0;
-    case "fast-mana":
+      return bracket === 4 ? undefined : 1;
     case "tutor":
       return undefined;
   }
 }
 
+/** A bracket the cards can point to. */
+export type EstimatedBracket = 2 | 3 | 4 | 5;
+
 export interface BracketEstimate<Combo = never> {
   /**
-   * The lowest bracket whose limits the cards keep. Never 1 or 5: what sets
-   * those apart from 2 and 4 is how the deck is meant to be played.
+   * The lowest bracket whose limits the cards keep. Never 1: what sets it
+   * apart from 2 is how the deck is meant to be played. 5 has no limits, so
+   * it is what breaks bracket 4's.
    */
-  readonly bracket: 2 | 3 | 4;
+  readonly bracket: EstimatedBracket;
   /** The kinds that keep it out of the bracket below; none for bracket 2. */
   readonly because: readonly BracketKind[];
   /** The two-card combos that keep it out of the bracket below; none for bracket 2. */
@@ -66,12 +75,12 @@ export interface BracketEstimate<Combo = never> {
  * The bracket a two-card combo puts a deck in at least (decisions mtg-i1y.111,
  * .112): the lowest one Commander Spellbook says it fits, which is 4 for a
  * combo with a powerful result, as two-card combos are barred below bracket 4,
- * and 3 for a lock. Never above 4, as the estimate; 2 for a loop that does
+ * 3 for a lock and 5 for one that is mass land denial; 2 for a loop that does
  * nothing by itself, and for a combo without a rating.
  */
-export function comboBracket(combo: { readonly bracket?: Bracket }): 2 | 3 | 4 {
+export function comboBracket(combo: { readonly bracket?: Bracket }): EstimatedBracket {
   const rated = combo.bracket ?? 2;
-  return rated >= 4 ? 4 : rated === 3 ? 3 : 2;
+  return rated >= 5 ? 5 : rated === 4 ? 4 : rated === 3 ? 3 : 2;
 }
 
 /**
@@ -92,8 +101,8 @@ export function estimateBracket<Combo extends { readonly bracket?: Bracket } = n
   for (const rules of cards) for (const kind of bracketKindsOf(rules)) counts[kind] += 1;
   const over = (bracket: Bracket) =>
     BRACKET_KINDS.filter((kind) => counts[kind] > (bracketLimit(bracket, kind) ?? Infinity));
-  // What keeps the deck out of the bracket below 4, and below 3.
-  for (const bracket of [4, 3] as const) {
+  // What keeps the deck out of the bracket below 5, below 4, and below 3.
+  for (const bracket of [5, 4, 3] as const) {
     const because = over(bracket - 1);
     const raising = combos.filter((combo) => comboBracket(combo) >= bracket);
     if (because.length > 0 || raising.length > 0)

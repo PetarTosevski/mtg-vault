@@ -116,6 +116,7 @@ function whyOf(
       case "extra-turn":
         return `${count} extra-turn cards`;
       case "fast-mana":
+        return `${count} fast-mana ${count === 1 ? "Game Changer" : "Game Changers"}`;
       case "tutor":
         return KIND_NAMES[kind].tile;
     }
@@ -128,7 +129,7 @@ function whyOf(
       : [`${combos.length} 2-card combos`];
   const why = [...kinds, ...pairs];
   return why.length === 0
-    ? "No Game Changers, land destruction, chained extra turns or strong 2-card combos"
+    ? "No Game Changers, land destruction, several extra turns or strong 2-card combos"
     : why.join(", ");
 }
 
@@ -267,6 +268,7 @@ const COMBO_BRACKETS = {
   2: "Fits any bracket by itself",
   3: "Bracket 3 or higher",
   4: "Bracket 4 or higher",
+  5: "Bracket 5 only",
 } as const;
 
 /**
