@@ -188,6 +188,20 @@ export function describeCardCatalogContract(
       expect(await catalog.findByName("Lightning")).toBeUndefined();
     });
 
+    it("finds the card a camera read a name off, a few characters wrong", async () => {
+      const catalog = await create(fixturePrintings);
+      expect(await catalog.findByNameRead("LIGHTNING BOLT")).toEqual(boltAlpha);
+      expect(await catalog.findByNameRead("Lightnlng Bo1t")).toEqual(boltAlpha);
+      expect(await catalog.findByNameRead("Krenko Mob Boss")).toMatchObject({
+        name: "Krenko, Mob Boss",
+      });
+      expect(await catalog.findByNameRead("So1 Ring")).toEqual(sol);
+      // Too far from any name, and a short word is never guessed at.
+      expect(await catalog.findByNameRead("Lightning Helix")).toBeUndefined();
+      expect(await catalog.findByNameRead("Sol")).toBeUndefined();
+      expect(await catalog.findByNameRead(" ")).toBeUndefined();
+    });
+
     it("knows each card's deck-building facts, by any of its printings", async () => {
       const catalog = await create(fixturePrintings);
       const bolt = fixtureRules.find((rules) => rules.oracleId === boltAlpha.oracleId);

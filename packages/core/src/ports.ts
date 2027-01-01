@@ -45,6 +45,14 @@ export interface CardCatalog {
    * card with two faces or halves also by the first one's name (tracer I2).
    */
   findByName(name: string): Promise<CardPrinting | undefined>;
+  /**
+   * The card a camera read this name off, as its default printing (tracer
+   * P2): accents, punctuation and case do not count, and one character in
+   * five may be wrong, three at most. A card with two faces also by its first
+   * one's name. Undefined when no name is that close, or when two cards'
+   * names are equally close and neither is the name itself.
+   */
+  findByNameRead(name: string): Promise<CardPrinting | undefined>;
   /** Every printing of a card, newest first ("more printings"); empty for an unknown card. */
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]>;
   /**

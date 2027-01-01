@@ -20,8 +20,8 @@ notetaker, dualityheart and Matière Atelier.
 
 The spec is the Night Vault canvas plus the decisions below (spec conversation started 2026-11-30).
 Phase 1 (private collections) is being built in tracer bullets under the beads epic `mtg-e3t`, and
-the web build is live at vault.dualityheart.com; the phone app with scanning, filing rules and
-phases 2 and 3 are not started. The conversation is logged in beads (`bd list --type decision`,
+the web build is live at vault.dualityheart.com; the Android app and scanning one card are built but
+not yet tried on a phone; phases 2 and 3 are not started. The conversation is logged in beads (`bd list --type decision`,
 `bd list --label question`).
 
 ## Decided
@@ -125,6 +125,7 @@ phases 2 and 3 are not started. The conversation is logged in beads (`bd list --
 | 2027-01-01 | 2-card combos (tracer C1) | From Commander Spellbook, the database behind EDHREC's combo pages (EDHREC's own terms forbid copying and automated requests). Only exact two-card combos count: one each of two cards and no other kind of card required; mana and game-state prerequisites are not a third card (4,092 of 139,937 combos, measured 2027-01-01). A combo that needs one of its cards as commander counts only in a deck that card leads. The server reads Spellbook's bulk file (one 850 MB JSON document, cut apart as it downloads) with the daily card list build and ships the combos in the card list (version 8, +159 kB gzipped); a day the file can't be read, the list goes out without combos and the tile says they are not known. On a Commander deck the tile counts the pairs and opens a list of them, each with what it produces and a link to its page; Commander Spellbook is credited with a link, as its terms ask. | user 2027-01-01 (mtg-i1y.111): the source and "exact two-card combos only"; the reading of "exact", the commander rule and the list are the agent's |
 | 2027-01-01 | Two-card combos and the bracket (tracer C2) | Two-card combos are barred below bracket 4 (Wizards' update of 2026-12-14), so one puts the deck in bracket 4. Which combos count follows Commander Spellbook's own rating of each combo, carried in the card list: rated 4 or 5 makes the estimate 4, rated 3 (locks) makes it 3, and a loop with no payoff by itself (rated 1: 2,678 of the 4,092) or a combo without a rating (a banned card) leaves it alone. The reason line beside the estimate names the combo, the list says each combo's bracket, and against a lower target the tile says "over". | user 2027-01-01 (mtg-i1y.112): a two-card combo means bracket 4, and show what puts the deck in its bracket; counting by Spellbook's rating, and showing the reason always instead of on hover, are the agent's |
 | 2027-01-01 | The bracket estimate follows the December 2026 rules (tracer G4c) | Replaces the formula of tracer G4b, after Wizards' Commander Brackets update of 2026-12-14. Limits: Game Changers none in brackets 1 and 2, up to three in 3, up to six in 4; fast-mana Game Changers none below 4, up to three in 4; more than one extra-turn card only from 4; mass land denial only in 5; two-card combos from 4; tutors no limit. The estimate is the lowest of brackets 2 to 5 whose limits the deck keeps, so it can now be 5, with its reasons in words. A combo Commander Spellbook rates 5 (mass land denial) makes the deck 5. The new bracket names are not shown yet | user 2027-01-01 (mtg-i1y.113); that breaking bracket 4's limits means 5, and one extra-turn card as the line, are the agent's readings of the update |
+| 2027-01-01 | Scan one card (tracer P2) | Add cards has "Scan a card" in the phone app only. The camera reads text on the phone (VisionCamera with ML Kit, Latin script only; the translation and non-Latin models are left out of the build). The card list offers a printing once two readings in a row agree: the one with the set code and collector number read when its name was read too, else the card named (in the set read, else its default printing), else the one with that code and number. A name may be read with one character in five wrong, three at most. Nothing is added until the user presses Add; "Other printings" changes the printing, "Not this card" looks again. The card goes to Unfiled with the session's finish, condition and language. The camera is asked for only on a button press | user 2027-01-01 (the libraries, mtg-i1y.114) and 2026-11-30 (the approach, mtg-i1y.49); where Scan is reached from, two agreeing readings, the misreading allowance and Unfiled until tracer P4 are the agent's |
 
 ## Proposed (not approved)
 
@@ -247,18 +248,23 @@ Resend is called over plain `fetch`, so it needs no package. esbuild (bundles Co
 | ~~supabase (CLI)~~ | ~~3.1.0~~ | Removed 2026-12-03: backend is Convex (decision mtg-i1y.68) |
 | eas-cli | 27.10.0 | Cloud iOS/Android builds (EAS Build, a service). Run pinned with `pnpm --filter @mtg/mobile eas`, not installed in the workspace, so the hosted web build does not carry it |
 
-**Later slices (approve now or when we reach them)**
+**Scanning (approved 2027-01-01, checked on npm that day; decision mtg-i1y.114)**
+
+| Package | Version | Why |
+|---|---|---|
+| react-native-vision-camera | 5.2.5 | The camera in the scan screen |
+| react-native-vision-camera-worklets | 5.2.5 | Runs the text reader on camera frames |
+| react-native-nitro-modules | 0.37.2 | Required by VisionCamera 5 |
+| react-native-nitro-image | 0.15.2 | Required by VisionCamera 5 |
+| react-native-vision-camera-ocr-plus | 2.1.2 | ML Kit on-device text recognition (maintained fork; 31 releases since 2025-10) |
+| react-native-worklets | 0.13.0 | Required by the frame reader; the version Expo SDK 58 pins |
+
+**Later slices (approve when we reach them)**
 
 | Package | Version | Slice |
 |---|---|---|
 | react-native-reanimated | 4.7.1 | Binder page turn, drag |
-| react-native-worklets | 0.13.0 | Reanimated 4 and camera frame processors |
 | react-native-gesture-handler | 3.3.0 | Drag cards, page turn |
-| react-native-vision-camera | 5.2.4 | Continuous scanning |
-| react-native-vision-camera-worklets | 5.2.4 | Frame processors |
-| react-native-nitro-modules | 0.37.2 | Required by VisionCamera 5 |
-| react-native-nitro-image | 0.15.2 | Required by VisionCamera 5 |
-| react-native-vision-camera-ocr-plus | 2.1.2 | ML Kit on-device text recognition (maintained fork; 31 releases since 2025-10) |
 
 Not proposed: an ORM (plain SQL behind our storage port first), a state library (local SQLite is the source of truth; React hooks over it), a UI kit (the Night Vault design is custom).
 

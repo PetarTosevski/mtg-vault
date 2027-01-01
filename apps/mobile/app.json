@@ -6,7 +6,8 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "android": {
-      "package": "com.dualityheart.blacklotus"
+      "package": "com.dualityheart.blacklotus",
+      "permissions": ["android.permission.CAMERA"]
     },
     "web": {
       "bundler": "metro",
@@ -17,6 +18,13 @@
         "expo-router",
         {
           "asyncRoutes": false
+        }
+      ],
+      [
+        "react-native-vision-camera-ocr-plus",
+        {
+          "disableTranslate": true,
+          "disableNonLatinTextRecognition": true
         }
       ]
     ],

@@ -28,6 +28,7 @@ import {
   NewDeckScreen,
   NewPlaceScreen,
 } from "../screens/PlacesScreens.tsx";
+import { ScanScreen } from "../screens/scan/ScanScreen.tsx";
 import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import { ForSaleScreen, LentScreen, TradePileScreen } from "../screens/trade/MarkedScreens.tsx";
 import { fetchDeck } from "../fetch-deck.ts";
@@ -54,6 +55,7 @@ const routes = {
   _layout: Shell,
   index: HomeScreen,
   add: AddScreen,
+  scan: ScanScreen,
   cards: CardsScreen,
   wishlist: WishlistScreen,
   "trade-pile": TradePileScreen,

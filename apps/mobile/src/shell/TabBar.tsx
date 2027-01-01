@@ -17,12 +17,12 @@ const TABS = [
 function tabOf(path: string): string {
   if (/^\/(binders?|box)(\/|$)/.test(path)) return "/binders";
   if (/^\/(build|deck)(\/|$)/.test(path)) return "/build";
-  if (path === "/import") return "/add";
+  if (path === "/import" || path === "/scan") return "/add";
   if (/^\/(cards|wishlist|trade-pile|lent|for-sale)$/.test(path)) return "/";
   return path;
 }
 
-/** The phone's main navigation. The middle button adds cards; scanning joins it later. */
+/** The phone's main navigation. The middle button adds cards; scanning starts from there. */
 export function TabBar({ path }: { path: string }) {
   const { bottom } = useSafeAreaInsets();
   const current = tabOf(path);

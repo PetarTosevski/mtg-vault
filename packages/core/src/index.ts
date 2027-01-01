@@ -77,6 +77,7 @@ export {
   type TakeApartChoice,
 } from "./take-apart.ts";
 export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
+export { matchScan, readScan, type ScanReading } from "./scan.ts";
 export { landGroup, landKindName, type LandFacts } from "./land-kinds.ts";
 export {
   isToken,

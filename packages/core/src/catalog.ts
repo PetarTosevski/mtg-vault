@@ -10,6 +10,7 @@ import type {
 } from "@mtg/protocol";
 import type { CardQuery, SearchedCard } from "./card-query.ts";
 import type { CardCatalog } from "./ports.ts";
+import { misreads, misreadsAllowed, readSpelling } from "./read-name.ts";
 
 /** How many cards a search returns at most: enough to scroll, few enough to draw at once. */
 export const SEARCH_LIMIT = 50;
@@ -22,6 +23,31 @@ const spelled = (name: string) =>
     .toLowerCase()
     .replaceAll("’", "'")
     .replace(/\s*\/{1,2}\s*/g, FACES);
+
+/** Which letters and digits a spelling has: a bit for each letter, six bits shared by the digits. */
+function lettersOf(spelling: string): number {
+  let bits = 0;
+  for (let at = 0; at < spelling.length; at++) {
+    const code = spelling.charCodeAt(at);
+    if (code !== 32) bits |= 1 << (code >= 97 ? code - 97 : 26 + (code % 6));
+  }
+  return bits;
+}
+
+/** How many bits of a 32-bit number are set. */
+function bitsSet(bits: number): number {
+  let n = bits - ((bits >>> 1) & 0x55555555);
+  n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
+  return (((n + (n >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+interface ReadIndex {
+  readonly exact: ReadonlyMap<string, number>;
+  readonly byLength: ReadonlyMap<
+    number,
+    readonly (readonly [spelling: string, card: number, letters: number])[]
+  >;
+}
 
 /** A card list with what a search asks about each card: from version 6 on (rule 7). */
 const hasText = (file: CatalogFile): file is Extract<CatalogFile, { schemaVersion: 6 | 7 | 8 }> =>
@@ -42,6 +68,8 @@ export class MemoryCatalog implements CardCatalog {
   readonly #byOracle = new Map<OracleId, number>();
   /** Built on the first `findByName`: only an import needs it. */
   #byName: ReadonlyMap<string, number> | null = null;
+  /** Built on the first `findByNameRead`: only scanning needs it. */
+  #asRead: ReadIndex | null = null;
   /** Built on the first `combosAmong`: only a Commander deck's screen needs it. */
   #combosByCard: ReadonlyMap<OracleId, readonly TwoCardCombo[]> | "none" | null = null;
 
@@ -133,6 +161,50 @@ export class MemoryCatalog implements CardCatalog {
     for (const { name, card } of inOrder) add(name, card);
     for (const { name, card } of inOrder) add(name.split(FACES)[0]!, card);
     return index;
+  }
+
+  findByNameRead(name: string): Promise<CardPrinting | undefined> {
+    const names = (this.#asRead ??= this.#readIndex());
+    const seen = readSpelling(name);
+    const exact = names.exact.get(seen);
+    if (exact !== undefined || seen === "") return Promise.resolve(this.#default(exact));
+    const letters = lettersOf(seen);
+    let best: { card: number; wrong: number; tied: boolean } | null = null;
+    // A name more characters longer or shorter than may be wrong is never the one.
+    for (let length = seen.length - 3; length <= seen.length + 3; length++) {
+      for (const [spelling, card, has] of names.byLength.get(length) ?? []) {
+        const limit = Math.min(misreadsAllowed(length), best?.wrong ?? 3);
+        // One wrong character changes which letters a name has by two at most: most names stop here.
+        if (bitsSet(letters ^ has) > 2 * limit) continue;
+        const wrong = misreads(seen, spelling, limit);
+        if (wrong > limit) continue;
+        if (best && wrong === best.wrong) best.tied ||= card !== best.card;
+        else best = { card, wrong, tied: false };
+      }
+    }
+    return Promise.resolve(this.#default(best?.tied ? undefined : best?.card));
+  }
+
+  /** A card as its default printing. */
+  #default(card: number | undefined): CardPrinting | undefined {
+    return card === undefined ? undefined : this.#printing(card, this.#file.cards[card]![2]);
+  }
+
+  /** Names as a camera reads them: each by its spelling, and all of one length together. */
+  #readIndex(): ReadIndex {
+    this.#byName ??= this.#namesIndex();
+    const exact = new Map<string, number>();
+    const byLength = new Map<number, [spelling: string, card: number, letters: number][]>();
+    // The names index lists a card before a token of its name: the first of a spelling stays.
+    for (const [name, card] of this.#byName) {
+      const spelling = readSpelling(name);
+      if (exact.has(spelling)) continue;
+      exact.set(spelling, card);
+      const same = byLength.get(spelling.length) ?? [];
+      byLength.set(spelling.length, same);
+      same.push([spelling, card, lettersOf(spelling)]);
+    }
+    return { exact, byLength };
   }
 
   printingsOf(oracleId: OracleId): Promise<CardPrinting[]> {
