@@ -83,12 +83,12 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    files: ["**/*.config.js"],
+    files: ["**/*.config.js", "apps/mobile/plugins/*.js"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { module: "writable", require: "readonly", __dirname: "readonly" },
     },
-    // Tool configs (Metro, Jest) are CommonJS by the tools' own convention.
+    // Tool configs (Metro, Jest) and Expo config plugins are CommonJS by the tools' own convention.
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {

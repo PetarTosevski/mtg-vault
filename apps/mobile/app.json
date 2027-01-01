@@ -21,6 +21,7 @@
           "asyncRoutes": false
         }
       ],
+      ["./plugins/min-android.js", { "minSdkVersion": 26 }],
       [
         "react-native-vision-camera-ocr-plus",
         {
