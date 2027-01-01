@@ -1,10 +1,12 @@
 import { CardRules } from "@mtg/protocol";
 import type { CardTag } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
+import { fixtureCombos } from "./fakes/fixtures.ts";
 import {
   againstTarget,
   bracketKindsOf,
   bracketLimit,
+  combosPlayed,
   estimateBracket,
   roleOf,
 } from "./deck-insight.ts";
@@ -100,5 +102,15 @@ describe("a card's role in a deck (tracer G5)", () => {
     expect(againstTarget(12, 10)).toBe("fine");
     expect(againstTarget(13, 10)).toBe("high");
     expect(againstTarget(0, null)).toBe("fine");
+  });
+});
+
+describe("the combos a deck can play (tracer C1)", () => {
+  it("counts a combo that needs a commander only when that card leads the deck", () => {
+    const [ringAndBolt, krenkoAndCounter] = fixtureCombos;
+    const krenko = krenkoAndCounter!.commander!;
+    expect(combosPlayed(fixtureCombos, [])).toEqual([ringAndBolt]);
+    expect(combosPlayed(fixtureCombos, [ringAndBolt!.cards[0]])).toEqual([ringAndBolt]);
+    expect(combosPlayed(fixtureCombos, [krenko])).toEqual([ringAndBolt, krenkoAndCounter]);
   });
 });

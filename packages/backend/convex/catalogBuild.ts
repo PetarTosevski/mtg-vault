@@ -12,13 +12,14 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
-import { readTagged, refreshCatalog } from "./lib/catalogRefresh";
+import { readCombos, readTagged, refreshCatalog } from "./lib/catalogRefresh";
 import type { Published } from "./lib/catalogRefresh";
 import { priceRecordDeps, recordPrices } from "./lib/priceRecord";
+import { SPELLBOOK_BULK_URL, readTwoCardCombos } from "./lib/spellbookCombos";
 import { testMode } from "./lib/testMode";
 
-/** Scryfall asks API clients to name themselves (S3). */
-const SCRYFALL_HEADERS = {
+/** Scryfall and Commander Spellbook ask API clients to name themselves (S3). */
+const HEADERS = {
   "User-Agent": "MTGVault/0.1 (+https://vault.dualityheart.com)",
   Accept: "application/json",
 };
@@ -26,28 +27,48 @@ const SCRYFALL_HEADERS = {
 const TAG_PAGE_PAUSE_MS = 100;
 
 async function get(url: string): Promise<Response> {
-  const res = await fetch(url, { headers: SCRYFALL_HEADERS });
-  if (!res.ok) throw new Error(`Scryfall answered ${res.status} for ${url}.`);
+  const res = await fetch(url, { headers: HEADERS });
+  if (!res.ok) throw new Error(`The server answered ${res.status} for ${url}.`);
   return res;
+}
+
+/** The text of a byte stream, as it arrives; `gzipped` when the bytes still are. */
+async function* textOf(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  gzipped: boolean,
+): AsyncIterable<string> {
+  const bytes = gzipped ? body.pipeThrough(new DecompressionStream("gzip")) : body;
+  const reader = bytes.pipeThrough(new TextDecoderStream()).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    yield value;
+  }
 }
 
 /** The lines of a gzipped text stream, as they arrive. */
 async function* gunzippedLines(
   body: ReadableStream<Uint8Array<ArrayBuffer>>,
 ): AsyncIterable<string> {
-  const reader = body
-    .pipeThrough(new DecompressionStream("gzip"))
-    .pipeThrough(new TextDecoderStream())
-    .getReader();
   let rest = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const lines = (rest + value).split("\n");
+  for await (const text of textOf(body, true)) {
+    const lines = (rest + text).split("\n");
     rest = lines.pop() ?? "";
     yield* lines;
   }
   if (rest !== "") yield rest;
+}
+
+/**
+ * Commander Spellbook's bulk file as text. It is served as JSON with a gzip
+ * content encoding (checked 2027-01-01), which `fetch` undoes itself; were it
+ * ever served as a plain gzip file, it is unzipped here.
+ */
+async function* spellbookFile(): AsyncIterable<string> {
+  const res = await get(SPELLBOOK_BULK_URL);
+  if (!res.body) return;
+  const decoded = /gzip/i.test(res.headers.get("content-encoding") ?? "");
+  yield* textOf(res.body, !decoded);
 }
 
 async function gzip(text: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -109,6 +130,7 @@ function refreshFromScryfall(ctx: ActionCtx): Promise<string> {
         await new Promise((resolve) => setTimeout(resolve, TAG_PAGE_PAUSE_MS));
         return (await get(url)).json();
       }),
+    combos: () => readCombos(() => readTwoCardCombos(spellbookFile())),
     hash: async (text: string): Promise<string> => (await sha256(text)).slice(0, 16),
     latest: async (): Promise<Published | null> => ctx.runQuery(internal.catalog.latest, {}),
     publish: (file: CatalogFile, updatedAt: string): Promise<void> => publish(ctx, file, updatedAt),

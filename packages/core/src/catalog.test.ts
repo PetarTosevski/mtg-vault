@@ -55,7 +55,7 @@ describe("MemoryCatalog", () => {
   });
 
   it("still reads a version 5 list, which has nothing a search asks beyond its facts (rule 7)", async () => {
-    const { cards, ...rest } = catalogFileOf([priced]);
+    const { cards, ...rest } = catalogFileOf([priced], "fixture", {}, null);
     const rows = cards.map((row) => row.slice(0, 5));
     const old = CatalogFile.parse({ ...rest, schemaVersion: 5, cards: rows });
     const catalog = new MemoryCatalog(old);
@@ -67,6 +67,19 @@ describe("MemoryCatalog", () => {
       colours: "",
       text: "",
     });
+  });
+
+  it("does not say which cards combine from a list without combos (rule 7)", async () => {
+    const { combos, ...rest } = catalogFileOf([priced]);
+    expect(combos).toBeDefined();
+    const old = CatalogFile.parse({ ...rest, schemaVersion: 7 });
+    expect(await new MemoryCatalog(old).combosAmong([priced.oracleId])).toBeUndefined();
+    // Nor from a list built on a day Commander Spellbook's file could not be read.
+    const without = catalogFileOf([priced], "fixture", {}, null);
+    expect(await new MemoryCatalog(without).combosAmong([priced.oracleId])).toBeUndefined();
+    expect(await new MemoryCatalog(catalogFileOf([priced])).combosAmong([priced.oracleId])).toEqual(
+      [],
+    );
   });
 
   it("gives a version 3 list's printings their prices, dated when Scryfall took them", async () => {

@@ -1,4 +1,4 @@
-import { CardPrinting, CardRules, CardText } from "@mtg/protocol";
+import { CardPrinting, CardRules, CardText, TwoCardCombo } from "@mtg/protocol";
 import type { PriceSnapshot } from "@mtg/protocol";
 
 /** When the fixture prices were taken. */
@@ -196,3 +196,21 @@ export const fixtureTexts: ReadonlyMap<string, CardText> = new Map(
     },
   }).map(([oracleId, text]) => [oracleId, CardText.parse(text)]),
 );
+
+/**
+ * Made-up two-card combos of the fixture cards (tracer C1): Sol Ring with
+ * Lightning Bolt, and Krenko with Counterspell only when Krenko leads the deck.
+ */
+export const fixtureCombos: readonly TwoCardCombo[] = [
+  {
+    id: "fixture-1",
+    cards: ["6ad8011d-3471-4369-9d68-b264cc027487", "4457ed35-7c10-48c8-9776-456485fdf070"],
+    results: ["Infinite colorless mana", "Infinite damage"],
+  },
+  {
+    id: "fixture-2",
+    cards: ["68418069-f615-40ef-ae0d-764192acae00", "cc187110-1148-4090-bbb8-e205694a39f5"],
+    commander: "68418069-f615-40ef-ae0d-764192acae00",
+    results: ["Infinite creature tokens"],
+  },
+].map((combo) => TwoCardCombo.parse(combo));

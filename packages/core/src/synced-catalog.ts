@@ -1,5 +1,12 @@
 import { CatalogFile } from "@mtg/protocol";
-import type { CardPrinting, CardRules, CardText, OracleId, PrintingId } from "@mtg/protocol";
+import type {
+  CardPrinting,
+  CardRules,
+  CardText,
+  OracleId,
+  PrintingId,
+  TwoCardCombo,
+} from "@mtg/protocol";
 import type { CardQuery, SearchedCard } from "./card-query.ts";
 import { MemoryCatalog } from "./catalog.ts";
 import type { CardCatalog, CatalogCache, CatalogSource } from "./ports.ts";
@@ -109,6 +116,10 @@ export class SyncedCatalog implements CardCatalog {
 
   textOf(id: PrintingId): Promise<CardText | undefined> {
     return this.#catalog.textOf(id);
+  }
+
+  combosAmong(cards: readonly OracleId[]): Promise<TwoCardCombo[] | undefined> {
+    return this.#catalog.combosAmong(cards);
   }
 
   #use(catalog: MemoryCatalog): void {

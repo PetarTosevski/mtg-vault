@@ -333,6 +333,7 @@ export function ListDeckView(props: DeckBodyProps) {
         { label: "to get", value: missing, wanted: missing > 0 },
       ]}
       played={[...commanders, ...signature, ...cards].map((card) => card.rules)}
+      leaders={commanders.map((card) => card.rules)}
       notices={
         <>
           <ErrorText>{error}</ErrorText>

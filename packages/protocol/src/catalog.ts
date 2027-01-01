@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CardRules, CardText, FormatLegalities } from "./card-rules.ts";
 import { Rarity } from "./card.ts";
+import { TwoCardCombo } from "./combo.ts";
 import { OracleId, PrintingId } from "./ids.ts";
 import { PriceColumns } from "./price.ts";
 
@@ -10,9 +11,10 @@ import { PriceColumns } from "./price.ts";
  * 38.5k cards and 111k printings with deck-building facts, measured 2026-12-13;
  * 5.9 MB with prices, measured 2026-12-15; legality in every format added
  * 65 kB, measured 2026-12-24; 8.1 MB with rules text, costs, colours and
- * numbers, measured 2026-12-28). Built by the
- * backend from Scryfall's bulk data; cached on devices, so it carries
- * `schemaVersion` (rule 7) and readers parse it like any boundary input.
+ * numbers, measured 2026-12-28; 4,092 two-card combos added 159 kB, measured
+ * 2027-01-01). Built by the backend from Scryfall's bulk data and Commander
+ * Spellbook's combos; cached on devices, so it carries `schemaVersion` (rule
+ * 7) and readers parse it like any boundary input.
  */
 
 /** One printing: id, set code, collector number, rarity, release date. */
@@ -103,7 +105,7 @@ const CatalogCardRowV6 = z
   .refine(([, , chosen, printings]) => chosen < printings.length, defaultIsListed);
 
 /** The version the build writes. A server whose newest list is older builds a new one. */
-export const CATALOG_SCHEMA_VERSION = 7;
+export const CATALOG_SCHEMA_VERSION = 8;
 
 const CatalogFileV1 = z.strictObject({
   schemaVersion: z.literal(1),
@@ -149,19 +151,27 @@ const CatalogFileV6 = z.strictObject({
  * Version 7 has version 6's shape; its facts also say which cards are Game
  * Changers and what a card does in a deck (tracer G4).
  */
-export const CatalogFileV7 = z.strictObject({
+const CatalogFileV7 = z.strictObject({
+  ...CatalogFileV6.shape,
+  schemaVersion: z.literal(7),
+});
+
+/** Version 8 also has the two-card combos (tracer C1). */
+export const CatalogFileV8 = z.strictObject({
   ...CatalogFileV6.shape,
   schemaVersion: z.literal(CATALOG_SCHEMA_VERSION),
+  /** By Commander Spellbook's id; missing when its file could not be read that day. */
+  combos: z.array(TwoCardCombo).optional(),
 });
-export type CatalogFileV7 = z.infer<typeof CatalogFileV7>;
+export type CatalogFileV8 = z.infer<typeof CatalogFileV8>;
 
 /**
  * Any card list a device may hold or be served (rule 7). Version 1 has no
  * deck-building facts, version 2 no prices and version 3 legality only in
  * Commander, version 4 does not know companions and version 5 has nothing a
- * search asks beyond those facts, and version 6 knows neither Game Changers
- * nor what a card does in a deck; each can go once no device still has one
- * cached.
+ * search asks beyond those facts, version 6 knows neither Game Changers
+ * nor what a card does in a deck, and version 7 has no combos; each can go
+ * once no device still has one cached.
  */
 export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV1,
@@ -171,5 +181,6 @@ export const CatalogFile = z.discriminatedUnion("schemaVersion", [
   CatalogFileV5,
   CatalogFileV6,
   CatalogFileV7,
+  CatalogFileV8,
 ]);
 export type CatalogFile = z.infer<typeof CatalogFile>;

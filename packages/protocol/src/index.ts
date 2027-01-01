@@ -23,11 +23,12 @@ export {
   CatalogCardRowV3,
   CatalogCardRowV4,
   CatalogFile,
-  CatalogFileV7,
+  CatalogFileV8,
   CatalogPrintingRow,
   CatalogPrintingRowV3,
   rowRules,
 } from "./catalog.ts";
+export { SpellbookVariant, TwoCardCombo, spellbookComboUrl } from "./combo.ts";
 export { ArchidektDeck, ArchidektDeckId } from "./archidekt.ts";
 export { ManaBoxDeck, ManaBoxDeckId } from "./manabox.ts";
 export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck, ScryfallSearchPage } from "./scryfall.ts";

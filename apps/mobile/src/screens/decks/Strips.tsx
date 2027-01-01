@@ -12,19 +12,22 @@ import {
   typeGroupOf,
 } from "@mtg/core";
 import type { BracketKind, DeckRole, DeckSign, DeckState, TypeGroup, Vault } from "@mtg/core";
+import { spellbookComboUrl } from "@mtg/protocol";
 import type { Bracket, CardRules, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, manaColors } from "../../theme.ts";
 import { Button, Muted, Row } from "../places/ui.tsx";
 import { Signs } from "./signs.tsx";
+import type { ComboLine } from "./use-deck-combos.ts";
 
 /*
  * The deck as the builder shows it (tracers G2, G4 and G5; canvas "Deck
  * builder v2 (Grimoire)"): each card a thin strip with its mana value, name
  * and a way out of the deck; the strips as one list, by role or by type; and
  * for a Commander deck its estimated bracket, with tiles that count the kinds
- * of card the brackets limit and point them out in the list. A strip shows no
+ * of card the brackets limit and point them out in the list, and one for its
+ * two-card combos, which opens a list of them (tracer C1). A strip shows no
  * art: a card's picture is only ever shown whole (S3).
  */
 
@@ -125,13 +128,17 @@ function whyOf(because: readonly BracketKind[], counts: Readonly<Record<BracketK
 export function BracketCheck(props: {
   deck: DeckState;
   played: readonly (CardRules | undefined)[];
+  /** Its two-card combos; "unknown" while the card list does not say, null while looking. */
+  combos: readonly ComboLine[] | "unknown" | null;
   lit: BracketKind | null;
   onLight: (kind: BracketKind | null) => void;
   /** With the buttons that set the bracket to aim for. */
   aiming: boolean;
   attempt: (work: (v: Vault) => Promise<void>) => Promise<void>;
 }) {
-  const { deck, lit } = props;
+  const { deck, lit, combos } = props;
+  const [listed, setListed] = useState(false);
+  const known = combos !== null && combos !== "unknown";
   const { bracket, because, counts } = estimateBracket(props.played);
   const target = deck.bracket;
   const above = target !== null && bracket > target;
@@ -189,13 +196,73 @@ export function BracketCheck(props: {
             </Pressable>
           );
         })}
-        {/* A label for now: what counts as a combo is still to be decided (mtg-i1y.107). */}
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>2-card combos</Text>
-          <Text style={styles.tileLabel}>Not counted yet</Text>
-        </View>
+        {known ? (
+          <Pressable
+            role="button"
+            accessibilityLabel={`2-card combos: ${combos.length}`}
+            aria-expanded={listed}
+            accessibilityState={{ expanded: listed }}
+            onPress={() => setListed(!listed)}
+            style={[styles.tile, listed && styles.tileOn]}
+          >
+            <Text style={styles.tileLabel}>2-card combos</Text>
+            <Text style={styles.tileValue}>{combos.length}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.tile}>
+            <Text style={styles.tileLabel}>2-card combos</Text>
+            <Text style={styles.tileLabel}>{combos === null ? "Looking" : "Not known yet"}</Text>
+          </View>
+        )}
       </View>
       <Muted>Press a tile to point those cards out in the list.</Muted>
+      {known && listed ? <ComboList combos={combos} /> : null}
+      {known ? (
+        <WebLink
+          label="Combos from Commander Spellbook"
+          name="Combos from Commander Spellbook: open its website"
+          url="https://commanderspellbook.com/"
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** A link that leaves the app for a website. */
+function WebLink(props: { label: string; name: string; url: string }) {
+  return (
+    <Pressable
+      role="link"
+      accessibilityLabel={props.name}
+      onPress={() => void Linking.openURL(props.url)}
+      style={styles.webLink}
+    >
+      <Text style={styles.webLinkText}>{props.label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * The deck's two-card combos (decision mtg-i1y.111): each pair with what it
+ * produces, as Commander Spellbook words it, and its page there.
+ */
+function ComboList({ combos }: { combos: readonly ComboLine[] }) {
+  if (combos.length === 0) return <Muted>No two cards in this deck are a known combo.</Muted>;
+  return (
+    <View role="list" aria-label="2-card combos in the deck" style={styles.combos}>
+      {combos.map(({ id, names: [first, second], results }) => (
+        <View key={id} role="listitem" style={styles.combo}>
+          <Text style={styles.name}>{`${first} + ${second}`}</Text>
+          {results.length > 0 ? (
+            <Text style={styles.comboResults}>{results.join(", ")}</Text>
+          ) : null}
+          <WebLink
+            label="See how it works"
+            name={`How ${first} and ${second} combine, on Commander Spellbook`}
+            url={spellbookComboUrl(id)}
+          />
+        </View>
+      ))}
     </View>
   );
 }
@@ -414,6 +481,24 @@ const styles = StyleSheet.create({
   tileOn: { borderColor: GOLD, backgroundColor: "#2A2213" },
   tileLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.muted },
   tileValue: { fontFamily: fonts.display, fontSize: 16, color: colors.text },
+  combos: { gap: 6 },
+  combo: {
+    gap: 2,
+    paddingTop: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  comboResults: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  webLink: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  webLinkText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    color: colors.accent,
+    textDecorationLine: "underline",
+  },
   list: { gap: 10 },
   group: { gap: 4 },
   groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },

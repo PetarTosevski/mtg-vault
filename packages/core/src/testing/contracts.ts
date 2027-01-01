@@ -14,7 +14,7 @@ import type {
 import { readCardQuery } from "../card-query.ts";
 import { catalogFileOf } from "../fakes/fakes.ts";
 import type { RecordedPrices } from "../fakes/fakes.ts";
-import { fixturePrintings, fixtureRules, fixtureTexts } from "../fakes/fixtures.ts";
+import { fixtureCombos, fixturePrintings, fixtureRules, fixtureTexts } from "../fakes/fixtures.ts";
 
 function copyAdded(n: number): VaultEvent {
   const id = (k: number) => `00000000-0000-4000-8000-${k.toString(16).padStart(12, "0")}`;
@@ -207,6 +207,30 @@ export function describeCardCatalogContract(
       expect(
         await catalog.textOf("ffffffff-ffff-4fff-bfff-ffffffffffff" as PrintingId),
       ).toBeUndefined();
+    });
+
+    it("says which two-card combos a set of cards holds, by id", async () => {
+      const catalog = await create(fixturePrintings);
+      const [ringAndBolt, krenkoAndCounter] = fixtureCombos;
+      if (!ringAndBolt || !krenkoAndCounter) throw new Error("fixture combos changed");
+      const all = [...ringAndBolt.cards, ...krenkoAndCounter.cards];
+      expect(await catalog.combosAmong(all)).toEqual([ringAndBolt, krenkoAndCounter]);
+      // Both cards, however often they are named; one of the two is no combo.
+      expect(await catalog.combosAmong([...ringAndBolt.cards, ...ringAndBolt.cards])).toEqual([
+        ringAndBolt,
+      ]);
+      expect(await catalog.combosAmong([ringAndBolt.cards[0], krenkoAndCounter.cards[1]])).toEqual(
+        [],
+      );
+      expect(await catalog.combosAmong([])).toEqual([]);
+    });
+
+    it("returns fresh combos each time (rule 6)", async () => {
+      const catalog = await create(fixturePrintings);
+      const cards = fixtureCombos[0]!.cards;
+      const [found] = (await catalog.combosAmong(cards)) ?? [];
+      found?.results.push("changed");
+      expect(await catalog.combosAmong(cards)).toEqual([fixtureCombos[0]]);
     });
 
     it("returns nothing for a blank query", async () => {

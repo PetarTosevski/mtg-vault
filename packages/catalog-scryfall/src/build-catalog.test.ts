@@ -1,4 +1,4 @@
-import { CatalogFileV7 } from "@mtg/protocol";
+import { CatalogFileV8 } from "@mtg/protocol";
 import type { CardTag } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import { buildCatalog as buildAt } from "./index.ts";
@@ -138,7 +138,7 @@ describe("buildCatalog", () => {
       ),
     );
     expect(invalid).toBe(0);
-    expect(CatalogFileV7.omit({ version: true }).parse(catalog)).toEqual(catalog);
+    expect(CatalogFileV8.omit({ version: true }).parse(catalog)).toEqual(catalog);
     expect(catalog.pricesAt).toBe(PRICES_AT);
     expect(catalog.cards).toHaveLength(1);
     const [oracleId, name, , printings] = catalog.cards[0]!;

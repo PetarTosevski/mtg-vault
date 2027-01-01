@@ -242,6 +242,7 @@ function BuiltDeckView(props: DeckBodyProps) {
         { label: sideOf(deck.format).place, value: all.side.length },
       ]}
       played={played.map((card) => card.rules)}
+      leaders={all.commander.map((card) => card.rules)}
       notices={
         <>
           <ErrorText>{error}</ErrorText>

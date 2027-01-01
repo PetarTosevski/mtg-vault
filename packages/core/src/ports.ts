@@ -6,6 +6,7 @@ import type {
   OracleId,
   PriceDay,
   PrintingId,
+  TwoCardCombo,
   ValueDay,
   VaultEvent,
 } from "@mtg/protocol";
@@ -57,6 +58,12 @@ export interface CardCatalog {
    * device still has a card list without it.
    */
   textOf(id: PrintingId): Promise<CardText | undefined>;
+  /**
+   * The two-card combos both of whose cards are among `cards`, by id (tracer
+   * C1, decision mtg-i1y.111). Undefined while the device's card list does
+   * not say which cards combine.
+   */
+  combosAmong(cards: readonly OracleId[]): Promise<TwoCardCombo[] | undefined>;
 }
 
 /**

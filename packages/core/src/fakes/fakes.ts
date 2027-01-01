@@ -1,6 +1,6 @@
 import {
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV7,
+  CatalogFileV8,
   VaultEvent,
   columnsOf,
   rowRules,
@@ -12,13 +12,14 @@ import type {
   EventId,
   PriceDay,
   PrintingId,
+  TwoCardCombo,
   ValueDay,
 } from "@mtg/protocol";
 import { MemoryCatalog } from "../catalog.ts";
 import { emptyCollection, replay } from "../collection.ts";
 import { VaultError } from "../errors.ts";
 import type { CollectionState } from "../collection.ts";
-import { FIXTURE_PRICES_AT, fixtureRules, fixtureTexts } from "./fixtures.ts";
+import { FIXTURE_PRICES_AT, fixtureCombos, fixtureRules, fixtureTexts } from "./fixtures.ts";
 import type {
   Clock,
   DeviceCopy,
@@ -114,8 +115,13 @@ export class InMemoryEventStore implements EventStore, SyncLog, DeviceCopy {
  * default; its printings are listed newest first.
  */
 export class FixtureCatalog extends MemoryCatalog {
-  constructor(printings: readonly CardPrinting[], version = "fixture", made: MadeFacts = {}) {
-    super(catalogFileOf(printings, version, made));
+  constructor(
+    printings: readonly CardPrinting[],
+    version = "fixture",
+    made: MadeFacts = {},
+    combos: readonly TwoCardCombo[] | null = fixtureCombos,
+  ) {
+    super(catalogFileOf(printings, version, made, combos));
   }
 }
 
@@ -140,13 +146,15 @@ const PLAIN_TEXT = { manaCost: "{1}", colours: "", text: "" };
  * A catalog file from printings (tests and the local test backend), with the
  * fixture cards' deck-building facts and what a search asks about them (other
  * cards are plain artifacts) and the printings' prices, all as of
- * `FIXTURE_PRICES_AT`.
+ * `FIXTURE_PRICES_AT`, and with the fixture combos unless given others
+ * (null for a list that does not say which cards combine).
  */
 export function catalogFileOf(
   printings: readonly CardPrinting[],
   version = "fixture",
   made: MadeFacts = {},
-): CatalogFileV7 {
+  combos: readonly TwoCardCombo[] | null = fixtureCombos,
+): CatalogFileV8 {
   const rulesOf = (oracleId: string) => {
     const found = fixtureRules.find((rules) => rules.oracleId === oracleId);
     if (found) return rowRules(found);
@@ -168,10 +176,11 @@ export function catalogFileOf(
   for (const printing of printings) {
     cards.set(printing.oracleId, [...(cards.get(printing.oracleId) ?? []), printing]);
   }
-  return CatalogFileV7.parse({
+  return CatalogFileV8.parse({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     version,
     pricesAt: FIXTURE_PRICES_AT,
+    ...(combos === null ? {} : { combos }),
     cards: [...cards.values()]
       .sort((a, b) => a[0]!.name.localeCompare(b[0]!.name))
       .map((list) => {

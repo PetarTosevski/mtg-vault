@@ -5,6 +5,7 @@ import {
   ScryfallBulkIndex,
   ScryfallCard,
   legalityIn,
+  spellbookComboUrl,
   writeLegalities,
 } from "./index.ts";
 
@@ -151,6 +152,27 @@ describe("CatalogFile", () => {
     expect(CatalogFile.parse(listOf({}))).toEqual(listOf({}));
     for (const bad of [{ gameChanger: false }, { tags: [] }, { tags: ["wincon"] }])
       expect(CatalogFile.safeParse(listOf(bad)).success).toBe(false);
+  });
+
+  it("parses a version 8 list, with the two-card combos or without them", () => {
+    const listOf = (more: object) => ({
+      schemaVersion: 8,
+      version: "abc",
+      pricesAt: "2026-12-14T22:06:57.193+00:00",
+      cards: [],
+      ...more,
+    });
+    const [a, b] = [file.cards[0]![0], "46ca0b66-a000-4483-b916-f5b89e710244"];
+    const combo = { id: "1-2", cards: [a, b], results: ["Infinite mana"] };
+    for (const good of [{}, { combos: [] }, { combos: [combo, { ...combo, commander: b }] }])
+      expect(CatalogFile.parse(listOf(good))).toEqual(listOf(good));
+    for (const bad of [{ ...combo, cards: [a] }, { ...combo, cards: ["Sol Ring", b] }, { id: "" }])
+      expect(CatalogFile.safeParse(listOf({ combos: [bad] })).success).toBe(false);
+    // A version 7 list has none.
+    expect(CatalogFile.safeParse({ ...listOf({ combos: [] }), schemaVersion: 7 }).success).toBe(
+      false,
+    );
+    expect(spellbookComboUrl("1-2")).toBe("https://commanderspellbook.com/combo/1-2/");
   });
 
   it("writes and reads a card's legality in each format", () => {

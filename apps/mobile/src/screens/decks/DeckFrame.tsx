@@ -10,6 +10,7 @@ import { Button, Heading, Muted, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES } from "./formats.ts";
 import { BracketCheck, StripList } from "./Strips.tsx";
 import type { Inspect, Inspected, Strip } from "./Strips.tsx";
+import { useDeckCombos } from "./use-deck-combos.ts";
 import { useDeckSummary } from "./use-deck-summary.ts";
 
 /** One of a deck's figures; `wanted` marks what is still to do. */
@@ -43,6 +44,8 @@ export function DeckFrame(props: {
   figures: readonly Figure[];
   /** Every card that is played, slots included; undefined for one the device has no facts on. */
   played: readonly (CardRules | undefined)[];
+  /** Its commanders, which are among `played`: some combos need a card to lead the deck. */
+  leaders: readonly (CardRules | undefined)[];
   /** What the user should know first: an error, cards not checked yet. */
   notices: ReactNode;
   cards: ReactNode;
@@ -78,6 +81,9 @@ export function DeckFrame(props: {
   const [opened, setOpened] = useState(false);
   const [lit, setLit] = useState<BracketKind | null>(null);
   const { colours, faces, counter } = useDeckSummary(deck);
+  // Only a Commander deck shows them, so only one looks them up.
+  const isCommander = deck.format === "commander";
+  const combos = useDeckCombos(isCommander ? props.played : [], isCommander ? props.leaders : []);
   const modes = (
     <Row>
       <Button
@@ -149,6 +155,7 @@ export function DeckFrame(props: {
           <BracketCheck
             deck={deck}
             played={props.played}
+            combos={combos}
             lit={lit}
             onLight={setLit}
             aiming={whole}

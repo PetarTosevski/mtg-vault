@@ -1,7 +1,12 @@
-import { CATALOG_SCHEMA_VERSION, CatalogFile, POOL_FORMATS } from "@mtg/protocol";
+import { CATALOG_SCHEMA_VERSION, CatalogFile, POOL_FORMATS, TwoCardCombo } from "@mtg/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import { MAX_INVALID_LINES, readTagged, refreshCatalog } from "../convex/lib/catalogRefresh";
+import {
+  MAX_INVALID_LINES,
+  readCombos,
+  readTagged,
+  refreshCatalog,
+} from "../convex/lib/catalogRefresh";
 import type { Published, RefreshDeps } from "../convex/lib/catalogRefresh";
 import { makeTest, signedInAs } from "./setup";
 
@@ -39,6 +44,8 @@ const index = (updatedAt: string) => ({
   ],
 });
 
+const combo = { id: "1-2", cards: [uuid(1), uuid(2)], results: ["Infinite mana"] };
+
 /** A refresh against a fake Scryfall and store, recording what it published. */
 function fakes(lines: string[], published: Published | null) {
   const calls = { published: [] as CatalogFile[], checked: [] as string[], priced: [] as string[] };
@@ -48,6 +55,7 @@ function fakes(lines: string[], published: Published | null) {
       for (const line of lines) yield await Promise.resolve(line);
     },
     tagged: () => Promise.resolve({ ramp: new Set([uuid(1)]) }),
+    combos: () => Promise.resolve([TwoCardCombo.parse(combo)]),
     hash: (text) => Promise.resolve(`v${text.length}`),
     latest: () => Promise.resolve(published),
     publish: (file) => {
@@ -116,6 +124,42 @@ describe("refreshCatalog", () => {
       "ramp",
     ]);
     expect(file.version).toMatch(/^v\d+$/);
+  });
+
+  it("ships Commander Spellbook's two-card combos with the cards (tracer C1)", async () => {
+    const { deps, calls } = fakes([scryfallCard(10)], null);
+    await refreshCatalog(deps);
+    const file = CatalogFile.parse(calls.published[0]);
+    expect(file.schemaVersion === CATALOG_SCHEMA_VERSION && file.combos).toEqual([combo]);
+  });
+
+  it("still publishes cards and prices when the combos could not be read, without combos", async () => {
+    const { deps, calls } = fakes([scryfallCard(10)], null);
+    const warned: string[] = [];
+    deps.combos = () =>
+      readCombos(
+        () => Promise.reject(new Error("503")),
+        (message) => warned.push(message),
+      );
+    expect(await refreshCatalog(deps)).toBe("published");
+    const file = CatalogFile.parse(calls.published[0]);
+    expect(file.cards).toHaveLength(1);
+    expect(file).not.toHaveProperty("combos");
+    expect(warned).toHaveLength(1);
+  });
+
+  it("publishes a new list when only the combos changed", async () => {
+    const first = fakes([scryfallCard(10)], null);
+    await refreshCatalog(first.deps);
+    const { deps, calls } = fakes([scryfallCard(10)], {
+      version: first.calls.published[0]!.version,
+      schemaVersion: CATALOG_SCHEMA_VERSION,
+      scryfallUpdatedAt: "older",
+    });
+    deps.combos = () =>
+      Promise.resolve([TwoCardCombo.parse(combo), TwoCardCombo.parse({ ...combo, id: "1-3" })]);
+    expect(await refreshCatalog(deps)).toBe("published");
+    expect(calls.published).toHaveLength(1);
   });
 
   it("keeps Scryfall's prices, dated when Scryfall updated its file", async () => {

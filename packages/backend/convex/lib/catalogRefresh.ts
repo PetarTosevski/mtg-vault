@@ -5,11 +5,11 @@
  */
 import { TAG_SEARCHES, buildCatalog } from "@mtg/catalog-scryfall";
 import type { Tagged } from "@mtg/catalog-scryfall";
-import type { CardTag } from "@mtg/protocol";
+import type { CardTag, TwoCardCombo } from "@mtg/protocol";
 import {
   CARD_TAGS,
   CATALOG_SCHEMA_VERSION,
-  CatalogFileV7,
+  CatalogFileV8,
   ScryfallBulkIndex,
   ScryfallSearchPage,
 } from "@mtg/protocol";
@@ -63,6 +63,23 @@ export async function readTagged(
   return tagged;
 }
 
+/**
+ * The day's two-card combos (tracer C1, decision mtg-i1y.111). When Commander
+ * Spellbook's file can't be read the card list goes out without them, with a
+ * warning, so its trouble does not cost the day's cards and prices.
+ */
+export async function readCombos(
+  read: () => Promise<TwoCardCombo[]>,
+  warn: (message: string) => void = console.warn,
+): Promise<TwoCardCombo[] | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    warn(`Commander Spellbook's combos could not be read, so none are known: ${String(error)}`);
+    return undefined;
+  }
+}
+
 export interface RefreshDeps {
   /** GET https://api.scryfall.com/bulk-data, as parsed JSON. */
   fetchIndex(): Promise<unknown>;
@@ -70,15 +87,17 @@ export interface RefreshDeps {
   lines(url: string): AsyncIterable<string>;
   /** What Scryfall's community tags say cards do in a deck: `readTagged`. */
   tagged(): Promise<Tagged>;
+  /** Commander Spellbook's exact two-card combos; undefined when they could not be read: `readCombos`. */
+  combos(): Promise<TwoCardCombo[] | undefined>;
   /** A short hash of `text`: the version of a card list. */
   hash(text: string): Promise<string>;
   latest(): Promise<Published | null>;
   /** Stores a new card list. */
-  publish(file: CatalogFileV7, scryfallUpdatedAt: string): Promise<void>;
+  publish(file: CatalogFileV8, scryfallUpdatedAt: string): Promise<void>;
   /** The newest card list is still current for this Scryfall file. */
   markChecked(scryfallUpdatedAt: string): Promise<void>;
   /** Records the day's prices of the printings someone owns or wishes for (tracer PH1). */
-  recordPrices(catalog: Pick<CatalogFileV7, "pricesAt" | "cards">): Promise<void>;
+  recordPrices(catalog: Pick<CatalogFileV8, "pricesAt" | "cards">): Promise<void>;
 }
 
 export type RefreshOutcome = "scryfall-unchanged" | "cards-unchanged" | "published";
@@ -106,13 +125,15 @@ export async function refreshCatalog(deps: RefreshDeps): Promise<RefreshOutcome>
     console.warn(
       `Rulebreaker commanders to add to the card rules: ${unknownRulebreakers.join(", ")}`,
     );
-  const version = await deps.hash(JSON.stringify(catalog.cards));
+  const combos = await deps.combos();
+  const version = await deps.hash(JSON.stringify([catalog.cards, combos ?? null]));
   // Also when the list is the same as yesterday's: a card someone has just added needs its first day.
   await deps.recordPrices(catalog);
   if (current && latest.version === version) {
     await deps.markChecked(bulk.updated_at);
     return "cards-unchanged";
   }
-  await deps.publish(CatalogFileV7.parse({ ...catalog, version }), bulk.updated_at);
+  const file = { ...catalog, version, ...(combos === undefined ? {} : { combos }) };
+  await deps.publish(CatalogFileV8.parse(file), bulk.updated_at);
   return "published";
 }

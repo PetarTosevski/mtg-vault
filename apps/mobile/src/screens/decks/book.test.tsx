@@ -1,7 +1,9 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { FixtureCatalog, fixturePrintings } from "@mtg/core/fakes";
+import type { Vault } from "@mtg/core";
 import { CardPrinting } from "@mtg/protocol";
 import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { Linking } from "react-native";
 import { go, renderApp, testDeps } from "../../testing/render-app.tsx";
 
 const [sol, bolt, counterspell, , krenko] = fixturePrintings;
@@ -184,8 +186,8 @@ describe("a Commander deck's bracket (tracer G4)", () => {
     expect(check.getByText("1 Game Changer")).toBeOnTheScreen();
     expect(check.getByRole("button", { name: "Fast mana: 1" })).toBeOnTheScreen();
     expect(check.getByRole("button", { name: "Tutors: 1" })).toBeOnTheScreen();
-    // A label for now.
-    expect(check.getByText("2-card combos")).toBeOnTheScreen();
+    // Sol Ring alone is no combo.
+    expect(await check.findByRole("button", { name: "2-card combos: 0" })).toBeOnTheScreen();
 
     // A tile points its cards out in the list, in words.
     expect(screen.queryByText("Game Changer")).toBeNull();
@@ -218,6 +220,78 @@ describe("a Commander deck's bracket (tracer G4)", () => {
     await go(user, "Open deck Burn");
     expect(await screen.findByRole("button", { name: "Build the deck" })).toBeSelected();
     expect(screen.queryByLabelText("Bracket check")).toBeNull();
+  });
+});
+
+describe("a Commander deck's two-card combos (tracer C1)", () => {
+  const seed = (leader: "krenko" | "none") => async (vault: Vault) => {
+    const deckId = await vault.createDeck("Goblins", "commander");
+    const main = { kind: "deck", deckId, part: "main" } as const;
+    const krenkoTo = leader === "krenko" ? ({ ...main, part: "commander" } as const) : main;
+    await vault.addCopy({ printingId: krenko!.id, attributes, to: krenkoTo });
+    for (const card of [sol!, bolt!, counterspell!])
+      await vault.addCopy({ printingId: card.id, attributes, to: main });
+  };
+
+  it("are counted, and listed with what they produce and credit to Commander Spellbook", async () => {
+    const user = userEvent.setup();
+    const opened: string[] = [];
+    jest.spyOn(Linking, "openURL").mockImplementation((url) => {
+      opened.push(url);
+      return Promise.resolve();
+    });
+    await renderApp({ seed: seed("krenko") });
+    await go(user, "Open deck Goblins");
+    const check = within(await screen.findByLabelText("Bracket check"));
+    // Sol Ring with Lightning Bolt, and Counterspell with Krenko as the commander.
+    const tile = await check.findByRole("button", { name: "2-card combos: 2" });
+    expect(tile).toBeCollapsed();
+    expect(screen.queryByLabelText("2-card combos in the deck")).toBeNull();
+
+    await user.press(tile);
+    expect(tile).toBeExpanded();
+    const list = within(screen.getByLabelText("2-card combos in the deck"));
+    expect(list.getAllByRole("link")).toHaveLength(2);
+    expect(list.getByText("Sol Ring + Lightning Bolt")).toBeOnTheScreen();
+    expect(list.getByText("Infinite colorless mana, Infinite damage")).toBeOnTheScreen();
+    expect(list.getByText("Krenko, Mob Boss + Counterspell")).toBeOnTheScreen();
+
+    await user.press(
+      list.getByRole("link", {
+        name: "How Sol Ring and Lightning Bolt combine, on Commander Spellbook",
+      }),
+    );
+    await user.press(
+      check.getByRole("link", { name: "Combos from Commander Spellbook: open its website" }),
+    );
+    expect(opened).toEqual([
+      "https://commanderspellbook.com/combo/fixture-1/",
+      "https://commanderspellbook.com/",
+    ]);
+
+    await user.press(tile);
+    expect(screen.queryByLabelText("2-card combos in the deck")).toBeNull();
+  });
+
+  it("leave out a combo that needs a commander the deck does not have", async () => {
+    const user = userEvent.setup();
+    await renderApp({ seed: seed("none") });
+    await go(user, "Open deck Goblins");
+    const check = within(await screen.findByLabelText("Bracket check"));
+    await user.press(await check.findByRole("button", { name: "2-card combos: 1" }));
+    expect(screen.getByText("Sol Ring + Lightning Bolt")).toBeOnTheScreen();
+    expect(screen.queryByText("Krenko, Mob Boss + Counterspell")).toBeNull();
+  });
+
+  it("are not known while the card list does not say which cards combine", async () => {
+    const user = userEvent.setup();
+    const catalog = new FixtureCatalog(fixturePrintings, "fixture", {}, null);
+    await renderApp({ deps: { ...testDeps(), catalog }, seed: seed("krenko") });
+    await go(user, "Open deck Goblins");
+    const check = within(await screen.findByLabelText("Bracket check"));
+    expect(await check.findByText("Not known yet")).toBeOnTheScreen();
+    expect(check.queryByRole("button", { name: /2-card combos/ })).toBeNull();
+    expect(check.queryByRole("link")).toBeNull();
   });
 });
 

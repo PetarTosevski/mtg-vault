@@ -13,4 +13,4 @@ export {
   type RecordedPrices,
   SequentialIds,
 } from "./fakes.ts";
-export { fixturePrintings, fixtureRules, fixtureTexts } from "./fixtures.ts";
+export { fixtureCombos, fixturePrintings, fixtureRules, fixtureTexts } from "./fixtures.ts";

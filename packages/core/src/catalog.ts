@@ -6,6 +6,7 @@ import type {
   OracleId,
   PriceSnapshot,
   PrintingId,
+  TwoCardCombo,
 } from "@mtg/protocol";
 import type { CardQuery, SearchedCard } from "./card-query.ts";
 import type { CardCatalog } from "./ports.ts";
@@ -22,6 +23,10 @@ const spelled = (name: string) =>
     .replaceAll("’", "'")
     .replace(/\s*\/{1,2}\s*/g, FACES);
 
+/** A card list with what a search asks about each card: from version 6 on (rule 7). */
+const hasText = (file: CatalogFile): file is Extract<CatalogFile, { schemaVersion: 6 | 7 | 8 }> =>
+  file.schemaVersion >= 6;
+
 /**
  * The card list in memory (decision mtg-i1y.76): built from the downloaded
  * catalog file, searched by name. Search shows each card once, as its default
@@ -37,6 +42,8 @@ export class MemoryCatalog implements CardCatalog {
   readonly #byOracle = new Map<OracleId, number>();
   /** Built on the first `findByName`: only an import needs it. */
   #byName: ReadonlyMap<string, number> | null = null;
+  /** Built on the first `combosAmong`: only a Commander deck's screen needs it. */
+  #combosByCard: ReadonlyMap<OracleId, readonly TwoCardCombo[]> | "none" | null = null;
 
   /** `file` must already be parsed (rule 6): the catalog trusts its shape. */
   constructor(file: CatalogFile) {
@@ -93,8 +100,7 @@ export class MemoryCatalog implements CardCatalog {
     const row = file.cards[card]!;
     const [oracleId, name, chosen, printings] = row;
     const rules = file.schemaVersion === 1 ? undefined : { oracleId, ...file.cards[card]![4] };
-    const text =
-      file.schemaVersion === 6 || file.schemaVersion === 7 ? file.cards[card]![5] : undefined;
+    const text = hasText(file) ? file.cards[card]![5] : undefined;
     const matches = (at: number) => {
       const [, set, collectorNumber, rarity] = printings[at]!;
       return query.matches({ name, printing: { set, collectorNumber, rarity }, rules, text });
@@ -145,10 +151,36 @@ export class MemoryCatalog implements CardCatalog {
 
   textOf(id: PrintingId): Promise<CardText | undefined> {
     const at = this.#byPrinting.get(id);
-    // Only a list from version 6 on has it (rule 7).
-    if (!at || (this.#file.schemaVersion !== 6 && this.#file.schemaVersion !== 7))
-      return Promise.resolve(undefined);
-    return Promise.resolve({ ...this.#file.cards[at[0]]![5] });
+    const file = this.#file;
+    if (!at || !hasText(file)) return Promise.resolve(undefined);
+    return Promise.resolve({ ...file.cards[at[0]]![5] });
+  }
+
+  combosAmong(cards: readonly OracleId[]): Promise<TwoCardCombo[] | undefined> {
+    this.#combosByCard ??= this.#combosIndex();
+    const byCard = this.#combosByCard;
+    if (byCard === "none") return Promise.resolve(undefined);
+    const held = new Set(cards);
+    const found = new Map<string, TwoCardCombo>();
+    for (const card of held)
+      for (const combo of byCard.get(card) ?? [])
+        if (combo.cards.every((one) => held.has(one))) found.set(combo.id, combo);
+    // Fresh objects, so callers never share or change the catalog's data.
+    return Promise.resolve(
+      [...found.values()]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((combo) => ({ ...combo, cards: [...combo.cards], results: [...combo.results] })),
+    );
+  }
+
+  /** The combos each card is part of; "none" for a list that does not say (rule 7). */
+  #combosIndex(): ReadonlyMap<OracleId, readonly TwoCardCombo[]> | "none" {
+    const file = this.#file;
+    if (file.schemaVersion !== 8 || file.combos === undefined) return "none";
+    const index = new Map<OracleId, TwoCardCombo[]>();
+    for (const combo of file.combos)
+      for (const card of combo.cards) index.set(card, [...(index.get(card) ?? []), combo]);
+    return index;
   }
 
   #printing(card: number, printing: number): CardPrinting {

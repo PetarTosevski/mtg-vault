@@ -1,4 +1,4 @@
-import type { Bracket, CardRules, CardTag } from "@mtg/protocol";
+import type { Bracket, CardRules, CardTag, OracleId, TwoCardCombo } from "@mtg/protocol";
 
 /*
  * What a deck's cards say about it beyond its legality (canvas "Deck builder
@@ -129,4 +129,16 @@ export const ROLE_TARGETS: Readonly<Record<DeckRole, number | null>> = {
 export function againstTarget(count: number, target: number | null): "low" | "high" | "fine" {
   if (target === null) return "fine";
   return count < target - 1 ? "low" : count > target + 2 ? "high" : "fine";
+}
+
+/**
+ * The combos a deck can play (tracer C1, decision mtg-i1y.111): of the combos
+ * its cards hold, one that needs a card as commander counts only when that
+ * card leads the deck.
+ */
+export function combosPlayed(
+  held: readonly TwoCardCombo[],
+  commanders: readonly OracleId[],
+): TwoCardCombo[] {
+  return held.filter(({ commander }) => commander === undefined || commanders.includes(commander));
 }
