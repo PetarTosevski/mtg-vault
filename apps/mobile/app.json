@@ -2,6 +2,7 @@
   "expo": {
     "name": "Black Lotus",
     "slug": "mtg-vault",
+    "owner": "blackrobin",
     "scheme": "mtgvault",
     "version": "0.0.1",
     "orientation": "portrait",
@@ -33,6 +34,14 @@
     },
     "updates": {
       "enabled": false
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": false
+      },
+      "eas": {
+        "projectId": "d8126bf6-a1f9-4aea-822b-6b559e2da462"
+      }
     }
   }
 }
