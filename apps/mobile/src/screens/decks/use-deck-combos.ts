@@ -1,5 +1,5 @@
 import { combosPlayed } from "@mtg/core";
-import type { CardRules, OracleId } from "@mtg/protocol";
+import type { Bracket, CardRules, OracleId } from "@mtg/protocol";
 import { useEffect, useState } from "react";
 import { useVault } from "../../vault-context.tsx";
 
@@ -10,6 +10,8 @@ export interface ComboLine {
   readonly names: readonly [string, string];
   /** What it produces: "Infinite colorless mana". */
   readonly results: readonly string[];
+  /** The lowest bracket Commander Spellbook says it fits; missing when it gives none. */
+  readonly bracket?: Bracket;
 }
 
 /** The cards' oracle ids, each once, in one string an effect can depend on. */
@@ -48,10 +50,11 @@ export function useDeckCombos(
           ? ("unknown" as const)
           : Promise.all(
               combosPlayed(held, listed(leading)).map(
-                async ({ id, cards: [a, b], results }): Promise<ComboLine> => ({
+                async ({ id, cards: [a, b], results, bracket }): Promise<ComboLine> => ({
                   id,
                   names: [await nameOf(a), await nameOf(b)],
                   results,
+                  ...(bracket === undefined ? {} : { bracket }),
                 }),
               ),
             ),

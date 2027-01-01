@@ -6,6 +6,7 @@ import {
   againstTarget,
   bracketKindsOf,
   bracketLimit,
+  comboBracket,
   estimateBracket,
   groupCards,
   roleOf,
@@ -100,24 +101,35 @@ const TYPE_NAMES: Readonly<Record<TypeGroup, string>> = {
 const BRACKETS: readonly Bracket[] = [1, 2, 3, 4, 5];
 
 /** Why the cards point to their bracket, in words. */
-function whyOf(because: readonly BracketKind[], counts: Readonly<Record<BracketKind, number>>) {
-  if (because.length === 0) return "No Game Changers, land destruction or chained extra turns";
-  return because
-    .map((kind) => {
-      const count = counts[kind];
-      switch (kind) {
-        case "game-changer":
-          return `${count} ${count === 1 ? "Game Changer" : "Game Changers"}`;
-        case "mass-land-denial":
-          return "Mass land destruction";
-        case "extra-turn":
-          return `${count} extra-turn cards`;
-        case "fast-mana":
-        case "tutor":
-          return KIND_NAMES[kind].tile;
-      }
-    })
-    .join(", ");
+function whyOf(
+  because: readonly BracketKind[],
+  counts: Readonly<Record<BracketKind, number>>,
+  combos: readonly ComboLine[],
+) {
+  const kinds = because.map((kind) => {
+    const count = counts[kind];
+    switch (kind) {
+      case "game-changer":
+        return `${count} ${count === 1 ? "Game Changer" : "Game Changers"}`;
+      case "mass-land-denial":
+        return "Mass land destruction";
+      case "extra-turn":
+        return `${count} extra-turn cards`;
+      case "fast-mana":
+      case "tutor":
+        return KIND_NAMES[kind].tile;
+    }
+  });
+  const [combo] = combos;
+  const pairs = !combo
+    ? []
+    : combos.length === 1
+      ? [`2-card combo: ${combo.names.join(" + ")}`]
+      : [`${combos.length} 2-card combos`];
+  const why = [...kinds, ...pairs];
+  return why.length === 0
+    ? "No Game Changers, land destruction, chained extra turns or strong 2-card combos"
+    : why.join(", ");
 }
 
 /**
@@ -139,8 +151,16 @@ export function BracketCheck(props: {
   const { deck, lit, combos } = props;
   const [listed, setListed] = useState(false);
   const known = combos !== null && combos !== "unknown";
-  const { bracket, because, counts } = estimateBracket(props.played);
+  const {
+    bracket,
+    because,
+    counts,
+    combos: raising,
+  } = estimateBracket(props.played, known ? combos : []);
   const target = deck.bracket;
+  /** Its combos that fit no bracket as low as the one it aims for. */
+  const comboOver = known && target !== null && combos.some((one) => comboBracket(one) > target);
+  const combosValue = known ? `${combos.length}${comboOver ? " over" : ""}` : "";
   const above = target !== null && bracket > target;
   return (
     <View role="group" aria-label="Bracket check" style={styles.check}>
@@ -150,7 +170,7 @@ export function BracketCheck(props: {
           <Text style={[styles.eyebrow, above && styles.aboveText]}>
             {`Estimated bracket ${bracket}${target === null ? "" : ` · target ${target}`}`}
           </Text>
-          <Text style={styles.why}>{whyOf(because, counts)}</Text>
+          <Text style={styles.why}>{whyOf(because, counts, raising)}</Text>
           {above ? (
             <Text
               style={styles.warning}
@@ -199,14 +219,14 @@ export function BracketCheck(props: {
         {known ? (
           <Pressable
             role="button"
-            accessibilityLabel={`2-card combos: ${combos.length}`}
+            accessibilityLabel={`2-card combos: ${combosValue}`}
             aria-expanded={listed}
             accessibilityState={{ expanded: listed }}
             onPress={() => setListed(!listed)}
-            style={[styles.tile, listed && styles.tileOn]}
+            style={[styles.tile, comboOver && styles.tileOver, listed && styles.tileOn]}
           >
             <Text style={styles.tileLabel}>2-card combos</Text>
-            <Text style={styles.tileValue}>{combos.length}</Text>
+            <Text style={[styles.tileValue, comboOver && styles.aboveText]}>{combosValue}</Text>
           </Pressable>
         ) : (
           <View style={styles.tile}>
@@ -242,6 +262,13 @@ function WebLink(props: { label: string; name: string; url: string }) {
   );
 }
 
+/** What a combo means for the deck's bracket, as Commander Spellbook rates it. */
+const COMBO_BRACKETS = {
+  2: "Fits any bracket by itself",
+  3: "Bracket 3 or higher",
+  4: "Bracket 4 or higher",
+} as const;
+
 /**
  * The deck's two-card combos (decision mtg-i1y.111): each pair with what it
  * produces, as Commander Spellbook words it, and its page there.
@@ -250,9 +277,10 @@ function ComboList({ combos }: { combos: readonly ComboLine[] }) {
   if (combos.length === 0) return <Muted>No two cards in this deck are a known combo.</Muted>;
   return (
     <View role="list" aria-label="2-card combos in the deck" style={styles.combos}>
-      {combos.map(({ id, names: [first, second], results }) => (
+      {combos.map(({ id, names: [first, second], results, ...combo }) => (
         <View key={id} role="listitem" style={styles.combo}>
           <Text style={styles.name}>{`${first} + ${second}`}</Text>
+          <Text style={styles.comboResults}>{COMBO_BRACKETS[comboBracket(combo)]}</Text>
           {results.length > 0 ? (
             <Text style={styles.comboResults}>{results.join(", ")}</Text>
           ) : null}

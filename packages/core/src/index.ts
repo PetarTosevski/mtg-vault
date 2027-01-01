@@ -36,6 +36,7 @@ export {
   againstTarget,
   bracketKindsOf,
   bracketLimit,
+  comboBracket,
   combosPlayed,
   estimateBracket,
   roleOf,

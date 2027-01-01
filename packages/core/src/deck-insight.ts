@@ -49,7 +49,7 @@ export function bracketLimit(bracket: Bracket, kind: BracketKind): number | unde
   }
 }
 
-export interface BracketEstimate {
+export interface BracketEstimate<Combo = never> {
   /**
    * The lowest bracket whose limits the cards keep. Never 1 or 5: what sets
    * those apart from 2 and 4 is how the deck is meant to be played.
@@ -57,11 +57,31 @@ export interface BracketEstimate {
   readonly bracket: 2 | 3 | 4;
   /** The kinds that keep it out of the bracket below; none for bracket 2. */
   readonly because: readonly BracketKind[];
+  /** The two-card combos that keep it out of the bracket below; none for bracket 2. */
+  readonly combos: readonly Combo[];
   readonly counts: Readonly<Record<BracketKind, number>>;
 }
 
-/** The bracket a deck's cards point to, one entry per card played. */
-export function estimateBracket(cards: readonly (CardRules | undefined)[]): BracketEstimate {
+/**
+ * The bracket a two-card combo puts a deck in at least (decisions mtg-i1y.111,
+ * .112): the lowest one Commander Spellbook says it fits, which is 4 for a
+ * combo with a powerful result, as two-card combos are barred below bracket 4,
+ * and 3 for a lock. Never above 4, as the estimate; 2 for a loop that does
+ * nothing by itself, and for a combo without a rating.
+ */
+export function comboBracket(combo: { readonly bracket?: Bracket }): 2 | 3 | 4 {
+  const rated = combo.bracket ?? 2;
+  return rated >= 4 ? 4 : rated === 3 ? 3 : 2;
+}
+
+/**
+ * The bracket a deck's cards point to, one entry per card played, with the
+ * two-card combos it can play.
+ */
+export function estimateBracket<Combo extends { readonly bracket?: Bracket } = never>(
+  cards: readonly (CardRules | undefined)[],
+  combos: readonly Combo[] = [],
+): BracketEstimate<Combo> {
   const counts: Record<BracketKind, number> = {
     "game-changer": 0,
     "mass-land-denial": 0,
@@ -72,12 +92,14 @@ export function estimateBracket(cards: readonly (CardRules | undefined)[]): Brac
   for (const rules of cards) for (const kind of bracketKindsOf(rules)) counts[kind] += 1;
   const over = (bracket: Bracket) =>
     BRACKET_KINDS.filter((kind) => counts[kind] > (bracketLimit(bracket, kind) ?? Infinity));
-  const three = over(3);
-  if (three.length > 0) return { bracket: 4, because: three, counts };
-  const two = over(2);
-  return two.length > 0
-    ? { bracket: 3, because: two, counts }
-    : { bracket: 2, because: [], counts };
+  // What keeps the deck out of the bracket below 4, and below 3.
+  for (const bracket of [4, 3] as const) {
+    const because = over(bracket - 1);
+    const raising = combos.filter((combo) => comboBracket(combo) >= bracket);
+    if (because.length > 0 || raising.length > 0)
+      return { bracket, because, combos: raising, counts };
+  }
+  return { bracket: 2, because: [], combos: [], counts };
 }
 
 /** What a card is in a deck for; every card has exactly one. */

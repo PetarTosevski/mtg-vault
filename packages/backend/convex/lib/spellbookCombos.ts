@@ -89,6 +89,7 @@ export function twoCardCombo(variant: SpellbookVariant): TwoCardCombo | null {
     cards: [a, b],
     ...(commander === undefined ? {} : { commander }),
     results: [...new Set(variant.produces.map(({ feature }) => feature.name))],
+    ...(variant.bracket == null ? {} : { bracket: variant.bracket }),
   });
 }
 

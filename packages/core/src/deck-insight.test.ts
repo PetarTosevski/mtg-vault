@@ -6,6 +6,7 @@ import {
   againstTarget,
   bracketKindsOf,
   bracketLimit,
+  comboBracket,
   combosPlayed,
   estimateBracket,
   roleOf,
@@ -31,6 +32,7 @@ describe("a deck's estimated bracket (tracer G4)", () => {
     expect(estimateBracket(deck)).toEqual({
       bracket: 2,
       because: [],
+      combos: [],
       counts: {
         "game-changer": 0,
         "mass-land-denial": 0,
@@ -58,6 +60,32 @@ describe("a deck's estimated bracket (tracer G4)", () => {
       bracket: 4,
       because: ["mass-land-denial"],
     });
+  });
+
+  it("is 4 with a two-card combo that fits no lower bracket, and 3 with a lock (tracer C2)", () => {
+    const strong = { id: "strong", bracket: 4 };
+    const lock = { id: "lock", bracket: 3 };
+    const loop = { id: "loop", bracket: 1 };
+    const banned: { id: string; bracket?: number } = { id: "banned" };
+    const denial = { id: "denial", bracket: 5 };
+    expect(estimateBracket([card()], [loop, banned])).toMatchObject({ bracket: 2, combos: [] });
+    expect(estimateBracket([card()], [loop, lock])).toMatchObject({
+      bracket: 3,
+      because: [],
+      combos: [lock],
+    });
+    expect(estimateBracket([changer], [lock, strong, denial])).toMatchObject({
+      bracket: 4,
+      because: [],
+      combos: [strong, denial],
+    });
+    // Cards and combos can both be why.
+    expect(estimateBracket(times(4, changer), [strong])).toMatchObject({
+      bracket: 4,
+      because: ["game-changer"],
+      combos: [strong],
+    });
+    expect([5, 4, 3, 2, 1].map((bracket) => comboBracket({ bracket }))).toEqual([4, 4, 3, 2, 2]);
   });
 
   it("knows each bracket's limits", () => {

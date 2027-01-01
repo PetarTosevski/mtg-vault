@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Bracket } from "./events.ts";
 import { OracleId } from "./ids.ts";
 
 /*
@@ -21,6 +22,13 @@ export const TwoCardCombo = z.strictObject({
   commander: OracleId.optional(),
   /** What it produces, as Commander Spellbook words it: "Infinite colorless mana". */
   results: z.array(z.string().min(1)),
+  /**
+   * The lowest Commander bracket Commander Spellbook says it fits (tracer C2):
+   * 4 for a two-card combo with a powerful result, 3 for a lock, 5 with mass
+   * land denial, 1 for a loop that does nothing by itself. Missing when it
+   * gives none: a combo with a banned card.
+   */
+  bracket: Bracket.optional(),
 });
 export type TwoCardCombo = z.infer<typeof TwoCardCombo>;
 
@@ -41,5 +49,7 @@ export const SpellbookVariant = z.object({
   /** Kinds of card it needs besides the ones it names ("a permanent that taps for mana"). */
   requires: z.array(z.unknown()),
   produces: z.array(z.object({ feature: z.object({ name: z.string().min(1) }) })),
+  /** Null for a combo with a banned card; a rating the app can't read is none, not a lost combo. */
+  bracket: Bracket.nullish().catch(null),
 });
 export type SpellbookVariant = z.infer<typeof SpellbookVariant>;

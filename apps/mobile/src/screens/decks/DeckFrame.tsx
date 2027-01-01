@@ -143,7 +143,7 @@ export function DeckFrame(props: {
             </Text>
             <Text style={styles.bannerNote}>
               {commander
-                ? `${FORMAT_NAMES[deck.format]} · Bracket ${estimateBracket(props.played).bracket}`
+                ? `${FORMAT_NAMES[deck.format]} · Bracket ${estimateBracket(props.played, combos === null || combos === "unknown" ? [] : combos).bracket}`
                 : FORMAT_NAMES[deck.format]}
             </Text>
           </View>

@@ -13,7 +13,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(1
 const variant = (
   id: string,
   cards: { n: number; quantity?: number; mustBeCommander?: boolean }[],
-  more: { requires?: unknown[]; produces?: string[] } = {},
+  more: { requires?: unknown[]; produces?: string[]; bracket?: unknown } = {},
 ) => ({
   id,
   status: "OK",
@@ -29,7 +29,7 @@ const variant = (
     quantity: 1,
   })),
   description: 'Tap [this]. Untap {it}.\n"Repeat" \\ ]}',
-  bracket: 4,
+  bracket: "bracket" in more ? more.bracket : 4,
 });
 
 async function* chunked(text: string, size: number): AsyncIterable<string> {
@@ -86,7 +86,20 @@ describe("twoCardCombo", () => {
       id: "1-2",
       cards: [uuid(1), uuid(2)],
       results: ["Infinite mana", "Win"],
+      bracket: 4,
     });
+  });
+
+  it("keeps the bracket Commander Spellbook rates it, and none when it gives none", () => {
+    const rated = (bracket: unknown) => read(variant("1-2", [{ n: 1 }, { n: 2 }], { bracket }));
+    expect(rated(1)?.bracket).toBe(1);
+    // A combo with a banned card has no bracket; a rating that is no bracket does not lose the combo.
+    expect(rated(null)).toEqual({
+      id: "1-2",
+      cards: [uuid(1), uuid(2)],
+      results: ["Infinite mana"],
+    });
+    expect(rated("R")).not.toHaveProperty("bracket");
   });
 
   it("says which of the two must be the commander", () => {

@@ -255,6 +255,19 @@ describe("a Commander deck's two-card combos (tracer C1)", () => {
     expect(list.getByText("Sol Ring + Lightning Bolt")).toBeOnTheScreen();
     expect(list.getByText("Infinite colorless mana, Infinite damage")).toBeOnTheScreen();
     expect(list.getByText("Krenko, Mob Boss + Counterspell")).toBeOnTheScreen();
+    // Commander Spellbook rates each: a loop that does nothing by itself, and a real combo.
+    expect(list.getByText("Fits any bracket by itself")).toBeOnTheScreen();
+    expect(list.getByText("Bracket 4 or higher")).toBeOnTheScreen();
+
+    // A two-card combo is barred below bracket 4, so the deck is one, and says why.
+    expect(check.getByText("Estimated bracket 4")).toBeOnTheScreen();
+    expect(check.getByText("2-card combo: Krenko, Mob Boss + Counterspell")).toBeOnTheScreen();
+    expect(screen.getByText("Commander · Bracket 4")).toBeOnTheScreen();
+    await press(user, "Aim for bracket 3");
+    expect(await check.findByRole("button", { name: "2-card combos: 2 over" })).toBeOnTheScreen();
+    expect(check.getByText("▲ Warning: above your target of bracket 3")).toBeOnTheScreen();
+    await press(user, "Stop aiming for bracket 3");
+    await check.findByRole("button", { name: "2-card combos: 2" });
 
     await user.press(
       list.getByRole("link", {
@@ -281,6 +294,8 @@ describe("a Commander deck's two-card combos (tracer C1)", () => {
     await user.press(await check.findByRole("button", { name: "2-card combos: 1" }));
     expect(screen.getByText("Sol Ring + Lightning Bolt")).toBeOnTheScreen();
     expect(screen.queryByText("Krenko, Mob Boss + Counterspell")).toBeNull();
+    // A loop that does nothing by itself leaves the bracket alone.
+    expect(check.getByText("Estimated bracket 2")).toBeOnTheScreen();
   });
 
   it("are not known while the card list does not say which cards combine", async () => {
