@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "MTG Vault",
+    "name": "Black Lotus",
     "slug": "mtg-vault",
     "scheme": "mtgvault",
     "version": "0.0.1",
     "orientation": "portrait",
     "android": {
-      "package": "com.dualityheart.mtgvault"
+      "package": "com.dualityheart.blacklotus"
     },
     "web": {
       "bundler": "metro",

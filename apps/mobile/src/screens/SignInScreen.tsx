@@ -6,7 +6,7 @@ import type { SignInActions } from "../auth/sign-in-actions.ts";
 import { colors, fonts } from "../theme.ts";
 
 /** Shown for failures that are not ours to name (offline, server away); the details go to the console. */
-const UNREACHABLE = "Couldn't reach MTG Vault. Check your connection and try again.";
+const UNREACHABLE = "Couldn't reach Black Lotus. Check your connection and try again.";
 
 /**
  * Sign in (and sign up: a new address gets an account) with an emailed code.
@@ -46,7 +46,7 @@ export function SignInScreen({ actions }: { actions: SignInActions }) {
     <SafeAreaView style={styles.screen}>
       <View style={styles.panel}>
         <Text role="heading" aria-level={1} style={styles.title}>
-          MTG Vault
+          Black Lotus
         </Text>
         {step === "email" ? (
           <>

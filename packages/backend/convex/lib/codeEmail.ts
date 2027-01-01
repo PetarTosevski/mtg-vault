@@ -40,13 +40,13 @@ export function randomCode(): string {
 
 export function codeEmail(code: string): { subject: string; text: string; html: string } {
   const minutes = CODE_MAX_AGE_SECONDS / 60;
-  const subject = "Your MTG Vault sign-in code";
+  const subject = "Your Black Lotus sign-in code";
   const text =
-    `Your MTG Vault sign-in code: ${code}\n\nIt expires in ${minutes} minutes. ` +
+    `Your Black Lotus sign-in code: ${code}\n\nIt expires in ${minutes} minutes. ` +
     "If you did not try to sign in, you can ignore this email.\n";
   const html =
     `<div style="font-family:system-ui,sans-serif;max-width:480px">` +
-    `<p>Enter this code in MTG Vault to sign in:</p>` +
+    `<p>Enter this code in Black Lotus to sign in:</p>` +
     `<p style="font-size:32px;letter-spacing:6px;font-weight:700">${code}</p>` +
     `<p>It expires in ${minutes} minutes. If you did not try to sign in, you can ignore this email.</p></div>`;
   return { subject, text, html };

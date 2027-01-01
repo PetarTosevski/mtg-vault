@@ -81,6 +81,6 @@ describe("SignInScreen", () => {
     );
     await user.type(await screen.findByLabelText("Email"), "ana@example.com");
     await user.press(await screen.findByRole("button", { name: "Send code" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't reach MTG Vault/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't reach Black Lotus/);
   });
 });
