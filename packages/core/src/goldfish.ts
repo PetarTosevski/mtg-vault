@@ -1,20 +1,28 @@
-import { GOLDFISH_VERSION } from "@mtg/protocol";
+import { GOLDFISH_PHASES, GOLDFISH_VERSION } from "@mtg/protocol";
 import type {
   DeckId,
   GoldfishAction,
   GoldfishRecord,
   GoldfishZone,
+  Mana,
   PrintingId,
 } from "@mtg/protocol";
 
 /*
- * Goldfish (decision mtg-i1y.117): a deck played alone on a table. No rule of
- * the game is enforced: the player moves cards and the table keeps count. The
+ * Goldfish (decision mtg-i1y.117): a deck played alone on a table. The player
+ * moves cards and the table keeps count; of the game's rules only mana is kept
+ * (decision mtg-i1y.123), and a card can always be moved without paying. The
  * table is worked out from a record (a seed and the actions so far), so the
  * same record always gives the same table, and stepping back drops an action.
  */
 
 const HAND_SIZE = 7;
+
+/** One mana floating in the pool, and the card tapped for it; null for one added by hand. */
+export interface FloatingMana {
+  readonly mana: Mana;
+  readonly from: string | null;
+}
 
 export interface GoldfishCard {
   readonly printingId: PrintingId;
@@ -39,8 +47,15 @@ export interface GoldfishGame {
   /** 0 while opening, 1 from the first turn. */
   readonly turn: number;
   readonly life: number;
-  /** Times a card left the command zone for the battlefield: each makes the next cost two more. */
-  readonly casts: number;
+  /** Times a card left the command zone for the battlefield: each makes its next cast cost two more. */
+  readonly casts: ReadonlyMap<string, number>;
+  readonly phase: (typeof GOLDFISH_PHASES)[number];
+  /** Mana made and not spent: lost when the phase changes. */
+  readonly pool: readonly FloatingMana[];
+  /** The cards tapped for mana that all still floats, and the life that cost: a press takes it back. */
+  readonly floated: ReadonlyMap<string, number>;
+  /** The turn each card of the battlefield came on: a creature makes no mana that turn. */
+  readonly arrived: ReadonlyMap<string, number>;
   /** Tokens made so far, for the next one's reference. */
   readonly tokens: number;
   /** The shuffles' state. */
@@ -101,7 +116,11 @@ export function playGoldfish(record: GoldfishRecord): GoldfishGame {
     owed: 0,
     turn: 0,
     life: record.life,
-    casts: 0,
+    casts: new Map(),
+    phase: "main",
+    pool: [],
+    floated: new Map(),
+    arrived: new Map(),
     tokens: 0,
     rng: shuffled.rng,
   };
@@ -150,14 +169,50 @@ function apply(game: GoldfishGame, action: GoldfishAction, freeMulligan: boolean
       return drawn(game);
     case "turn":
       if (game.stage !== "playing") return game;
-      return drawn({ ...game, tapped: new Set(), turn: game.turn + 1 });
+      return drawn({ ...emptied(game), tapped: new Set(), turn: game.turn + 1, phase: "main" });
     case "move":
-      return moved(game, action.card, action.to, action.at ?? "top");
+      return moved(game, action.card, action.to, action.at ?? "top", action.tapped);
     case "tap": {
       if (!game.zones.battlefield.includes(action.card)) return game;
+      if (game.floated.has(action.card)) return takenBack(game, [action.card]);
       const tapped = new Set(game.tapped);
       if (!tapped.delete(action.card)) tapped.add(action.card);
       return { ...game, tapped };
+    }
+    case "untap":
+      return { ...game, tapped: new Set(), floated: new Map() };
+    case "mana": {
+      const made = make(game, action);
+      const paid = made && spent(made, action.spends ?? "", action.card);
+      if (!paid) return game;
+      if (action.spends === undefined) return paid;
+      // What it was paid with is gone, so a press cannot take it back; stepping back can.
+      const floated = new Map(paid.floated);
+      floated.delete(action.card);
+      return { ...paid, floated };
+    }
+    case "untap-mana":
+      return takenBack(game, [...game.floated.keys()]);
+    case "float":
+      return action.by === 1
+        ? { ...game, pool: [...game.pool, { mana: action.mana, from: null }] }
+        : (spent(game, action.mana) ?? game);
+    case "cast": {
+      if (game.stage !== "playing" || goldfishZoneOf(game, action.card) === undefined) return game;
+      let paying: GoldfishGame | null = game;
+      for (const one of action.makes) paying = paying && make(paying, one);
+      paying = paying && spent(paying, action.spends ?? "");
+      if (!paying) return game;
+      return moved(
+        { ...paying, life: paying.life - (action.life ?? 0) },
+        action.card,
+        action.to,
+        "top",
+      );
+    }
+    case "phase": {
+      const next = GOLDFISH_PHASES[GOLDFISH_PHASES.indexOf(game.phase) + 1];
+      return next && game.stage === "playing" ? { ...emptied(game), phase: next } : game;
     }
     case "shuffle": {
       const library = shuffle(game.zones.library, game.rng);
@@ -172,6 +227,7 @@ function apply(game: GoldfishGame, action: GoldfishAction, freeMulligan: boolean
         cards,
         zones: { ...game.zones, battlefield: [...game.zones.battlefield, ref] },
         tokens: game.tokens + 1,
+        arrived: new Map(game.arrived).set(ref, game.turn),
       };
     }
     case "life":
@@ -185,6 +241,56 @@ function apply(game: GoldfishGame, action: GoldfishAction, freeMulligan: boolean
       return { ...game, counters };
     }
   }
+}
+
+/** The pool empties; what made its mana stays tapped. */
+const emptied = (game: GoldfishGame): GoldfishGame => ({ ...game, pool: [], floated: new Map() });
+
+/** Taps a card for mana, or gives it up for it; null when it is not there or tapped already. */
+function make(
+  game: GoldfishGame,
+  made: Omit<Extract<GoldfishAction, { type: "mana" }>, "type">,
+): GoldfishGame | null {
+  const { card, adds, life = 0, gone } = made;
+  if (!game.zones.battlefield.includes(card) || game.tapped.has(card)) return null;
+  const mana = [...adds].map((letter) => ({ mana: letter as Mana, from: gone ? null : card }));
+  const next = { ...game, pool: [...game.pool, ...mana], life: game.life - life };
+  if (gone) return moved(next, card, "graveyard", "top");
+  return {
+    ...next,
+    tapped: new Set(game.tapped).add(card),
+    floated: new Map(game.floated).set(card, life),
+  };
+}
+
+/**
+ * The pool without this mana; null when it does not hold it. What `not` made
+ * is left: an ability does not pay for itself.
+ */
+function spent(game: GoldfishGame, letters: string, not?: string): GoldfishGame | null {
+  const pool = [...game.pool];
+  const floated = new Map(game.floated);
+  for (const letter of letters) {
+    const at = pool.findIndex(({ mana, from }) => mana === letter && !(not && from === not));
+    const [one] = at === -1 ? [] : pool.splice(at, 1);
+    if (!one) return null;
+    if (one.from !== null) floated.delete(one.from);
+  }
+  return { ...game, pool, floated };
+}
+
+/** Untaps cards whose mana still floats, which goes with them, and gives back the life it cost. */
+function takenBack(game: GoldfishGame, cards: readonly string[]): GoldfishGame {
+  const tapped = new Set(game.tapped);
+  const floated = new Map(game.floated);
+  let { life } = game;
+  for (const card of cards) {
+    life += floated.get(card) ?? 0;
+    floated.delete(card);
+    tapped.delete(card);
+  }
+  const pool = game.pool.filter(({ from }) => from === null || !cards.includes(from));
+  return { ...game, tapped, floated, life, pool };
 }
 
 function drawn(game: GoldfishGame): GoldfishGame {
@@ -204,6 +310,7 @@ function moved(
   ref: string,
   to: GoldfishZone,
   at: "top" | "bottom",
+  comesTapped = false,
 ): GoldfishGame {
   const from = goldfishZoneOf(game, ref);
   const card = game.cards.get(ref);
@@ -213,19 +320,30 @@ function moved(
   const zones = { ...game.zones, [from]: game.zones[from].filter((other) => other !== ref) };
   const tapped = new Set(game.tapped);
   const counters = new Map(game.counters);
+  const arrived = new Map(game.arrived);
+  const floated = new Map(game.floated);
   if (from === "battlefield") {
     tapped.delete(ref);
     counters.delete(ref);
+    arrived.delete(ref);
+    floated.delete(ref);
   }
   // A token exists on the battlefield only.
   if (card.token && to !== "battlefield") {
     const cards = new Map(game.cards);
     cards.delete(ref);
-    return { ...game, cards, zones, tapped, counters };
+    return { ...game, cards, zones, tapped, counters, arrived, floated };
   }
   zones[to] = to === "library" && at === "top" ? [ref, ...zones[to]] : [...zones[to], ref];
-  const cast = from === "command" && to === "battlefield" ? 1 : 0;
-  return { ...game, zones, tapped, counters, casts: game.casts + cast };
+  if (to === "battlefield") {
+    arrived.set(ref, game.turn);
+    if (comesTapped) tapped.add(ref);
+  }
+  const casts = new Map(game.casts);
+  // A commander goes to the battlefield; a signature spell, cast from there too, to the graveyard.
+  if (from === "command" && (to === "battlefield" || to === "graveyard"))
+    casts.set(ref, (casts.get(ref) ?? 0) + 1);
+  return { ...game, zones, tapped, counters, arrived, floated, casts };
 }
 
 /** mulberry32: small, fast, and the same everywhere, which a stored game needs. */

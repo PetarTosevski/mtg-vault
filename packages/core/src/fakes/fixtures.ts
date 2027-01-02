@@ -161,7 +161,7 @@ export const fixtureTexts: ReadonlyMap<string, CardText> = new Map(
     "6ad8011d-3471-4369-9d68-b264cc027487": {
       manaCost: "{1}",
       colours: "",
-      text: "Tap this for two colourless mana.",
+      text: "{T}: Add {C}{C}.",
     },
     "4457ed35-7c10-48c8-9776-456485fdf070": {
       manaCost: "{R}",

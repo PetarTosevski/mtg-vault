@@ -13,6 +13,10 @@ export const colors = {
   accent: "#E8B04B",
   onAccent: "#1A1206",
   danger: "#F08A73",
+  /** Around a card in hand that can be paid for. */
+  playable: "#5FC97A",
+  /** Around what would be tapped for the card in hand. */
+  tapping: "#7FC7FF",
 } as const;
 
 /**

@@ -30,6 +30,8 @@ export function Button(props: {
   disabled?: boolean;
   /** For a button that opens something in place: whether it is open. */
   expanded?: boolean;
+  /** Marks after the label, as a cost; the name says what they show. */
+  marks?: ReactNode;
 }) {
   const kind = props.kind ?? "plain";
   const steady = useSteadyPress(props.onPress, !!props.disabled);
@@ -50,6 +52,7 @@ export function Button(props: {
         kind === "danger" && styles.danger,
         props.selected && styles.selected,
         props.disabled && styles.dimmed,
+        props.marks ? styles.marked : null,
       ]}
     >
       <Text
@@ -61,6 +64,7 @@ export function Button(props: {
       >
         {props.label}
       </Text>
+      {props.marks}
     </Pressable>
   );
 }
@@ -116,6 +120,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  marked: { flexDirection: "row", alignItems: "center", gap: 6 },
   button: {
     minHeight: 44,
     paddingHorizontal: 14,

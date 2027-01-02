@@ -41,9 +41,11 @@ const measured = (view: Host) =>
 export function DragArea(props: {
   cardWidth: number;
   onDrop: (card: string, zone: GoldfishZone) => void;
+  /** The card being carried, or null once it is let go. */
+  onCarry: (card: string | null) => void;
   children: ReactNode;
 }) {
-  const { cardWidth, onDrop } = props;
+  const { cardWidth, onDrop, onCarry } = props;
   const root = useRef<Host>(null);
   const origin = useRef({ x: 0, y: 0 });
   const [zones] = useState(() => new Map<GoldfishZone, Host>());
@@ -51,9 +53,11 @@ export function DragArea(props: {
   const carried = useRef<Held | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
   const dropped = useRef(onDrop);
+  const carrying = useRef(onCarry);
   useEffect(() => {
     dropped.current = onDrop;
-  }, [onDrop]);
+    carrying.current = onCarry;
+  }, [onDrop, onCarry]);
 
   const drag = useMemo<Drag>(() => {
     const place = (pageX: number, pageY: number) =>
@@ -70,6 +74,7 @@ export function DragArea(props: {
         carried.current = card;
         place(pageX, pageY);
         setHeld(card);
+        carrying.current(card.card);
         // The table may have scrolled since it was last measured.
         root.current?.measureInWindow((x, y) => {
           origin.current = { x, y };
@@ -81,6 +86,7 @@ export function DragArea(props: {
         const card = carried.current;
         carried.current = null;
         setHeld(null);
+        carrying.current(null);
         if (!card || !where) return;
         void Promise.all(
           [...zones].map(async ([zone, view]) => ({ zone, box: await measured(view) })),
@@ -156,8 +162,8 @@ export function Draggable(props: { card: string; printingId: PrintingId; childre
 }
 
 const styles = StyleSheet.create({
-  area: { position: "relative" },
-  carried: { position: "absolute", left: 0, top: 0, zIndex: 10, opacity: 0.9 },
+  area: { flex: 1, position: "relative" },
+  carried: { position: "absolute", left: 0, top: 0, zIndex: 50, opacity: 0.9 },
   // In the browser a touch that starts on a card carries it, and scrolls nothing.
   draggable: { touchAction: "none", userSelect: "none" },
 });

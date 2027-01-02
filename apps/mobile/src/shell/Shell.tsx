@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CardPanel } from "../screens/places/CardPanel.tsx";
 import { Button, Row } from "../screens/places/ui.tsx";
 import { YourCopies } from "../screens/places/YourCopies.tsx";
+import { Orientation } from "../orientation";
 import { RefusedNotice } from "../screens/RefusedNotice.tsx";
 import { UndoNotice } from "../screens/UndoNotice.tsx";
 import { WIDE, colors } from "../theme.ts";
@@ -30,6 +31,8 @@ export function Shell() {
 function Frame() {
   const wide = useWindowDimensions().width >= WIDE;
   const path = usePathname();
+  // The goldfish table has the whole screen, and a phone lies on its side for it (decision mtg-i1y.124).
+  const table = /^\/deck\/[^/]+\/goldfish$/.test(path);
   const { opened, setOpened, removed, setRemoved, nameOf } = useSession();
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -50,8 +53,12 @@ function Frame() {
   ) : null;
   const covered = card !== null && !wide;
   return (
-    <SafeAreaView style={styles.app} edges={["top", "left", "right"]}>
-      {wide ? <Sidebar path={path} /> : null}
+    <SafeAreaView
+      style={styles.app}
+      edges={table ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]}
+    >
+      <Orientation sideways={table} />
+      {wide && !table ? <Sidebar path={path} /> : null}
       <View style={styles.main}>
         {removed ? (
           <View style={styles.notices}>
@@ -60,14 +67,20 @@ function Frame() {
         ) : null}
         <RefusedNotice style={styles.notices} />
         <View style={styles.columns}>
-          <ScrollView
-            ref={scroll}
-            style={[styles.screen, covered && styles.gone]}
-            contentContainerStyle={[styles.content, wide && styles.wideContent]}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Slot />
-          </ScrollView>
+          {table ? (
+            <View style={styles.screen}>
+              <Slot />
+            </View>
+          ) : (
+            <ScrollView
+              ref={scroll}
+              style={[styles.screen, covered && styles.gone]}
+              contentContainerStyle={[styles.content, wide && styles.wideContent]}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Slot />
+            </ScrollView>
+          )}
           {card ? (
             <ScrollView
               style={wide ? styles.beside : styles.screen}

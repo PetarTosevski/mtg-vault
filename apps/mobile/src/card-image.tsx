@@ -26,7 +26,26 @@ export function cardImageSource(id: PrintingId, size: Size = "small") {
  * name. The small scan (146 wide) blurs on a phone's dense screen well before
  * it is shown at its full width, so wider than 100 takes the normal one.
  */
-export function CardImage({ id, width = 46 }: { id: PrintingId; width?: number }) {
+export function CardImage(props: {
+  id: PrintingId;
+  width?: number;
+  /** The large scan at any width, for a card that is blown up in place. */
+  sharp?: boolean;
+}) {
+  const { id, width = 46, sharp = false } = props;
+  return (
+    <Framed width={width} source={cardImageSource(id, sharp || width > 100 ? "normal" : "small")} />
+  );
+}
+
+/** The back every Magic card has, from Scryfall like the faces (S4). */
+const CARD_BACK = "https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg";
+
+export function CardBack({ width }: { width: number }) {
+  return <Framed width={width} source={{ uri: CARD_BACK, ...imageHeaders }} />;
+}
+
+function Framed({ width, source }: { width: number; source: ReturnType<typeof cardImageSource> }) {
   return (
     <View
       style={[
@@ -36,7 +55,7 @@ export function CardImage({ id, width = 46 }: { id: PrintingId; width?: number }
       ]}
     >
       <Image
-        source={cardImageSource(id, width > 100 ? "normal" : "small")}
+        source={source}
         alt=""
         accessibilityIgnoresInvertColors
         style={styles.image}

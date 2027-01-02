@@ -68,6 +68,7 @@ export {
   openingOdds,
   playGoldfish,
   undidGoldfish,
+  type FloatingMana,
   type GoldfishCard,
   type GoldfishGame,
   type OpeningOdds,
@@ -174,3 +175,12 @@ export { sameDestination } from "./destinations.ts";
 export { publicDeck, spotlightOf } from "./public-deck.ts";
 export type { ShownCard, Spotlight } from "./public-deck.ts";
 export { publicBinder } from "./public-binder.ts";
+export {
+  castAction,
+  goldfishMana,
+  manaAction,
+  type CardFacts,
+  type GoldfishMana,
+  type PlayWay,
+} from "./goldfish-mana.ts";
+export type { ManaWay, Payment } from "./mana.ts";

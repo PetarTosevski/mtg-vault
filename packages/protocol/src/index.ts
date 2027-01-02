@@ -31,12 +31,15 @@ export {
 export { SpellbookVariant, TwoCardCombo, spellbookComboUrl } from "./combo.ts";
 export { ArchidektDeck, ArchidektDeckId } from "./archidekt.ts";
 export {
+  GOLDFISH_PHASES,
   GOLDFISH_VERSION,
   GOLDFISH_ZONES,
   GoldfishAction,
   GoldfishRecord,
   GoldfishZone,
+  MANA,
   MAX_GOLDFISH_CARDS,
+  Mana,
 } from "./goldfish.ts";
 export { ManaBoxDeck, ManaBoxDeckId } from "./manabox.ts";
 export {

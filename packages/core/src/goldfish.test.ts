@@ -165,8 +165,8 @@ describe("playing", () => {
   it("counts the commander's casts, for its tax", () => {
     const cast: GoldfishAction = { type: "move", card: "c0", to: "battlefield" };
     const back: GoldfishAction = { type: "move", card: "c0", to: "command" };
-    expect(after([KEEP, cast, back, cast]).casts).toBe(2);
-    expect(after([KEEP, { type: "move", card: "c0", to: "hand" }]).casts).toBe(0);
+    expect([...after([KEEP, cast, back, cast]).casts]).toEqual([["c0", 2]]);
+    expect(after([KEEP, { type: "move", card: "c0", to: "hand" }]).casts.size).toBe(0);
   });
 
   it("makes tokens, which are gone once they leave the battlefield", () => {

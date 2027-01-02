@@ -23,6 +23,26 @@ export type GoldfishZone = z.infer<typeof GoldfishZone>;
 /** A card of the game: "c0", "c1", … for the deck's, "t0", … for tokens made. */
 const CardRef = z.string().regex(/^[ct]\d{1,5}$/);
 
+/** The kinds of mana: the five colours and colourless. */
+export const MANA = ["W", "U", "B", "R", "G", "C"] as const;
+export const Mana = z.enum(MANA);
+export type Mana = z.infer<typeof Mana>;
+
+/** Some mana, a letter each: "RR", "C". */
+const ManaLetters = z.string().regex(/^[WUBRGC]{1,99}$/);
+
+/** A card of the battlefield tapped (or given up) for mana. */
+const GoldfishMade = z.strictObject({
+  card: CardRef,
+  adds: ManaLetters,
+  /** Life it cost, as a pain land's. */
+  life: z.int().min(1).max(99).optional(),
+  /** It was sacrificed for it, as a Treasure is. */
+  gone: z.literal(true).optional(),
+});
+
+export const GOLDFISH_PHASES = ["main", "combat", "second"] as const;
+
 export const GoldfishAction = z.discriminatedUnion("type", [
   /** The hand goes back, the library is shuffled, seven new cards. */
   z.strictObject({ type: z.literal("mulligan") }),
@@ -37,9 +57,45 @@ export const GoldfishAction = z.discriminatedUnion("type", [
     to: GoldfishZone,
     /** Into the library: on top unless "bottom". */
     at: z.enum(["top", "bottom"]).optional(),
+    /** Onto the battlefield tapped, as some lands come. */
+    tapped: z.literal(true).optional(),
   }),
-  /** Taps an untapped card of the battlefield, untaps a tapped one. */
+  /**
+   * Taps an untapped card of the battlefield, untaps a tapped one; one whose
+   * mana still floats takes it back (decision mtg-i1y.123).
+   */
   z.strictObject({ type: z.literal("tap"), card: CardRef }),
+  /** Untaps everything. */
+  z.strictObject({ type: z.literal("untap") }),
+  /** Taps a card for mana, which floats; `spends` is what the ability itself cost, as a Signet's. */
+  z.strictObject({
+    type: z.literal("mana"),
+    ...GoldfishMade.shape,
+    spends: ManaLetters.optional(),
+  }),
+  /** Takes back every tap whose mana still floats. */
+  z.strictObject({ type: z.literal("untap-mana") }),
+  /** Adds one mana by hand, or takes one away. */
+  z.strictObject({
+    type: z.literal("float"),
+    mana: Mana,
+    by: z.union([z.literal(1), z.literal(-1)]),
+  }),
+  /**
+   * Casts a card: these are tapped for it, this mana is spent (from those and
+   * from what floated), and it goes where such a card goes. What is left over floats.
+   */
+  z.strictObject({
+    type: z.literal("cast"),
+    card: CardRef,
+    to: z.enum(["battlefield", "graveyard", "exile"]),
+    makes: z.array(GoldfishMade).max(200),
+    spends: ManaLetters.optional(),
+    /** Life paid in place of mana (Phyrexian mana). */
+    life: z.int().min(1).max(99).optional(),
+  }),
+  /** On to the turn's next phase: floating mana is lost. */
+  z.strictObject({ type: z.literal("phase") }),
   z.strictObject({ type: z.literal("shuffle") }),
   /** Makes a token on the battlefield. */
   z.strictObject({ type: z.literal("token"), printingId: PrintingId }),

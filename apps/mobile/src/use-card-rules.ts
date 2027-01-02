@@ -1,21 +1,23 @@
-import type { CardRules, PrintingId } from "@mtg/protocol";
+import type { CardCatalog } from "@mtg/core";
+import type { CardRules, CardText, PrintingId } from "@mtg/protocol";
 import { useEffect, useState } from "react";
 import { useVault } from "./vault-context.tsx";
 
 /**
- * Deck-building facts for printings, looked up again when a new card list
+ * Facts for printings, looked up again when a new card list
  * arrives. Null until the first lookup of a card list is back; a printing
  * missing from the map has no facts on this device yet (an older card list).
  * When the printings change, the last answer stays until the new one is back,
  * so the screen does not blank for a moment.
  */
-export function useCardRules(
+function useFacts<T>(
   printingIds: readonly PrintingId[],
-): ReadonlyMap<PrintingId, CardRules> | null {
+  factsOf: (catalog: CardCatalog, id: PrintingId) => Promise<T | undefined>,
+): ReadonlyMap<PrintingId, T> | null {
   const { catalog, catalogStatus } = useVault();
   const [found, setFound] = useState<{
     list: string;
-    rules: ReadonlyMap<PrintingId, CardRules>;
+    facts: ReadonlyMap<PrintingId, T>;
   } | null>(null);
   const listVersion = catalogStatus.state === "ready" ? catalogStatus.version : "";
   const wanted = [...new Set(printingIds)].sort().join(",");
@@ -23,19 +25,31 @@ export function useCardRules(
   useEffect(() => {
     let live = true;
     const ids = wanted === "" ? [] : (wanted.split(",") as PrintingId[]);
-    void Promise.all(ids.map(async (id) => [id, await catalog.rulesOf(id)] as const)).then(
+    void Promise.all(ids.map(async (id) => [id, await factsOf(catalog, id)] as const)).then(
       (pairs) => {
         if (!live) return;
-        const rules = new Map(
-          pairs.filter((pair): pair is readonly [PrintingId, CardRules] => !!pair[1]),
-        );
-        setFound({ list: listVersion, rules });
+        const facts = new Map<PrintingId, T>();
+        for (const [id, known] of pairs) if (known !== undefined) facts.set(id, known);
+        setFound({ list: listVersion, facts });
       },
     );
     return () => {
       live = false;
     };
-  }, [catalog, listVersion, wanted]);
+  }, [catalog, factsOf, listVersion, wanted]);
 
-  return found?.list === listVersion ? found.rules : null;
+  return found?.list === listVersion ? found.facts : null;
 }
+
+const rulesOf = (catalog: CardCatalog, id: PrintingId) => catalog.rulesOf(id);
+const textOf = (catalog: CardCatalog, id: PrintingId) => catalog.textOf(id);
+
+/** Deck-building facts for printings. */
+export const useCardRules = (
+  printingIds: readonly PrintingId[],
+): ReadonlyMap<PrintingId, CardRules> | null => useFacts(printingIds, rulesOf);
+
+/** Costs, colours and rules text for printings. */
+export const useCardTexts = (
+  printingIds: readonly PrintingId[],
+): ReadonlyMap<PrintingId, CardText> | null => useFacts(printingIds, textOf);
