@@ -468,6 +468,25 @@ export class Vault {
   }
 
   /**
+   * Writes what a deck is about and what it does (decision mtg-i1y.119); an
+   * empty description or no roles takes them away. Only what changed is
+   * recorded, and nothing when neither did.
+   */
+  describeDeck(deckId: DeckId, description: string, roles: readonly string[]): Promise<void> {
+    return this.#serial(async () => {
+      const deck = this.#state.decks.get(deckId);
+      const said = description.trim();
+      const does = roles.map((role) => role.trim());
+      const events: VaultEvent[] = [];
+      if (deck?.description !== said)
+        events.push({ ...this.#envelope(), type: "deck.described", deckId, description: said });
+      if (deck?.roles.join("\n") !== does.join("\n"))
+        events.push({ ...this.#envelope(), type: "deck.roles-set", deckId, roles: does });
+      await this.#commitAll(events);
+    });
+  }
+
+  /**
    * Changes a deck's format (tracer 8h, mtg-i1y.85). Cards in a slot the new
    * format lacks, such as the commander, move among the deck's cards.
    */

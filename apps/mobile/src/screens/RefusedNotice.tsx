@@ -71,6 +71,8 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "deck.token.linked":
     case "deck.token.unlinked":
     case "deck.bracket.targeted":
+    case "deck.described":
+    case "deck.roles-set":
     case "wish.added":
     case "wish.changed":
     case "wish.removed":
@@ -174,6 +176,9 @@ function changeOf(
       return `Changing the tokens of ${deckName(event.deckId)}`;
     case "deck.bracket.targeted":
       return `Setting the bracket of ${deckName(event.deckId)}`;
+    case "deck.described":
+    case "deck.roles-set":
+      return `Describing ${deckName(event.deckId)}`;
     case "wish.added":
       return "Adding to the wishlist";
     case "wish.changed":

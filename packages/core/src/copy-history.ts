@@ -116,6 +116,8 @@ export function copyHistory(
       case "deck.token.linked":
       case "deck.token.unlinked":
       case "deck.bracket.targeted":
+      case "deck.described":
+      case "deck.roles-set":
       case "intake.destination-chosen":
       case "prices.source-chosen":
       case "wish.added":

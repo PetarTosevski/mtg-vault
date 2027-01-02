@@ -98,6 +98,10 @@ export interface DeckState {
   readonly tokens: readonly PrintingId[];
   /** The Commander bracket it aims for (tracer G4); null for none. */
   readonly bracket: Bracket | null;
+  /** What its owner wrote about it; empty for nothing (decision mtg-i1y.119). */
+  readonly description: string;
+  /** What it does, in its owner's words: "Big Mana", "Burn" (decision mtg-i1y.119). */
+  readonly roles: readonly string[];
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -370,6 +374,8 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           face: null,
           tokens: [],
           bracket: null,
+          description: "",
+          roles: [],
           deleted: false,
         }),
         applied,
@@ -424,6 +430,15 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     }
     case "deck.bracket.targeted": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), bracket: event.bracket };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.described": {
+      const { description } = event;
+      const deck: DeckState = { ...liveDeck(state, event.deckId), description };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.roles-set": {
+      const deck: DeckState = { ...liveDeck(state, event.deckId), roles: event.roles };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
     }
     case "deck.format-changed": {

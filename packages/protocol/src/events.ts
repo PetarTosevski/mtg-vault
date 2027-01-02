@@ -226,6 +226,39 @@ export const DeckBracketTargeted = z.strictObject({
 });
 export type DeckBracketTargeted = z.infer<typeof DeckBracketTargeted>;
 
+/** What a deck's owner wrote about it; empty for nothing (decision mtg-i1y.119). */
+export const DeckDescription = z.string().trim().max(1000);
+
+/**
+ * What a deck does, in its owner's words ("Big Mana", "Burn"): at most eight
+ * short labels, none twice whatever its capitals (decision mtg-i1y.119).
+ */
+export const DeckRoles = z
+  .array(z.string().trim().min(1).max(30))
+  .max(8)
+  .refine((roles) => new Set(roles.map((role) => role.toLowerCase())).size === roles.length, {
+    message: "a role is listed twice",
+  });
+export type DeckRoles = z.infer<typeof DeckRoles>;
+
+/** The user wrote, changed or emptied a deck's description (decision mtg-i1y.119). */
+export const DeckDescribed = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.described"),
+  deckId: DeckId,
+  description: DeckDescription,
+});
+export type DeckDescribed = z.infer<typeof DeckDescribed>;
+
+/** The user set a deck's roles, all of them at once: they are one short setting (decision mtg-i1y.119). */
+export const DeckRolesSet = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.roles-set"),
+  deckId: DeckId,
+  roles: DeckRoles,
+});
+export type DeckRolesSet = z.infer<typeof DeckRolesSet>;
+
 /**
  * The deck's format changed (tracer 8h, mtg-i1y.85). Copies in a slot the new
  * format lacks are moved out first; a list deck's lines in such a slot become
@@ -494,6 +527,8 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckTokenLinked,
   DeckTokenUnlinked,
   DeckBracketTargeted,
+  DeckDescribed,
+  DeckRolesSet,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

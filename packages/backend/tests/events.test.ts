@@ -469,6 +469,20 @@ describe("events.push: places and moves (tracer 5)", () => {
     const [place] = await t.run((ctx) => ctx.db.query("places").collect());
     expect(JSON.parse(place!.body)).toMatchObject({ bracket: 3 });
     await expect(as.mutation(api.events.push, { events: [aim(92, 6)] })).rejects.toThrow();
+    // What the deck is about and what it does (decision mtg-i1y.119).
+    const about = [
+      { ...envelope(93), type: "deck.described", deckId, description: "Many goblins." },
+      { ...envelope(94), type: "deck.roles-set", deckId, roles: ["Tokens", "Aggro"] },
+    ];
+    await as.mutation(api.events.push, { events: about });
+    const [described] = await t.run((ctx) => ctx.db.query("places").collect());
+    expect(JSON.parse(described!.body)).toMatchObject({
+      bracket: 3,
+      description: "Many goblins.",
+      roles: ["Tokens", "Aggro"],
+    });
+    const twice = { ...envelope(95), type: "deck.roles-set", deckId, roles: ["Burn", "burn"] };
+    await expect(as.mutation(api.events.push, { events: [twice] })).rejects.toThrow();
   });
 
   it("takes a destination for new cards, and refuses one that does not exist (tracer F1)", async () => {

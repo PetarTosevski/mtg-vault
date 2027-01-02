@@ -73,6 +73,8 @@ describe("stored collection rows", () => {
       face: null,
       tokens: [],
       bracket: null,
+      description: "",
+      roles: [],
       deleted: false,
     });
     const list = {
@@ -83,6 +85,8 @@ describe("stored collection rows", () => {
       face: { oracleId: copy.printingId, printingId: copy.printingId },
       tokens: [copy.printingId],
       bracket: 3,
+      description: "Goblins, many of them.",
+      roles: ["Tokens", "Aggro"],
       deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);

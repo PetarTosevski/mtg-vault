@@ -87,6 +87,8 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.token.linked":
       case "deck.token.unlinked":
       case "deck.bracket.targeted":
+      case "deck.described":
+      case "deck.roles-set":
         decks.add(event.deckId);
         break;
       case "deck.format-changed":

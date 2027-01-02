@@ -72,6 +72,8 @@ export function Field(props: {
   placeholder?: string;
   /** Room for several lines, such as a pasted list. */
   multiline?: boolean;
+  /** The most characters it takes. */
+  maxLength?: number;
 }) {
   return (
     <TextInput
@@ -81,6 +83,7 @@ export function Field(props: {
       value={props.value}
       onChangeText={props.onChange}
       multiline={props.multiline}
+      maxLength={props.maxLength}
       style={[styles.input, props.multiline && styles.lines]}
     />
   );

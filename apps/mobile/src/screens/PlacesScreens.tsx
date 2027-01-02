@@ -8,6 +8,7 @@ import { useSession } from "../shell/session.tsx";
 import { colors, fonts } from "../theme.ts";
 import { describeBought, describeWorth, useWorth } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
+import { DeckAbout } from "./decks/DeckAbout.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
 import { FORMAT_NAMES } from "./decks/formats.ts";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
@@ -106,6 +107,7 @@ export function DeckScreen() {
           onPress={() => router.push(`/deck/${deck.id}/goldfish`)}
         />
       </Row>
+      <DeckAbout key={`about:${deck.id}`} deck={deck} />
       <DeckView
         key={deck.id}
         deck={deck}

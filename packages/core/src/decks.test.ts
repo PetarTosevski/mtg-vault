@@ -45,10 +45,41 @@ describe("built decks (tracer 8)", () => {
         face: null,
         tokens: [],
         bracket: null,
+        description: "",
+        roles: [],
         deleted: false,
       },
     ]);
     expect(VaultEvent.parse((await store.readAll())[0]).type).toBe("deck.created");
+  });
+
+  it("keeps what its owner wrote about it and what it does (decision mtg-i1y.119)", async () => {
+    const { store, vault } = await setup();
+    const id = await vault.createDeck("Azula", "commander");
+    await vault.describeDeck(id, "  Burn them all.  ", ["Big Mana", " Burn "]);
+    expect(vault.decks()[0]).toMatchObject({
+      description: "Burn them all.",
+      roles: ["Big Mana", "Burn"],
+    });
+    // Only what changed is recorded, and nothing when nothing did.
+    const types = async () => (await store.readAll()).map((event) => event.type);
+    expect(await types()).toEqual(["deck.created", "deck.described", "deck.roles-set"]);
+    await vault.describeDeck(id, "Burn them all.", ["Big Mana", "Burn"]);
+    expect(await types()).toHaveLength(3);
+    await vault.describeDeck(id, "", ["Big Mana", "Burn"]);
+    expect((await types()).at(-1)).toBe("deck.described");
+    expect(vault.decks()[0]).toMatchObject({ description: "", roles: ["Big Mana", "Burn"] });
+    // Too long, too many, or one twice: not a description (rule 6).
+    await expect(vault.describeDeck(id, "x".repeat(1001), [])).rejects.toThrow();
+    await expect(vault.describeDeck(id, "", ["Burn", "burn"])).rejects.toThrow();
+    await expect(
+      vault.describeDeck(
+        id,
+        "",
+        Array.from({ length: 9 }, (_, n) => `r${n}`),
+      ),
+    ).rejects.toThrow();
+    expect(await types()).toHaveLength(4);
   });
 
   it("holds real copies: a card in a deck has left its old place", async () => {
