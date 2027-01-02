@@ -151,7 +151,7 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
 /** A stored deck row as core's deck. */
 export function toDeck(place: Extract<StoredPlace, { kind: "deck" }>): DeckState {
   const { id, name, format, deckKind, lines, proxies, face, tokens, bracket, deleted } = place;
-  const { description, roles, public: shared, highlights, cardRoles } = place;
+  const { description, roles, public: shared, highlights, cardRoles, roleTargets } = place;
   return {
     id,
     name,
@@ -167,6 +167,7 @@ export function toDeck(place: Extract<StoredPlace, { kind: "deck" }>): DeckState
     public: shared,
     highlights,
     cardRoles,
+    roleTargets,
     deleted,
   };
 }

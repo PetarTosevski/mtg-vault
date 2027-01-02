@@ -648,6 +648,18 @@ export class Vault {
   }
 
   /**
+   * Sets how many cards of a role a deck aims for (mtg-e3t.73); null goes back
+   * to the usual number. Nothing is recorded when it is so already.
+   */
+  targetRole(deckId: DeckId, role: CardRole, count: number | null): Promise<void> {
+    return this.#serial(async () => {
+      const set = this.#state.decks.get(deckId)?.roleTargets.find((one) => one.role === role);
+      if ((set?.count ?? null) === count) return;
+      await this.#commit({ ...this.#envelope(), type: "deck.role-targeted", deckId, role, count });
+    });
+  }
+
+  /**
    * Makes a deck public, for anyone with its link to see, or private again
    * (decision mtg-i1y.119). Nothing is recorded when it already is.
    */

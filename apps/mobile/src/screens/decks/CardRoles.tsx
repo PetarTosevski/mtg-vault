@@ -16,8 +16,8 @@ export const ROLE_NAMES: Readonly<Record<DeckRole, string>> = {
 };
 
 /** The roles one card can be given, on short labels. */
-const CHOICES = DECK_ROLES.filter((role): role is CardRole => role !== "unknown");
-const LABELS: Readonly<Record<CardRole, string>> = {
+export const CHOICES = DECK_ROLES.filter((role): role is CardRole => role !== "unknown");
+export const LABELS: Readonly<Record<CardRole, string>> = {
   ramp: "Ramp",
   draw: "Card draw",
   interaction: "Interaction",

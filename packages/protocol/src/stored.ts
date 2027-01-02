@@ -6,6 +6,7 @@ import {
   DeckDescription,
   DeckFormat,
   CardRoleChoice,
+  RoleTarget,
   DeckHighlights,
   DeckKind,
   DeckRoles,
@@ -112,6 +113,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     highlights: DeckHighlights.default([]),
     /** The roles the user corrected for its cards (mtg-i1y.59). */
     cardRoles: z.array(CardRoleChoice).default([]),
+    /** How many cards of a role it aims for, where the user changed it (mtg-e3t.73). */
+    roleTargets: z.array(RoleTarget).default([]),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

@@ -40,6 +40,13 @@ test("a deck is built from the book, with its cards as strips and its bracket ch
   await page.getByRole("button", { name: "Count Sol Ring as Card draw" }).click();
   await expect(deck.getByRole("heading", { name: "Card draw" })).toBeVisible();
 
+  // This deck wants fewer of them than usual.
+  await deck.getByRole("button", { name: "Change the targets of Krenko" }).click();
+  await deck.getByLabel("Target for Card draw").fill("2");
+  await deck.getByRole("button", { name: "Save the targets of Krenko" }).click();
+  await expect(deck.getByText("1 / 2", { exact: true })).toBeVisible();
+  await deck.getByRole("button", { name: "Change the targets of Krenko" }).click();
+
   const scan = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();

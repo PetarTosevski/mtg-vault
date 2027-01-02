@@ -74,6 +74,8 @@ export function Field(props: {
   multiline?: boolean;
   /** The most characters it takes. */
   maxLength?: number;
+  /** For a whole number: a phone shows its number keys. */
+  numeric?: boolean;
 }) {
   return (
     <TextInput
@@ -84,6 +86,7 @@ export function Field(props: {
       onChangeText={props.onChange}
       multiline={props.multiline}
       maxLength={props.maxLength}
+      inputMode={props.numeric ? "numeric" : "text"}
       style={[styles.input, props.multiline && styles.lines]}
     />
   );

@@ -4,6 +4,7 @@ import type {
   BinderId,
   Bracket,
   CardRoleChoice,
+  RoleTarget,
   PlaceScheme,
   BoxId,
   CopyAttributes,
@@ -110,6 +111,8 @@ export interface DeckState {
   readonly highlights: readonly OracleId[];
   /** The roles the user corrected for its cards (mtg-i1y.59). */
   readonly cardRoles: readonly CardRoleChoice[];
+  /** How many cards of a role it aims for, where the user changed it (mtg-e3t.73). */
+  readonly roleTargets: readonly RoleTarget[];
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -387,6 +390,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           public: false,
           highlights: [],
           cardRoles: [],
+          roleTargets: [],
           deleted: false,
         }),
         applied,
@@ -462,6 +466,14 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const others = deck.cardRoles.filter((one) => one.oracleId !== oracleId);
       const cardRoles = role === null ? others : [...others, { oracleId, role }];
       return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, cardRoles }), applied };
+    }
+    case "deck.role-targeted": {
+      const deck = liveDeck(state, event.deckId);
+      const { role, count } = event;
+      const others = deck.roleTargets.filter((one) => one.role !== role);
+      const roleTargets = count === null ? others : [...others, { role, count }];
+      const next: DeckState = { ...deck, roleTargets };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, next), applied };
     }
     case "deck.shared": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), public: event.public };

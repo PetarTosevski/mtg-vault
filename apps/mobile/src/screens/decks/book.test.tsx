@@ -67,6 +67,22 @@ describe("the book beside the inspector, on a wide window (tracers G1 and G2)", 
     expect(screen.queryByRole("heading", { name: "Interaction" })).toBeNull();
     await press(user, "Count Lightning Bolt by its automatic role");
     expect(await screen.findByRole("heading", { name: "Interaction" })).toBeOnTheScreen();
+    // The deck's own targets, and back to the usual number.
+    await press(user, "Change the targets of Krenko");
+    await user.type(screen.getByLabelText("Target for Interaction"), "x");
+    await press(user, "Save the targets of Krenko");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Interaction: a whole number from 0 to 99.",
+    );
+    await user.clear(screen.getByLabelText("Target for Interaction"));
+    await user.type(screen.getByLabelText("Target for Interaction"), "2");
+    await press(user, "Save the targets of Krenko");
+    expect(await screen.findByText("1 / 2")).toBeOnTheScreen();
+    await press(user, "Change the targets of Krenko");
+    expect(screen.getByLabelText("Target for Interaction")).toHaveDisplayValue("2");
+    await press(user, "Clear the targets of Krenko");
+    await press(user, "Save the targets of Krenko");
+    expect(await screen.findByText("1 / 10 · low")).toBeOnTheScreen();
     await press(user, "By type");
     expect(screen.getByRole("heading", { name: "Instants" })).toBeOnTheScreen();
 

@@ -285,6 +285,26 @@ export const DeckCardRoleSet = z.strictObject({
 });
 export type DeckCardRoleSet = z.infer<typeof DeckCardRoleSet>;
 
+/** The most cards of a role a deck can aim for. */
+export const MAX_ROLE_TARGET = 99;
+
+/** How many cards of a role the user wants in one deck, instead of the usual number. */
+export const RoleTarget = z.strictObject({
+  role: CardRole,
+  count: z.int().min(0).max(MAX_ROLE_TARGET),
+});
+export type RoleTarget = z.infer<typeof RoleTarget>;
+
+/** The user set how many cards of a role a deck aims for; null goes back to the usual number (mtg-e3t.73). */
+export const DeckRoleTargeted = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.role-targeted"),
+  deckId: DeckId,
+  role: CardRole,
+  count: RoleTarget.shape.count.nullable(),
+});
+export type DeckRoleTargeted = z.infer<typeof DeckRoleTargeted>;
+
 /** The cards a deck's owner picked to show off on its poster: at most four, none twice (decision mtg-i1y.119). */
 export const DeckHighlights = z
   .array(OracleId)
@@ -587,6 +607,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckShared,
   DeckHighlightsSet,
   DeckCardRoleSet,
+  DeckRoleTargeted,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

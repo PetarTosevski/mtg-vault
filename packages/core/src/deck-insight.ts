@@ -6,6 +6,7 @@ import type {
   OracleId,
   TwoCardCombo,
 } from "@mtg/protocol";
+import type { DeckState } from "./collection.ts";
 
 /*
  * What a deck's cards say about it beyond its legality (canvas "Deck builder
@@ -154,9 +155,18 @@ export function roleOf(
 }
 
 /**
- * How many cards of a role a 100-card Commander deck usually wants (canvas
- * "Desktop · Grimoire": ramp 10, card draw 10, interaction 10, board wipes 3,
- * lands 37); null for a role without a usual number.
+ * How many cards of a role a 100-card Commander deck usually wants: where a
+ * deck starts until its owner sets their own (`targetOf`). First taken from
+ * the canvas, then checked on 2027-01-02 (mtg-e3t.73) against:
+ * - EDHREC, "How to Build a Commander Deck" (Brian Cain, 2024-11-25): lands 36
+ *   to 38, ramp 8 to 12, draw 8 to 10, interaction 8 to 10 with at least two
+ *   wipes among them. https://edhrec.com/guides/how-to-build-a-commander-deck
+ * - Playgroup's measure of 382,537 played decks, here its five-colour ones, as
+ *   the typical deck and the middle half: lands 37 (35 to 38), ramp 16 (12 to
+ *   20), draw 11 (8 to 14), targeted removal 9 (6 to 12) and counterspells 1
+ *   (0 to 2), wipes 2 (1 to 4). It counts a card under every role it has; this
+ *   app under one. https://playgroup.gg/commander/deck-template
+ * Null for a role without a usual number.
  */
 export const ROLE_TARGETS: Readonly<Record<DeckRole, number | null>> = {
   ramp: 10,
@@ -168,6 +178,18 @@ export const ROLE_TARGETS: Readonly<Record<DeckRole, number | null>> = {
   land: 37,
   unknown: null,
 };
+
+/**
+ * How many cards of a role a deck aims for: what its owner set (mtg-e3t.73),
+ * else the usual number for a Commander deck; null for no target.
+ */
+export function targetOf(
+  deck: Pick<DeckState, "format" | "roleTargets">,
+  role: DeckRole,
+): number | null {
+  const set = deck.roleTargets.find((one) => one.role === role);
+  return set?.count ?? (deck.format === "commander" ? ROLE_TARGETS[role] : null);
+}
 
 /** How a count stands against its target: well under it, well over it, or about right. */
 export function againstTarget(count: number, target: number | null): "low" | "high" | "fine" {

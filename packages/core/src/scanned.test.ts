@@ -1,7 +1,7 @@
 import { VaultEvent } from "@mtg/protocol";
 import type { DeckId, Location } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
-import { Vault, filingPlace, isVaultError, roleOf, wishesFilledBy } from "./index.ts";
+import { Vault, filingPlace, isVaultError, roleOf, targetOf, wishesFilledBy } from "./index.ts";
 import {
   FixtureCatalog,
   InMemoryEventStore,
@@ -183,5 +183,28 @@ describe("a card's role corrected in a deck (mtg-i1y.59)", () => {
     const set = (await store.readAll()).filter((e) => e.type === "deck.card-role-set");
     expect(set).toHaveLength(2);
     expect(VaultEvent.parse(set[0])).toEqual(set[0]);
+  });
+});
+
+describe("how many cards of a role a deck aims for (mtg-e3t.73)", () => {
+  it("starts at the usual number for Commander, and is the deck's own once set", async () => {
+    const { store, vault } = await setup();
+    const fast = await vault.createDeck("Fast", "commander");
+    await vault.createDeck("Slow", "commander");
+    const burn = await vault.createDeck("Burn", "modern");
+    const lands = () => vault.decks().map((deck) => targetOf(deck, "land"));
+    expect(lands()).toEqual([37, 37, null]);
+    await vault.targetRole(fast, "land", 33);
+    await vault.targetRole(fast, "land", 33);
+    await vault.targetRole(burn, "land", 0);
+    expect(lands()).toEqual([33, 37, 0]);
+    expect(targetOf(vault.decks()[0]!, "ramp")).toBe(10);
+    await vault.targetRole(fast, "land", null);
+    await vault.targetRole(burn, "land", null);
+    expect(lands()).toEqual([37, 37, null]);
+    const set = (await store.readAll()).filter((e) => e.type === "deck.role-targeted");
+    expect(set).toHaveLength(4);
+    expect(VaultEvent.parse(set[0])).toEqual(set[0]);
+    await expect(vault.targetRole(fast, "land", 100)).rejects.toThrow();
   });
 });

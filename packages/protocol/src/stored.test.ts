@@ -78,6 +78,7 @@ describe("stored collection rows", () => {
       public: false,
       highlights: [],
       cardRoles: [],
+      roleTargets: [],
       deleted: false,
     });
     const list = {
@@ -93,6 +94,7 @@ describe("stored collection rows", () => {
       public: true,
       highlights: [copy.printingId],
       cardRoles: [{ oracleId: copy.printingId, role: "ramp" }],
+      roleTargets: [{ role: "land", count: 33 }],
       deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);

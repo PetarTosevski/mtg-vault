@@ -34,6 +34,7 @@ export {
   DECK_ROLES,
   ROLE_TARGETS,
   againstTarget,
+  targetOf,
   bracketKindsOf,
   bracketLimit,
   comboBracket,

@@ -92,6 +92,7 @@ export function footprint(events: Iterable<VaultEvent>): Footprint {
       case "deck.shared":
       case "deck.highlights-set":
       case "deck.card-role-set":
+      case "deck.role-targeted":
         decks.add(event.deckId);
         break;
       case "deck.format-changed":

@@ -1,7 +1,6 @@
 import {
   BRACKET_KINDS,
   DECK_ROLES,
-  ROLE_TARGETS,
   TYPE_GROUPS,
   againstTarget,
   bracketKindsOf,
@@ -10,6 +9,7 @@ import {
   estimateBracket,
   groupCards,
   roleOf,
+  targetOf,
   typeGroupOf,
 } from "@mtg/core";
 import type { BracketKind, DeckSign, DeckState, TypeGroup, Vault } from "@mtg/core";
@@ -20,6 +20,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, manaColors } from "../../theme.ts";
 import { Button, Muted, Row } from "../places/ui.tsx";
 import { ROLE_NAMES, RolePicker } from "./CardRoles.tsx";
+import { RoleTargets } from "./RoleTargets.tsx";
 import { Signs } from "./signs.tsx";
 import type { ComboLine } from "./use-deck-combos.ts";
 
@@ -316,7 +317,7 @@ function grouped(strips: readonly Strip[], view: StripView, deck: DeckState): St
         ({ group, cards }) => ({
           title: ROLE_NAMES[group],
           strips: cards,
-          target: deck.format === "commander" ? ROLE_TARGETS[group] : null,
+          target: targetOf(deck, group),
         }),
       );
     case "type":
@@ -326,9 +327,18 @@ function grouped(strips: readonly Strip[], view: StripView, deck: DeckState): St
   }
 }
 
+function countsByRole(strips: readonly Strip[], deck: DeckState): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const { rules, count } of strips) {
+    const role = roleOf(rules, deck.cardRoles);
+    counts.set(role, (counts.get(role) ?? 0) + count);
+  }
+  return counts;
+}
+
 /**
  * The deck's cards as strips: every card, by role with how many a deck usually
- * wants (a Commander deck's numbers, so only shown for one), or by type.
+ * wants or its owner set for it, or by type.
  */
 export function StripList(props: {
   deck: DeckState;
@@ -342,6 +352,7 @@ export function StripList(props: {
   const [view, setView] = useState<StripView>("all");
   /** The card whose role is being corrected, where no inspector does that (a phone). */
   const [correcting, setCorrecting] = useState<string | null>(null);
+  const [targeting, setTargeting] = useState(false);
   if (strips.length === 0) return <Muted>No cards in this deck yet.</Muted>;
   return (
     <View style={styles.list}>
@@ -357,6 +368,22 @@ export function StripList(props: {
             : "A card counted wrongly? Press its name to change its role."}
         </Muted>
       ) : null}
+      {view !== "role" ? null : targeting ? (
+        <RoleTargets
+          deck={deck}
+          counts={countsByRole(strips, deck)}
+          attempt={props.attempt}
+          onDone={() => setTargeting(false)}
+        />
+      ) : (
+        <Row>
+          <Button
+            label="Change targets"
+            name={`Change the targets of ${deck.name}`}
+            onPress={() => setTargeting(true)}
+          />
+        </Row>
+      )}
       {grouped(strips, view, deck).map(({ title, strips: rows, target }) => {
         const count = rows.reduce((sum, strip) => sum + strip.count, 0);
         const standing = againstTarget(count, target);
@@ -377,7 +404,7 @@ export function StripList(props: {
                 <View
                   style={[
                     styles.fill,
-                    { width: `${Math.min(100, Math.round((count / target) * 100))}%` },
+                    { width: `${Math.min(100, Math.round((count / Math.max(1, target)) * 100))}%` },
                     standing === "low" && styles.fillLow,
                   ]}
                 />
