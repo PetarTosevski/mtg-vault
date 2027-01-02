@@ -56,6 +56,9 @@ pnpm backend:setup    # once: local Convex backend in test mode (keys, secret); 
 pnpm backend:dev      # run it (no account, no cloud); prints test sign-in codes
 pnpm --filter @mtg/mobile web     # run the Expo app in the browser
 pnpm --filter @mtg/mobile start   # Expo dev server (phones via a dev build)
+pnpm --filter @mtg/mobile eas build --profile preview --platform android       # the install file (production backend)
+pnpm --filter @mtg/mobile eas build --profile development --platform android   # the development app, "Black Lotus (dev)"
+pnpm --filter @mtg/mobile ota --message "what changed"   # JavaScript-only change to installed preview builds, no reinstall
 ```
 
 Workspace: `packages/protocol` (zod schemas), `packages/core` (domain;
@@ -67,7 +70,7 @@ protocol's zod schemas; client-callable functions only through `convex/lib/funct
 tests with convex-test), `packages/export-csv` (collection export formats: plain CSV, Moxfield, ManaBox; platform-free, the app saves the file through `src/save-file.web.ts`), `packages/import-cards` (reads deck lists, Moxfield/ManaBox collection CSVs and decks from Scryfall, ManaBox and Archidekt links, matches their cards and works out what is new; platform-free, the app picks the file through `src/pick-file.web.ts`), `packages/sync-convex` (`ConvexSyncTransport`: the client side of sync; its contract suite runs against the real backend functions through convex-test), `packages/store-tabs` (`TabSharedEventStore`: on the web one
 tab owns the database and serves the other tabs, which refresh on every
 append), `apps/mobile` (Expo app; one file per screen address in `app/`, screens in `src/screens`, navigation in `src/shell`; `src/composition.ts` is the composition
-root for phones, `src/composition.web.ts` for the web build; scanning is `src/screens/scan`, whose camera (`ScanCamera.tsx`) is native only: the web build gets `ScanCamera.web.tsx`, and Jest gets `src/testing/camera-stub.tsx` in place of the camera libraries, where a test says what the camera reads). Use only expo-sqlite's async API: on the web its sync API needs
+root for phones, `src/composition.web.ts` for the web build; scanning is `src/screens/scan`, whose camera (`ScanCamera.tsx`) is native only: the web build gets `ScanCamera.web.tsx`, and Jest gets `src/testing/camera-stub.tsx` in place of the camera libraries, where a test says what the camera reads). Raise `version` in `apps/mobile/app.json` with every native change (a library, permission, icon, minimum Android): over-the-air updates reach only builds of the same version. Use only expo-sqlite's async API: on the web its sync API needs
 cross-origin isolation headers the Expo dev server does not send. Packages export their TypeScript sources directly (no build step);
 `tsc -b` only typechecks. The app reads `EXPO_PUBLIC_CONVEX_URL` from `apps/mobile/.env.local`
 (git-ignored); for development it is the local backend's URL from `packages/backend/.env.local`. Tests: Vitest for packages, Jest (`jest-expo`) for

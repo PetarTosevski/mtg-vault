@@ -86,7 +86,12 @@ export default tseslint.config(
     files: ["**/*.config.js", "apps/mobile/plugins/*.js"],
     languageOptions: {
       sourceType: "commonjs",
-      globals: { module: "writable", require: "readonly", __dirname: "readonly" },
+      globals: {
+        module: "writable",
+        require: "readonly",
+        __dirname: "readonly",
+        process: "readonly",
+      },
     },
     // Tool configs (Metro, Jest) and Expo config plugins are CommonJS by the tools' own convention.
     rules: { "@typescript-eslint/no-require-imports": "off" },
