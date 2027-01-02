@@ -80,6 +80,15 @@ export default defineSchema({
   }).index("by_version", ["version"]),
 
   /**
+   * The preconstructed products devices can pick from (decision mtg-i1y.116):
+   * one row, a PreconList as JSON, replaced daily from MTGJSON by `precons.daily`.
+   */
+  precons: defineTable({
+    schemaVersion: v.number(),
+    body: v.string(),
+  }),
+
+  /**
    * Prices over time (tracer PH1, decision mtg-i1y.101): for each printing
    * someone owns or wishes for, the card list's price columns on a day.
    * Written by the daily card list run; a row is stored only when a price

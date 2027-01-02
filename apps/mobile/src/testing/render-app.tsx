@@ -95,6 +95,7 @@ export const testServices = (
     source.from === "site"
       ? fetchDeck(source.address)
       : Promise.reject(new Error("no server in this test")),
+  loadPrecons: () => Promise.reject(new Error("no server in this test")),
   prices: new MemoryPriceHistory(),
   close: () => {},
   ...overrides,

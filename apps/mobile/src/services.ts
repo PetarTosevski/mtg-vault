@@ -8,7 +8,7 @@ import type {
   VaultDeps,
 } from "@mtg/core";
 import { randomUUID } from "expo-crypto";
-import type { LoadDeck } from "./load-deck.ts";
+import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
 
 /** What the composition root hands the app for one signed-in account. */
 export interface AppServices {
@@ -30,6 +30,8 @@ export interface AppServices {
   };
   /** Loads a deck from its link on another site (tracers I3, I4). */
   loadDeck: LoadDeck;
+  /** Loads the preconstructed products there are (decision mtg-i1y.116). */
+  loadPrecons: LoadPrecons;
   /** A card's recorded prices, read from the server when asked (tracer PH1). */
   prices: PriceHistory;
   /** Stops syncing (the account was left: sign-out or another account). */

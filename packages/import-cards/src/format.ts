@@ -16,6 +16,11 @@ export interface ReadImport {
   /** The deck's name, when the file gives one. */
   readonly deckName: string | null;
   readonly rows: readonly ImportRow[];
+  /**
+   * The tokens that come with it, when the source says: a deck links them, and
+   * they are no cards of its list (decision mtg-1fb).
+   */
+  readonly tokens?: readonly ImportRow[];
   /** Lines that name no card this format can read: shown for review, never skipped silently. */
   readonly unread: readonly UnreadLine[];
 }

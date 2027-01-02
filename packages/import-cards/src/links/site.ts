@@ -5,7 +5,11 @@ export type DeckSource =
   /** The site itself, by this device. */
   | { readonly from: "site"; readonly address: string }
   /** Our server, for a site that answers browsers only on its own pages. */
-  | { readonly from: "server"; readonly site: "manabox" | "archidekt"; readonly id: string };
+  | {
+      readonly from: "server";
+      readonly site: "manabox" | "archidekt" | "mtgjson";
+      readonly id: string;
+    };
 
 /** A site whose deck links are recognised (rule A5: each that can be loaded is its own module). */
 export interface DeckSite {

@@ -31,6 +31,14 @@ export {
 export { SpellbookVariant, TwoCardCombo, spellbookComboUrl } from "./combo.ts";
 export { ArchidektDeck, ArchidektDeckId } from "./archidekt.ts";
 export { ManaBoxDeck, ManaBoxDeckId } from "./manabox.ts";
+export {
+  MtgjsonDeckFile,
+  MtgjsonDeckList,
+  PRECON_LIST_VERSION,
+  PreconId,
+  PreconList,
+  type PreconCard,
+} from "./precon.ts";
 export { ScryfallBulkIndex, ScryfallCard, ScryfallDeck, ScryfallSearchPage } from "./scryfall.ts";
 export {
   Condition,

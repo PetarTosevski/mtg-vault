@@ -2,7 +2,7 @@ import { Vault, VaultError } from "@mtg/core";
 import type { CardCatalog, CatalogStatus, PriceHistory, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { LoadDeck } from "./load-deck.ts";
+import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
 import type { AppServices } from "./services.ts";
 
 interface VaultContextValue {
@@ -19,6 +19,8 @@ interface VaultContextValue {
   catalogStatus: CatalogStatus;
   /** Loads a deck from its link on another site. */
   loadDeck: LoadDeck;
+  /** Loads the preconstructed products there are. */
+  loadPrecons: LoadPrecons;
   /** A card's recorded prices, read from the server when asked. */
   prices: PriceHistory;
 }
@@ -27,7 +29,14 @@ const VaultContext = createContext<VaultContextValue | null>(null);
 
 type OpenState =
   | { status: "opening" }
-  | { status: "open"; vault: Vault; catalog: CardCatalog; loadDeck: LoadDeck; prices: PriceHistory }
+  | {
+      status: "open";
+      vault: Vault;
+      catalog: CardCatalog;
+      loadDeck: LoadDeck;
+      loadPrecons: LoadPrecons;
+      prices: PriceHistory;
+    }
   | { status: "failed" };
 
 /**
@@ -66,7 +75,15 @@ export function VaultProvider({
       deadline = setTimeout(() => reject(new VaultError("OPEN_TIMED_OUT")), OPEN_TIMEOUT_MS);
     });
     const opening = services.then(
-      async ({ deps, onExternalChange, onRefused, catalogStatus: cards, loadDeck, prices }) => {
+      async ({
+        deps,
+        onExternalChange,
+        onRefused,
+        catalogStatus: cards,
+        loadDeck,
+        loadPrecons,
+        prices,
+      }) => {
         const vault = await Vault.open(deps);
         if (live) setCatalogStatus(cards.current());
         const stopStatus = cards.onChange((status) => {
@@ -88,7 +105,7 @@ export function VaultProvider({
           stopRefused();
           stopStatus();
         };
-        return { vault, catalog: deps.catalog, loadDeck, prices };
+        return { vault, catalog: deps.catalog, loadDeck, loadPrecons, prices };
       },
     );
     Promise.race([opening, timedOut])
@@ -138,6 +155,7 @@ export function VaultProvider({
         dismissRefused,
         catalogStatus,
         loadDeck: state.loadDeck,
+        loadPrecons: state.loadPrecons,
         prices: state.prices,
       }}
     >

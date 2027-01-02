@@ -59,6 +59,11 @@ const DeckLinkErrors = {
     "The site answered with something this app can't read. Copy the deck as text there and paste it here.",
 } as const satisfies Record<string, string>;
 
+/** Preconstructed products (decision mtg-i1y.116): the list of them, and one's cards. */
+const PreconErrors = {
+  PRECONS_NOT_LOADED: "The preconstructed products could not be loaded. Try again in a moment.",
+} as const satisfies Record<string, string>;
+
 /** Reading a card's recorded prices from the server (tracer PH1). */
 const PriceErrors = {
   PRICE_HISTORY_NOT_REACHED: "The prices could not be read. Check your connection and try again.",
@@ -70,6 +75,7 @@ const ALL = {
   ...AuthErrors,
   ...DeviceErrors,
   ...DeckLinkErrors,
+  ...PreconErrors,
   ...PriceErrors,
 } as const;
 

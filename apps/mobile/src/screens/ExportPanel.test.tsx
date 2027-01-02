@@ -45,6 +45,7 @@ async function setup(status: CatalogStatus = { state: "ready", version: "fixture
     catalogStatus: { current: () => status, onChange: () => () => undefined },
     device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
     loadDeck: () => Promise.reject(new Error("not used")),
+    loadPrecons: () => Promise.reject(new Error("not used")),
     prices: new MemoryPriceHistory(),
     close: () => {},
   };

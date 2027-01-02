@@ -9,6 +9,15 @@ export { deckLinkIn } from "./links/index.ts";
 export type { DeckSource } from "./links/site.ts";
 export type { LineProblem, ReadImport, UnreadLine } from "./format.ts";
 export { matchRows, type MatchedRow, type Matches, type UnmatchedRow } from "./match.ts";
+export {
+  PRECON_GROUPS,
+  preconSource,
+  readPrecon,
+  readPreconList,
+  searchPrecons,
+  type Precon,
+  type PreconGroup,
+} from "./precons.ts";
 
 /** The formats that can be read, each asked in turn whether the text is its own. */
 const IMPORT_FORMATS: readonly ImportFormat[] = [moxfieldImport, manaboxImport, decklist];

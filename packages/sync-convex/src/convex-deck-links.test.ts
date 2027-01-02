@@ -1,6 +1,6 @@
 import { makeTest, signedInAs } from "@mtg/backend/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadDeckThroughServer } from "./convex-deck-links.ts";
+import { loadDeckThroughServer, loadPreconsThroughServer } from "./convex-deck-links.ts";
 
 const ID = "OqUd1vrIRD--RJGH4ZfedQ";
 /** What the app reads of a card in ManaBox's answer of 2026-12-27. */
@@ -108,5 +108,61 @@ describe("loadDeckThroughServer", () => {
     );
     expect(asked).toHaveBeenCalledTimes(10);
     await expect(loadDeckThroughServer(theirs.as, "manabox", ID)).resolves.toBeDefined();
+  });
+
+  it("asks MTGJSON for a preconstructed product's cards, and passes on only what the app reads", async () => {
+    const { as } = await signedInAs(makeTest());
+    const ring = {
+      name: "Sol Ring",
+      count: 1,
+      isFoil: true,
+      finishes: ["nonfoil", "foil"],
+      setCode: "FIC",
+      number: "357",
+      identifiers: { scryfallId: card.scryfallId },
+    };
+    const data = { name: "Revival Trance", type: "Commander Deck", mainBoard: [ring] };
+    asked.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          meta: { date: "2027-01-01" },
+          data: {
+            ...data,
+            code: "FIC",
+            mainBoard: [
+              { ...ring, text: "{T}: Add {C}{C}.", identifiers: { ...ring.identifiers, x: "1" } },
+            ],
+          },
+        }),
+      ),
+    );
+    expect(await loadDeckThroughServer(as, "mtgjson", "DandânDeck_SLD")).toEqual({ data });
+    expect(asked.mock.calls.map(([url]) => url)).toEqual([
+      "https://mtgjson.com/api/v5/decks/Dand%C3%A2nDeck_SLD.json",
+    ]);
+    for (const id of ["", "../DeckList", "a/b", "a.json", "a b"])
+      await expect(loadDeckThroughServer(as, "mtgjson", id)).rejects.toThrow(
+        code("DECK_LINK_NOT_FOUND"),
+      );
+    expect(asked).toHaveBeenCalledTimes(1);
+    // Picking one product after another is not held to a pasted link's ten.
+    for (let i = 0; i < 20; i++) await loadDeckThroughServer(as, "mtgjson", "A_B");
+  });
+
+  it("loads the preconstructed products there are", async () => {
+    const t = makeTest();
+    const list = { data: [{ fileName: "A_B", name: "A", type: "Commander Deck", code: "B" }] };
+    asked.mockResolvedValue(Response.json(list));
+    await expect(loadPreconsThroughServer(t)).rejects.toThrow(code("SIGNED_OUT"));
+    const { as } = await signedInAs(t);
+    expect(await loadPreconsThroughServer(as)).toEqual({
+      schemaVersion: 1,
+      precons: [["A_B", "A", "Commander Deck", "B", ""]],
+    });
+    const other = await signedInAs(makeTest());
+    asked.mockResolvedValue(new Response("", { status: 500 }));
+    await expect(loadPreconsThroughServer(other.as)).rejects.toThrow(
+      code("DECK_SITE_NOT_ANSWERING"),
+    );
   });
 });

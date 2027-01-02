@@ -3,10 +3,18 @@
  * pages (tracers I4, I5), for the signed-in user who pasted its link. The address
  * is built from the deck's id, so this can never be pointed anywhere else.
  * Nothing is stored. Only sites that agreed to it are here (ManaBox:
- * mtg-i1y.91, Archidekt: mtg-i1y.90).
+ * mtg-i1y.91, Archidekt: mtg-i1y.90), and MTGJSON, whose data is open, for
+ * the cards of a preconstructed product (mtg-i1y.116).
  */
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
-import { ArchidektDeck, ArchidektDeckId, ManaBoxDeck, ManaBoxDeckId } from "@mtg/protocol";
+import {
+  ArchidektDeck,
+  ArchidektDeckId,
+  ManaBoxDeck,
+  ManaBoxDeckId,
+  MtgjsonDeckFile,
+  PreconId,
+} from "@mtg/protocol";
 import { v } from "convex/values";
 import type { z } from "zod";
 import { components } from "./_generated/api";
@@ -22,6 +30,8 @@ const HEADERS = {
 /** Plenty for a person pasting links; too few to copy a site's decks. */
 const limiter = new RateLimiter(components.rateLimiter, {
   deckLink: { kind: "token bucket", rate: 10, period: 10 * MINUTE, capacity: 10 },
+  /** Someone entering a shelf of boxes picks one after another; MTGJSON's files are static. */
+  precon: { kind: "token bucket", rate: 60, period: 10 * MINUTE, capacity: 60 },
 });
 
 async function ask(url: string): Promise<unknown> {
@@ -49,6 +59,7 @@ async function ask(url: string): Promise<unknown> {
 interface Site {
   readonly id: z.ZodType<string>;
   readonly deck: z.ZodType;
+  readonly limit: "deckLink" | "precon";
   address(id: string): string;
 }
 
@@ -60,7 +71,7 @@ const deckOf = (site: Site) =>
     handler: async (ctx, args): Promise<string> => {
       const id = site.id.safeParse(args.id);
       if (!id.success) throw backendError("DECK_LINK_NOT_FOUND");
-      const { ok } = await limiter.limit(ctx, "deckLink", { key: ctx.userId });
+      const { ok } = await limiter.limit(ctx, site.limit, { key: ctx.userId });
       if (!ok) throw backendError("RATE_LIMITED");
       const deck = site.deck.safeParse(await ask(site.address(id.data)));
       if (!deck.success) throw backendError("DECK_LINK_UNREADABLE");
@@ -71,11 +82,21 @@ const deckOf = (site: Site) =>
 export const manabox = deckOf({
   id: ManaBoxDeckId,
   deck: ManaBoxDeck,
+  limit: "deckLink",
   address: (id) => `https://cloud.manabox.app/decks/${id}`,
 });
 
 export const archidekt = deckOf({
   id: ArchidektDeckId,
   deck: ArchidektDeck,
+  limit: "deckLink",
   address: (id) => `https://archidekt.com/api/decks/${id}/`,
+});
+
+/** A preconstructed product's cards; its id is one from `precons.current`. */
+export const mtgjson = deckOf({
+  id: PreconId,
+  deck: MtgjsonDeckFile,
+  limit: "precon",
+  address: (id) => `https://mtgjson.com/api/v5/decks/${encodeURIComponent(id)}.json`,
 });

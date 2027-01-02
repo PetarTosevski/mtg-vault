@@ -11,7 +11,7 @@ import { useVault } from "../../vault-context.tsx";
 import { CardRow } from "../decks/CardRow.tsx";
 import { FORMAT_NAMES } from "../decks/formats.ts";
 import { Tick } from "../decks/Tick.tsx";
-import { describeLocation } from "../places/describe.ts";
+import { describeDestination, describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Field, Muted, Row } from "../places/ui.tsx";
 import { deckRows, partIn, planDeck } from "./plan-deck.ts";
 import type { Answer, DeckRow } from "./plan-deck.ts";
@@ -36,10 +36,13 @@ function formatOf(matched: readonly MatchedRow[]): DeckFormat | null {
  */
 export function DeckImport(props: {
   matched: readonly MatchedRow[];
+  /** The tokens that come with the deck (a preconstructed one says): linked to it, and added when the cards are new. */
+  tokens?: readonly MatchedRow[];
   deckName: string | null;
   onDone: (id: DeckId, said: string) => void;
 }) {
   const { matched, onDone } = props;
+  const tokens = props.tokens ?? [];
   const { vault, run } = useVault();
   const [name, setName] = useState(props.deckName ?? "");
   const [picked, setPicked] = useState<DeckFormat | null>(formatOf(matched));
@@ -85,6 +88,10 @@ export function DeckImport(props: {
       ? planDeck(plan.rows, answer, { notOwned, bought }, existing?.deckKind ?? null)
       : null;
 
+  // A new deck of new cards brings its tokens; any other way they may be in the vault already.
+  const tokensAreNew = tokens.length > 0 && answer === "no" && !existing;
+  const tokenCount = tokens.reduce((sum, { row }) => sum + row.count, 0);
+
   async function add() {
     if (!result || format === null) return;
     setBusy(true);
@@ -92,7 +99,26 @@ export function DeckImport(props: {
     try {
       const { deckKind, cards: entries } = result;
       const into = existing ? existing.id : { name: name.trim(), format, deckKind };
-      const id = await run((v) => v.importDeck({ into, cards: entries }));
+      const id = await run(async (v) => {
+        const deckId = await v.importDeck({ into, cards: entries });
+        const linked = new Set(existing?.tokens);
+        for (const { printing } of tokens) {
+          if (!linked.has(printing.id)) await v.linkToken(deckId, printing.id);
+          linked.add(printing.id);
+        }
+        if (tokensAreNew)
+          await v.importCopies(
+            tokens.flatMap(({ row, printing }) =>
+              Array.from({ length: row.count }, () => ({
+                printingId: printing.id,
+                attributes: row.attributes,
+                details: row.details,
+              })),
+            ),
+            v.destinationFor("import"),
+          );
+        return deckId;
+      });
       onDone(id, `Imported ${cards(entries.length)} into ${name.trim()}.`);
     } catch (e) {
       // A name that is too long is refused by the event schema.
@@ -186,6 +212,13 @@ export function DeckImport(props: {
         </>
       ) : null}
       {result ? <Muted>{outcome(result, existing?.name)}</Muted> : null}
+      {result && tokenCount > 0 ? (
+        <Muted>
+          {tokensAreNew
+            ? `Its ${tokenCount === 1 ? "token is" : `${tokenCount} tokens are`} listed on the deck and added to ${describeDestination(vault, vault.destinationFor("import"))}.`
+            : `Its tokens are listed on the deck; none is added.`}
+        </Muted>
+      ) : null}
       <ErrorText>{error}</ErrorText>
       <Row>
         <Button
