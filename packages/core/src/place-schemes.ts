@@ -15,6 +15,44 @@ import type { BinderState, BoxState } from "./collection.ts";
  * it; nothing moves unless the user accepts (mtg-i1y.36).
  */
 
+/**
+ * Every combination of two colours or more (decision mtg-i1y.125), in WUBRG
+ * order as a card's colours are written: the ten pairs, the shards and wedges,
+ * the four-colour ones, which players name by the colour they lack, and all
+ * five.
+ */
+export const COLOUR_COMBINATIONS = [
+  { identity: "WU", name: "Azorius" },
+  { identity: "UB", name: "Dimir" },
+  { identity: "BR", name: "Rakdos" },
+  { identity: "RG", name: "Gruul" },
+  { identity: "WG", name: "Selesnya" },
+  { identity: "WB", name: "Orzhov" },
+  { identity: "UR", name: "Izzet" },
+  { identity: "BG", name: "Golgari" },
+  { identity: "WR", name: "Boros" },
+  { identity: "UG", name: "Simic" },
+  { identity: "WUG", name: "Bant" },
+  { identity: "WUB", name: "Esper" },
+  { identity: "UBR", name: "Grixis" },
+  { identity: "BRG", name: "Jund" },
+  { identity: "WRG", name: "Naya" },
+  { identity: "WBG", name: "Abzan" },
+  { identity: "WUR", name: "Jeskai" },
+  { identity: "UBG", name: "Sultai" },
+  { identity: "WBR", name: "Mardu" },
+  { identity: "URG", name: "Temur" },
+  { identity: "UBRG", name: "No white" },
+  { identity: "WBRG", name: "No blue" },
+  { identity: "WURG", name: "No black" },
+  { identity: "WUBG", name: "No red" },
+  { identity: "WUBR", name: "No green" },
+  { identity: "WUBRG", name: "Five colours" },
+] as const;
+
+/** The pairs, shards and wedges: the combinations with a name of their own. */
+const NAMED_COMBINATIONS = COLOUR_COMBINATIONS.filter(({ identity }) => identity.length <= 3);
+
 const COLOUR_WORDS: Readonly<Record<string, string>> = {
   white: "W",
   blue: "U",
@@ -23,17 +61,10 @@ const COLOUR_WORDS: Readonly<Record<string, string>> = {
   green: "G",
   colourless: "",
   colorless: "",
-  // The ten pairs, by the names players use for them.
-  azorius: "WU",
-  dimir: "UB",
-  rakdos: "BR",
-  gruul: "RG",
-  selesnya: "WG",
-  orzhov: "WB",
-  izzet: "UR",
-  golgari: "BG",
-  boros: "WR",
-  simic: "UG",
+  wubrg: "WUBRG",
+  ...Object.fromEntries(
+    NAMED_COMBINATIONS.map(({ identity, name }) => [name.toLowerCase(), identity]),
+  ),
 };
 const MULTICOLOUR_WORDS = new Set([
   "multicolour",
@@ -50,10 +81,8 @@ const COLOUR_NAMES: Readonly<Record<string, string>> = {
   R: "red",
   G: "green",
 };
-const PAIR_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(COLOUR_WORDS)
-    .filter(([, identity]) => identity.length === 2)
-    .map(([word, identity]) => [identity, word[0]!.toUpperCase() + word.slice(1)]),
+const COMBINATION_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
+  NAMED_COMBINATIONS.map(({ identity, name }) => [identity, name]),
 );
 
 const RARITY_WORDS: Readonly<Record<string, SchemeRarity>> = {
@@ -96,7 +125,7 @@ export function sameScheme(a: PlaceScheme | null, b: PlaceScheme | null): boolea
 }
 
 /**
- * The scheme a place's name makes obvious: "Blue", "Izzet rares", "Gold",
+ * The scheme a place's name makes obvious: "Blue", "Izzet rares", "Bulk Esper", "Gold",
  * "Blue commons", "Uncommons", "Basic lands". Null when the name names no
  * scheme, or more than one ("Black and white", "Blue lands").
  */
@@ -104,6 +133,7 @@ export function schemeFromName(name: string): PlaceScheme | null {
   const words = name
     .toLowerCase()
     .replace(/non[- ]?basics?/g, "nonbasic")
+    .replace(/(five|5)[- ]?colou?r(s|ed)?/g, "wubrg")
     .split(/[^a-z]+/);
   const colours = new Set<string>();
   const rarities = new Set<SchemeRarity>();
@@ -137,19 +167,24 @@ export function schemeFromName(name: string): PlaceScheme | null {
     : { kind: "colours", identity: colour, ...named };
 }
 
-function coloursName(identity: string): string {
-  if (identity === "") return "Colourless";
+/** The colours of a combination in words: "white, blue and black". */
+export function coloursInWords(identity: string): string {
   const colours = [...identity].map((letter) => COLOUR_NAMES[letter] ?? letter);
   const last = colours.pop() ?? "";
-  const listed = colours.length > 0 ? `${colours.join(", ")} and ${last}` : last;
-  const pair = PAIR_NAMES[identity];
+  return colours.length > 0 ? `${colours.join(", ")} and ${last}` : last;
+}
+
+function coloursName(identity: string): string {
+  if (identity === "") return "Colourless";
+  const listed = coloursInWords(identity);
+  const name = COMBINATION_NAMES[identity];
   const words = listed[0]!.toUpperCase() + listed.slice(1);
-  return pair ? `${words} (${pair})` : words;
+  return name ? `${words} (${name})` : words;
 }
 
 /**
- * A scheme in words: "Blue", "Blue and red (Izzet)", "White, blue and black",
- * "Colourless", "Multicolour", "Blue · commons", "Rares and mythics",
+ * A scheme in words: "Blue", "Blue and red (Izzet)", "White, blue and
+ * black (Esper)", "Colourless", "Multicolour", "Blue · commons", "Rares and mythics",
  * "Basic lands".
  */
 export function schemeName(scheme: PlaceScheme): string {
@@ -170,6 +205,41 @@ export function schemeName(scheme: PlaceScheme): string {
       return scheme.rarity ? `${colours} · ${RARITY_NAMES[scheme.rarity]}` : colours;
     }
   }
+}
+
+/** So many cards of a scheme, as a button says it: "37 blue uncommons", "1 Esper card", "2 basic lands". */
+export function schemeCards(scheme: PlaceScheme, count: number): string {
+  const one = count === 1;
+  const ofRarity = (rarity: SchemeRarity | undefined) => {
+    if (rarity === undefined) return one ? "card" : "cards";
+    if (rarity === "rare") return one ? "rare or mythic" : RARITY_NAMES.rare;
+    return one ? rarity : RARITY_NAMES[rarity];
+  };
+  const what = () => {
+    switch (scheme.kind) {
+      case "lands":
+        return `${{ basic: "basic ", nonbasic: "non-basic ", all: "" }[scheme.lands]}land${one ? "" : "s"}`;
+      case "foils":
+        return one ? "foil" : "foils";
+      case "tokens":
+        return one ? "token" : "tokens";
+      case "rarity":
+        return ofRarity(scheme.rarity);
+      case "multicolour":
+        return `multicolour ${ofRarity(scheme.rarity)}`;
+      case "colours": {
+        const { identity, rarity } = scheme;
+        const colours =
+          identity === ""
+            ? "colourless"
+            : identity === "WUBRG"
+              ? "five-colour"
+              : (COMBINATION_NAMES[identity] ?? coloursInWords(identity));
+        return `${colours} ${ofRarity(rarity)}`;
+      }
+    }
+  };
+  return `${count} ${what()}`;
 }
 
 /** What filing asks about a card: its own colours (WUBRG order), its type line and its printing's rarity. */
@@ -204,7 +274,8 @@ const rarityFits = (named: SchemeRarity | undefined, rarity: Rarity): boolean =>
  * How well a scheme fits a card: null when it does not; otherwise higher is
  * better. A scheme that names the card's rarity comes before one that does
  * not (commons go to the commons box before the colour's binder,
- * mtg-i1y.37), and one that names its colours before one for any colour.
+ * mtg-i1y.37), and one that names its colours before one for any colour: the
+ * Esper box before the multicolour one (mtg-i1y.125).
  * "part" is a place for one colour of a multicolour card, offered only when
  * no place is for its exact colours or for multicolour cards (mtg-i1y.54).
  */
@@ -234,7 +305,7 @@ function fit(
     case "rarity":
       return { score: rarity, part: false, colour: false };
     case "multicolour":
-      return card.colours.length >= 2 ? { score: rarity + 1, part: false, colour: true } : null;
+      return card.colours.length >= 2 ? { score: rarity + 0.5, part: false, colour: true } : null;
     case "colours":
       if (scheme.identity === card.colours) return { score: rarity + 1, part: false, colour: true };
       return card.colours.length >= 2 &&
@@ -243,6 +314,12 @@ function fit(
         ? { score: rarity + 1, part: true, colour: true }
         : null;
   }
+}
+
+/** The scheme is for this very card, not only for one of its colours. */
+export function fitsScheme(scheme: PlaceScheme, card: FiledCard): boolean {
+  const how = fit(scheme, card);
+  return how !== null && !how.part;
 }
 
 /**
@@ -272,10 +349,10 @@ export function placesFor(
 }
 
 /** The section of a box named for a card's colours ("Blue", "Colourless", "Multicolour"), if it has one; none for a land. */
-export function sectionFor(
+export function sectionFor<S extends { readonly name: string }>(
   card: FiledCard,
-  box: BoxState,
-): BoxState["sections"][number] | undefined {
+  box: { readonly sections: readonly S[] },
+): S | undefined {
   if (typesOf(card.typeLine).includes("Land") || isToken(card.typeLine)) return undefined;
   const wanted = card.colours.length >= 2 ? "multicolour" : coloursName(card.colours).toLowerCase();
   return box.sections.find((section) => section.name.trim().toLowerCase() === wanted);

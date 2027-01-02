@@ -511,6 +511,64 @@ export class Vault {
   }
 
   /**
+   * Files waiting cards in the places given (tracer B1, decision
+   * mtg-i1y.125), one move each, all or none: in a binder in the pockets after
+   * its last filled one. A card no longer in Unfiled stays where it is now, so
+   * pressing twice does nothing more. Returns where each card went.
+   */
+  fillPlace(
+    cards: readonly { readonly copyId: CopyId; readonly to: IntakeDestination }[],
+  ): Promise<readonly CopyDestination[]> {
+    return this.#serial(async () => {
+      const waiting = cards.filter(({ copyId }) => this.#isAt(copyId, { kind: "unfiled" }));
+      const pockets = new Map<BinderId, Location[]>();
+      for (const { to } of waiting)
+        if (to.kind === "binder" && !pockets.has(to.binderId))
+          pockets.set(to.binderId, this.#placesFor(to, waiting.length));
+      const placed = waiting.map(({ copyId, to }) => {
+        const [place] =
+          to.kind === "binder"
+            ? (pockets.get(to.binderId)?.splice(0, 1) ?? [])
+            : this.#placesFor(to, 1);
+        if (!place) throw new Error("a place always has room for one more");
+        return { copyId, to: place };
+      });
+      await this.#commitAll(
+        placed.map((move) => ({
+          ...this.#envelope(),
+          type: "copy.moved" as const,
+          from: { kind: "unfiled" } as const,
+          ...move,
+        })),
+      );
+      return placed;
+    });
+  }
+
+  /** Takes a filling back: the cards still where it put them return to Unfiled. */
+  undoFill(placed: readonly CopyDestination[]): Promise<void> {
+    return this.#serial(async () => {
+      await this.#commitAll(
+        placed
+          .filter(({ copyId, to }) => this.#isAt(copyId, to))
+          .map(({ copyId, to: from }) => ({
+            ...this.#envelope(),
+            type: "copy.moved" as const,
+            copyId,
+            from,
+            to: { kind: "unfiled" } as const,
+          })),
+      );
+    });
+  }
+
+  /** The copy is owned and in exactly this place. */
+  #isAt(copyId: CopyId, place: Location): boolean {
+    const copy = this.#state.copies.get(copyId);
+    return !!copy && !copy.gone && sameLocation(copy.location, place);
+  }
+
+  /**
    * Where a copy taken out of its deck goes (mtg-e3t.74): the place it came
    * from, or Unfiled when it has none to go back to, because it came from
    * nowhere else, its place is gone or another card has it now.

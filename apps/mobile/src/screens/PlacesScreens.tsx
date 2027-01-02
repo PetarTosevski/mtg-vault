@@ -16,6 +16,7 @@ import { FIRST_LAYOUT } from "./decks/layouts.tsx";
 import { NewDeck } from "./decks/NewDeck.tsx";
 import { Tick } from "./decks/Tick.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
+import { FillPlace } from "./places/fill.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { ImportPanel } from "./import/ImportPanel.tsx";
 import { BinderPages } from "./places/BinderPages.tsx";
@@ -166,6 +167,7 @@ export function BinderScreen() {
         place={binder}
         onChange={(scheme) => void run((v) => v.setBinderScheme(binder.id, scheme))}
       />
+      <FillPlace key={`fill ${binder.id}`} kind="binder" place={binder} />
       <BinderSharing key={`sharing ${binder.id}`} binder={binder} />
       <BinderPages
         key={binder.id}
@@ -197,6 +199,7 @@ export function BoxScreen() {
         place={box}
         onChange={(scheme) => void run((v) => v.setBoxScheme(box.id, scheme))}
       />
+      <FillPlace key={`fill ${box.id}`} kind="box" place={box} />
       <BoxView vault={vault} box={box} nameOf={nameOf} onOpen={setOpened} />
     </>
   );

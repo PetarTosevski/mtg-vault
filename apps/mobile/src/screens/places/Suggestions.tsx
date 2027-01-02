@@ -1,5 +1,5 @@
-import { aboveBulkLine, copyPrice, placesFor, schemeName, sectionFor } from "@mtg/core";
-import type { CopyState, FiledCard } from "@mtg/core";
+import { aboveBulkLine, copyPrice, filedCard, placesFor, schemeName, sectionFor } from "@mtg/core";
+import type { CopyState } from "@mtg/core";
 import type { BoxId, Location } from "@mtg/protocol";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useCardTexts, usePrintings } from "../../use-printings.ts";
@@ -34,14 +34,9 @@ export function Suggestions(props: {
   const landGroups = useLandGroups(ids);
   const source = usePriceSource();
   if (copy.location.kind !== "unfiled" && copy.location.kind !== "from-trade") return null;
-  if (!printing || !text || !rules) return null;
+  const card = filedCard(printing, rules, text, copy.attributes.finish);
+  if (!printing || !card) return null;
 
-  const card: FiledCard = {
-    colours: text.colours,
-    typeLine: rules.typeLine,
-    rarity: printing.rarity,
-    foil: copy.attributes.finish !== "nonfoil",
-  };
   const binders = vault.binders();
   const boxes = vault.boxes();
   const needsPick = (boxId: BoxId) => {

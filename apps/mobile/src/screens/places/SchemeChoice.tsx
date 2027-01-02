@@ -1,5 +1,7 @@
-import { schemeName } from "@mtg/core";
+import { COLOUR_COMBINATIONS, coloursInWords, schemeName } from "@mtg/core";
 import type { PlaceScheme, SchemeRarity } from "@mtg/protocol";
+import { useState } from "react";
+import { View } from "react-native";
 import { Button, Muted, Row } from "./ui.tsx";
 
 const COLOURS = [
@@ -21,6 +23,15 @@ const LANDS = [
   ["nonbasic", "Non-basic lands"],
   ["all", "All lands"],
 ] as const;
+
+/** The combinations by how many colours they have: 26 at once would fill a phone's screen. */
+const SIZES = [
+  { most: 2, label: "Two colours" },
+  { most: 3, label: "Three colours" },
+  { most: 5, label: "Four or five" },
+] as const;
+
+const sizeOf = (identity: string) => SIZES.find(({ most }) => identity.length <= most)?.most;
 
 /** The colours a scheme names: an identity, "multicolour", or null for any colour. */
 type Colours = string | null;
@@ -48,7 +59,8 @@ function schemeOf(colours: Colours, rarity: SchemeRarity | undefined): PlaceSche
  * What a binder or a box is for (tracers F1 and F2, decisions mtg-i1y.54,
  * .103): none; the colours ticked (one for a colour's place, two or more for
  * cards of exactly those), colourless or multicolour, of one rarity or any;
- * one rarity of any colour; lands; foils of any card (tracer F3); or tokens (tracer F5).
+ * one rarity of any colour; under Multicolour, every combination or one of
+ * them (mtg-i1y.125), the same as ticking its colours; lands; foils of any card (tracer F3); or tokens (tracer F5).
  */
 export function SchemeChoice(props: {
   value: PlaceScheme | null;
@@ -59,6 +71,12 @@ export function SchemeChoice(props: {
   const rarity = rarityOf(value);
   const identity = value?.kind === "colours" ? value.identity : null;
   const ticked = (letter: string) => identity?.includes(letter) ?? false;
+
+  const combined = value?.kind === "multicolour" || (identity !== null && identity.length >= 2);
+
+  /** Which combinations are listed: those the user asked for, else the chosen one's. */
+  const [asked, setAsked] = useState<number | null>(null);
+  const listed = asked ?? (combined && identity !== null ? sizeOf(identity) : undefined);
 
   function toggle(letter: string) {
     const next = COLOURS.map(([one]) => one)
@@ -95,10 +113,45 @@ export function SchemeChoice(props: {
         <Button
           label="Multicolour"
           name="Scheme: Multicolour"
-          selected={value?.kind === "multicolour"}
+          selected={combined}
           onPress={() => onChange(schemeOf("multicolour", rarity))}
         />
       </Row>
+      {combined ? (
+        <View role="group" aria-label="Which colours together">
+          <Row>
+            <Button
+              label="All"
+              name="Combination: all"
+              selected={value?.kind === "multicolour"}
+              onPress={() => {
+                setAsked(null);
+                onChange(schemeOf("multicolour", rarity));
+              }}
+            />
+            {SIZES.map(({ most, label }) => (
+              <Button
+                key={most}
+                label={label}
+                name={`Combinations: ${label.toLowerCase()}`}
+                expanded={listed === most}
+                onPress={() => setAsked(most)}
+              />
+            ))}
+            {COLOUR_COMBINATIONS.filter(({ identity: one }) => sizeOf(one) === listed).map(
+              ({ identity: one, name }) => (
+                <Button
+                  key={one}
+                  label={`${name} ${one}`}
+                  name={`Combination: ${name}, ${coloursInWords(one)}`}
+                  selected={identity === one}
+                  onPress={() => onChange(schemeOf(one, rarity))}
+                />
+              ),
+            )}
+          </Row>
+        </View>
+      ) : null}
       <Row>
         <Button
           label="Any rarity"

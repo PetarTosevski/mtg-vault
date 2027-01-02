@@ -121,9 +121,12 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   marked: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // A long label wraps instead of running past a phone's screen.
   button: {
     minHeight: 44,
+    maxWidth: "100%",
     paddingHorizontal: 14,
+    paddingVertical: 4,
     justifyContent: "center",
     borderRadius: 10,
     borderWidth: 1,

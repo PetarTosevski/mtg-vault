@@ -68,7 +68,7 @@ describe("schemeName", () => {
   it("says a scheme in words", () => {
     expect(schemeName(colours("U"))).toBe("Blue");
     expect(schemeName(colours("UR"))).toBe("Blue and red (Izzet)");
-    expect(schemeName(colours("WUB"))).toBe("White, blue and black");
+    expect(schemeName(colours("WUB"))).toBe("White, blue and black (Esper)");
     expect(schemeName(colours(""))).toBe("Colourless");
     expect(schemeName(multicolour)).toBe("Multicolour");
     expect(schemeName({ ...colours("U"), rarity: "common" })).toBe("Blue · commons");

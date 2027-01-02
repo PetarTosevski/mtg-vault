@@ -1,4 +1,4 @@
-import { aboveBulkLine, copyPrice, filingPlace, wishesFilledBy } from "@mtg/core";
+import { aboveBulkLine, copyPrice, filedCard, filingPlace, wishesFilledBy } from "@mtg/core";
 import type { CardCatalog, ScannedCard, Vault } from "@mtg/core";
 import type {
   CardPrinting,
@@ -60,14 +60,10 @@ async function placeOf(
     catalog.rulesOf(printing.id),
     catalog.textOf(printing.id),
   ]);
-  if (!rules || !text) return chosen;
+  const card = filedCard(printing, rules, text, finish);
+  if (!card) return chosen;
   const filed = filingPlace(
-    {
-      colours: text.colours,
-      typeLine: rules.typeLine,
-      rarity: printing.rarity,
-      foil: finish !== "nonfoil",
-    },
+    card,
     { binders: vault.binders(), boxes: vault.boxes() },
     aboveBulkLine(copyPrice(printing, source, finish)),
   );

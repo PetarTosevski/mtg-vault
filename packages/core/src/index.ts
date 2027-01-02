@@ -94,8 +94,19 @@ export { MemoryCatalog, SEARCH_LIMIT } from "./catalog.ts";
 export { matchScan, readScan, type ScanReading } from "./scan.ts";
 export { landGroup, landKindName, type LandFacts } from "./land-kinds.ts";
 export {
+  filedCard,
+  planFill,
+  type FillPlan,
+  type PlaceToFill,
+  type StayReason,
+  type WaitingCopy,
+} from "./fill-place.ts";
+export {
+  COLOUR_COMBINATIONS,
+  coloursInWords,
   isToken,
   placesFor,
+  schemeCards,
   schemeFromName,
   schemeName,
   filingPlace,
