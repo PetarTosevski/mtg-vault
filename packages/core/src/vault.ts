@@ -14,6 +14,7 @@ import {
 import type {
   BinderPocket,
   Bracket,
+  CardRole,
   PlaceScheme,
   CopyAttributes,
   CopyDetails,
@@ -50,7 +51,7 @@ import { VaultError } from "./errors.ts";
 import { planReturns } from "./take-apart.ts";
 import type { Return, TakeApartChoice } from "./take-apart.ts";
 import { hasPart } from "./decks.ts";
-import { isFullyBuilt } from "./deck-list.ts";
+import { fillList, isFullyBuilt } from "./deck-list.ts";
 import { byPriority } from "./wishes.ts";
 import type { CardCatalog, Clock, EventStore, IdGenerator } from "./ports.ts";
 
@@ -105,6 +106,23 @@ export interface DeckImport {
 
 /** A wish as the user makes it: by default any printing, one copy, normal priority, any condition. */
 export type WishIntent = { readonly printingId: PrintingId } & Partial<WishDetails>;
+
+/** A card the camera read (tracers P3 and P4). */
+export interface ScannedCard {
+  readonly printingId: PrintingId;
+  readonly attributes: CopyAttributes;
+  /** Where it goes, when it is not for a deck that wished for it. */
+  readonly to: IntakeDestination;
+  /** The wish it fills, and the deck it is then for; null for a wish without one. */
+  readonly fills?: { readonly wishId: WishId; readonly deckId: DeckId | null };
+}
+
+/** A card added by scanning, as `undoScan` needs it. */
+export interface Scan {
+  readonly copyId: CopyId;
+  /** The wish it filled, as it was before. */
+  readonly filled: WishState | null;
+}
 
 /** Where one copy goes when its deck is taken apart (tracer 8e). */
 export interface CopyDestination {
@@ -181,6 +199,87 @@ export class Vault {
     });
     await this.#commit(event);
     return copyId;
+  }
+
+  /**
+   * Adds a scanned card (tracer P4, mtg-i1y.42): into the deck that wished for
+   * it, in the part its list misses it in, or else at `to`. The wish it fills
+   * counts one fewer, and leaves the wishlist with its last. All of it or none.
+   */
+  addScanned({ printingId, attributes, to, fills }: ScannedCard): Promise<Scan> {
+    return this.#serial(async () => {
+      const filled = fills ? (this.#state.wishes.get(fills.wishId) ?? null) : null;
+      if (fills && (!filled || filled.removed)) throw new VaultError("WISH_UNKNOWN");
+      const place = fills?.deckId
+        ? await this.#missingFrom(fills.deckId, printingId)
+        : this.#placesFor(to, 1)[0]!;
+      const events = await this.#added({ printingId, attributes }, place);
+      if (filled) {
+        const wishId = filled.id;
+        events.push(
+          filled.count > 1
+            ? {
+                ...this.#envelope(),
+                type: "wish.changed",
+                wishId,
+                changes: { count: filled.count - 1 },
+              }
+            : { ...this.#envelope(), type: "wish.removed", wishId },
+        );
+      }
+      const [added] = events;
+      if (added?.type !== "copy.added") throw new Error("a scan starts by adding its copy");
+      await this.#commitAll(events);
+      return { copyId: added.copyId, filled };
+    });
+  }
+
+  /** The part of a deck that misses this printing's card, by its list; its cards when none says so. */
+  async #missingFrom(deckId: DeckId, printingId: PrintingId): Promise<Location> {
+    const deck = this.#state.decks.get(deckId);
+    const copies = this.copiesInDeck(deckId);
+    const cards = new Map<PrintingId, OracleId>();
+    for (const id of [printingId, ...copies.map((copy) => copy.printingId)]) {
+      const printing = await this.#deps.catalog.getPrinting(id);
+      if (printing) cards.set(id, printing.oracleId);
+    }
+    const oracleId = cards.get(printingId);
+    const line =
+      deck &&
+      fillList(deck, copies, (id) => cards.get(id)).lines.find(
+        (one) => one.oracleId === oracleId && one.missing + one.proxied > 0,
+      );
+    return { kind: "deck", deckId, part: line?.part ?? "main" };
+  }
+
+  /**
+   * Takes back a scan: the copy leaves as added by mistake, from wherever it
+   * is now, and the wish it filled is as it was. A wish that left the wishlist
+   * comes back as a new one, as its id is never used again.
+   */
+  undoScan({ copyId, filled }: Scan): Promise<void> {
+    return this.#serial(async () => {
+      const from = this.whereIs(copyId);
+      const removal = { kind: "mistake" } as const;
+      const events: VaultEvent[] = [
+        { ...this.#envelope(), type: "copy.removed", copyId, from, removal },
+      ];
+      const now = filled && this.#state.wishes.get(filled.id);
+      if (filled && now && !now.removed) {
+        const changes = { count: Math.min(now.count + 1, MAX_WISH_COUNT) };
+        if (changes.count !== now.count)
+          events.push({ ...this.#envelope(), type: "wish.changed", wishId: now.id, changes });
+      } else if (filled) {
+        const { oracleId, target, priority, minCondition, decks } = filled;
+        events.push({
+          ...this.#envelope(),
+          type: "wish.added",
+          wishId: WishId.parse(this.#deps.ids.next()),
+          wish: { oracleId, target, priority, minCondition, decks, count: 1 },
+        });
+      }
+      await this.#commitAll(events);
+    });
   }
 
   /** Adds every card of an imported file at `to`, or none (tracer I2). */
@@ -412,8 +511,33 @@ export class Vault {
   }
 
   /**
-   * Another copy takes a copy's place in a deck; the one it replaces goes to
-   * Unfiled (mtg-i1y.83). COPY_NOT_THERE when that one is no longer in a deck.
+   * Where a copy taken out of its deck goes (mtg-e3t.74): the place it came
+   * from, or Unfiled when it has none to go back to, because it came from
+   * nowhere else, its place is gone or another card has it now.
+   */
+  homeOf(copyId: CopyId): Location {
+    const unfiled: Location = { kind: "unfiled" };
+    const home = this.#state.copies.get(copyId)?.cameFrom;
+    if (!home || !isFree(this.#state, home)) return unfiled;
+    // A deck's slot takes any number of cards, but it is another card's now.
+    const slot = home.kind === "deck" && (home.part === "commander" || home.part === "signature");
+    return slot && this.copiesAt(home).length > 0 ? unfiled : home;
+  }
+
+  /** Takes a copy out of its deck, back to where it came from (`homeOf`). Returns where it went. */
+  takeOut(copyId: CopyId): Promise<Location> {
+    return this.#serial(async () => {
+      const from = this.whereIs(copyId);
+      if (from.kind !== "deck") throw new VaultError("COPY_NOT_THERE");
+      const to = this.homeOf(copyId);
+      await this.#commit({ ...this.#envelope(), type: "copy.moved", copyId, from, to });
+      return to;
+    });
+  }
+
+  /**
+   * Another copy takes a copy's place in a deck; the one it replaces goes back
+   * where it came from, as one taken out does (mtg-i1y.83, mtg-e3t.74). COPY_NOT_THERE when that one is no longer in a deck.
    */
   replaceInDeck(copyId: CopyId, by: CopyId): Promise<void> {
     return this.#serial(async () => {
@@ -422,7 +546,7 @@ export class Vault {
       if (copyId === by) throw new VaultError("SAME_PLACE");
       const type = "copy.moved" as const;
       await this.#commitAll([
-        { ...this.#envelope(), type, copyId, from: place, to: { kind: "unfiled" } },
+        { ...this.#envelope(), type, copyId, from: place, to: this.homeOf(copyId) },
         { ...this.#envelope(), type, copyId: by, from: this.whereIs(by), to: place },
       ]);
     });
@@ -499,6 +623,26 @@ export class Vault {
         type: "deck.highlights-set",
         deckId,
         cards: [...cards],
+      });
+    });
+  }
+
+  /**
+   * Corrects the role a card is counted under in a deck (mtg-i1y.59); null
+   * goes back to the card list's. Nothing is recorded when it is so already.
+   */
+  setCardRole(deckId: DeckId, oracleId: OracleId, role: CardRole | null): Promise<void> {
+    return this.#serial(async () => {
+      const chosen = this.#state.decks
+        .get(deckId)
+        ?.cardRoles.find((one) => one.oracleId === oracleId);
+      if ((chosen?.role ?? null) === role) return;
+      await this.#commit({
+        ...this.#envelope(),
+        type: "deck.card-role-set",
+        deckId,
+        oracleId,
+        role,
       });
     });
   }

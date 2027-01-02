@@ -1,4 +1,11 @@
-import type { Bracket, CardRules, CardTag, OracleId, TwoCardCombo } from "@mtg/protocol";
+import type {
+  Bracket,
+  CardRoleChoice,
+  CardRules,
+  CardTag,
+  OracleId,
+  TwoCardCombo,
+} from "@mtg/protocol";
 
 /*
  * What a deck's cards say about it beyond its legality (canvas "Deck builder
@@ -127,10 +134,16 @@ export type DeckRole = (typeof DECK_ROLES)[number];
 /**
  * The one role a card is counted under. A card with several is counted where
  * it is scarcest: a wipe is also removal, a land that ramps is still a land.
- * "plan" is everything else: what the deck is about, and how it wins.
+ * "plan" is everything else: what the deck is about, and how it wins. A role
+ * the user gave the card in this deck (`chosen`) comes before all of that.
  */
-export function roleOf(rules: CardRules | undefined): DeckRole {
+export function roleOf(
+  rules: CardRules | undefined,
+  chosen: readonly CardRoleChoice[] = [],
+): DeckRole {
   if (!rules) return "unknown";
+  const corrected = chosen.find((one) => one.oracleId === rules.oracleId);
+  if (corrected) return corrected.role;
   if (/\bLand\b/.test(rules.typeLine.split("//")[0] ?? "")) return "land";
   if (hasTag(rules, "board-wipe")) return "board-wipe";
   if (hasTag(rules, "ramp")) return "ramp";

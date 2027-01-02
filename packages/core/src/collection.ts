@@ -3,6 +3,7 @@ import { NO_DETAILS, NO_MARKS } from "@mtg/protocol";
 import type {
   BinderId,
   Bracket,
+  CardRoleChoice,
   PlaceScheme,
   BoxId,
   CopyAttributes,
@@ -107,6 +108,8 @@ export interface DeckState {
   readonly public: boolean;
   /** The cards its owner picked for its poster; none when the app picks (decision mtg-i1y.119). */
   readonly highlights: readonly OracleId[];
+  /** The roles the user corrected for its cards (mtg-i1y.59). */
+  readonly cardRoles: readonly CardRoleChoice[];
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -383,6 +386,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           roles: [],
           public: false,
           highlights: [],
+          cardRoles: [],
           deleted: false,
         }),
         applied,
@@ -451,6 +455,13 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     case "deck.highlights-set": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), highlights: event.cards };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.card-role-set": {
+      const deck = liveDeck(state, event.deckId);
+      const { oracleId, role } = event;
+      const others = deck.cardRoles.filter((one) => one.oracleId !== oracleId);
+      const cardRoles = role === null ? others : [...others, { oracleId, role }];
+      return { ...state, decks: copyOf(state.decks).set(deck.id, { ...deck, cardRoles }), applied };
     }
     case "deck.shared": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), public: event.public };

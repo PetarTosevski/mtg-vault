@@ -96,6 +96,7 @@ export {
   placesFor,
   schemeFromName,
   schemeName,
+  filingPlace,
   sectionFor,
   type FiledCard,
   type SuggestedPlace,
@@ -152,6 +153,8 @@ export {
   type ImportedCopy,
   type Pull,
   type ReceivedCard,
+  type Scan,
+  type ScannedCard,
   type VaultDeps,
   type WishIntent,
 } from "./vault.ts";
@@ -164,6 +167,7 @@ export {
   toBuy,
   wishedPrinting,
   type CardPrintings,
+  wishesFilledBy,
 } from "./wishes.ts";
 export { sameDestination } from "./destinations.ts";
 export { publicDeck, spotlightOf } from "./public-deck.ts";

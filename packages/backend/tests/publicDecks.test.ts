@@ -126,6 +126,27 @@ describe("public decks (decision mtg-i1y.119)", () => {
     await expect(as.mutation(api.events.push, { events: [five] })).rejects.toThrow();
   });
 
+  it("passes on the roles its owner corrected, and says nothing of roles when there are none", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, { events: [...events, shared(10, true)] });
+    const seen = async () =>
+      PublicDeck.parse(JSON.parse((await t.query(api.publicDecks.get, { deckId }))!));
+    // An app from before corrected roles refuses a field it does not know.
+    expect(await seen()).not.toHaveProperty("cardRoles");
+    const role = (n: number, to: string | null) => ({
+      ...envelope(n),
+      type: "deck.card-role-set",
+      deckId,
+      oracleId: id(901),
+      role: to,
+    });
+    await as.mutation(api.events.push, { events: [role(14, "ramp"), role(15, "plan")] });
+    expect((await seen()).cardRoles).toEqual([{ oracleId: id(901), role: "plan" }]);
+    await as.mutation(api.events.push, { events: [role(16, null)] });
+    expect(await seen()).not.toHaveProperty("cardRoles");
+  });
+
   it("tells the card list's version without an account", async () => {
     expect(await makeTest().query(api.catalog.current, {})).toBeNull();
   });

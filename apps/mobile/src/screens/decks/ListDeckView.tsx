@@ -25,6 +25,7 @@ import { WIDE, colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { useVault } from "../../vault-context.tsx";
 import { CardSearch } from "../CardSearch.tsx";
+import { describeLocation } from "../places/describe.ts";
 import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Muted, Row } from "../places/ui.tsx";
 import { Book, deckColours } from "./Book.tsx";
@@ -147,7 +148,7 @@ export function ListDeckView(props: DeckBodyProps) {
   ];
   const listIn = (printingId: PrintingId, part: DeckPart) =>
     void attempt((v) => v.listCard(deck.id, printingId, part));
-  // The deck's cards for the builder: a copy taken out goes to Unfiled and leaves its line to fill.
+  // The deck's cards for the builder: a copy taken out goes back where it came from and leaves its line to fill.
   const strips: Strip[] = items.map((item): Strip => {
     if ("stack" in item) {
       const { key, first, count } = item.stack;
@@ -160,8 +161,8 @@ export function ListDeckView(props: DeckBodyProps) {
         count,
         signs: signsOf(first.id),
         remove: {
-          name: `Take ${name} out of ${deck.name}, to Unfiled`,
-          work: (v) => v.moveCopy(first.id, { kind: "unfiled" }),
+          name: `Take ${name} out of ${deck.name}, to ${describeLocation(vault, vault.homeOf(first.id))}`,
+          work: async (v) => void (await v.takeOut(first.id)),
         },
       };
     }

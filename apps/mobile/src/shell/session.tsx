@@ -9,11 +9,20 @@ import { useVault } from "../vault-context.tsx";
 /** The details a new copy gets unless the user chose others: near mint, non-foil, English. */
 export const NEW_COPY: CopyAttributes = { finish: "nonfoil", condition: "NM", language: "en" };
 
+/** "batch" adds card after card; "single" asks before each (decision mtg-i1y.59 point 8). */
+export type ScanMode = "batch" | "single";
+
 /** What the screens share until the page reloads: never stored, never an event. */
 interface Session {
   /** What new cards are added as (tracer C1). */
   newCopy: CopyAttributes;
   setNewCopy: (value: CopyAttributes) => void;
+  /** Scanning adds each card by itself, or asks about each (tracer P3). */
+  scanMode: ScanMode;
+  setScanMode: (mode: ScanMode) => void;
+  /** Scanned cards go where the filing rules say, when a place fits them (tracer P4). */
+  scanByRules: boolean;
+  setScanByRules: (on: boolean) => void;
   /** Each deck's view (tracer 8g). */
   layouts: ReadonlyMap<DeckId, DeckLayout>;
   setLayout: (deck: DeckId, layout: DeckLayout) => void;
@@ -35,6 +44,8 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { vault } = useVault();
   const [newCopy, setNewCopy] = useState(NEW_COPY);
+  const [scanMode, setScanMode] = useState<ScanMode>("batch");
+  const [scanByRules, setScanByRules] = useState(true);
   const [layouts, setLayouts] = useState<ReadonlyMap<DeckId, DeckLayout>>(new Map());
   const [unfiledOpen, setUnfiledOpen] = useState(true);
   const [opened, setOpened] = useState<CopyState | null>(null);
@@ -44,6 +55,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       newCopy,
       setNewCopy,
+      scanMode,
+      setScanMode,
+      scanByRules,
+      setScanByRules,
       layouts,
       setLayout: (deck: DeckId, layout: DeckLayout) =>
         setLayouts((all) => new Map(all).set(deck, layout)),
@@ -55,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setRemoved,
       nameOf,
     }),
-    [newCopy, layouts, unfiledOpen, opened, removed, nameOf],
+    [newCopy, scanMode, scanByRules, layouts, unfiledOpen, opened, removed, nameOf],
   );
   return <SessionContext value={session}>{children}</SessionContext>;
 }

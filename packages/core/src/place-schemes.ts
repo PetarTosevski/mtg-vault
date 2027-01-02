@@ -1,4 +1,11 @@
-import type { BinderId, BoxId, PlaceScheme, Rarity, SchemeRarity } from "@mtg/protocol";
+import type {
+  BinderId,
+  BoxId,
+  IntakeDestination,
+  PlaceScheme,
+  Rarity,
+  SchemeRarity,
+} from "@mtg/protocol";
 import type { BinderState, BoxState } from "./collection.ts";
 
 /*
@@ -272,4 +279,26 @@ export function sectionFor(
   if (typesOf(card.typeLine).includes("Land") || isToken(card.typeLine)) return undefined;
   const wanted = card.colours.length >= 2 ? "multicolour" : coloursName(card.colours).toLowerCase();
   return box.sections.find((section) => section.name.trim().toLowerCase() === wanted);
+}
+
+/**
+ * Where the filing rules put a card without asking (tracer P4): the best
+ * place for it that needs no answer. A box is passed over when the card's
+ * section in it would have to be picked, and for a `valuable` card, which
+ * only goes to bulk when the user says so. Null when no place is left.
+ */
+export function filingPlace(
+  card: FiledCard,
+  places: { binders: readonly BinderState[]; boxes: readonly BoxState[] },
+  valuable: boolean,
+): IntakeDestination | null {
+  for (const place of placesFor(card, places)) {
+    if (place.kind === "binder") return place;
+    const box = places.boxes.find(({ id }) => id === place.boxId);
+    if (!box || valuable) continue;
+    const section = sectionFor(card, box);
+    if (section) return { kind: "box", boxId: box.id, sectionId: section.id };
+    if (box.sections.length === 0) return { kind: "box", boxId: box.id, sectionId: null };
+  }
+  return null;
 }

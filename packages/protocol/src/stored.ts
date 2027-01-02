@@ -5,6 +5,7 @@ import {
   Bracket,
   DeckDescription,
   DeckFormat,
+  CardRoleChoice,
   DeckHighlights,
   DeckKind,
   DeckRoles,
@@ -109,6 +110,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     public: z.boolean().default(false),
     /** The cards picked for its poster (decision mtg-i1y.119). */
     highlights: DeckHighlights.default([]),
+    /** The roles the user corrected for its cards (mtg-i1y.59). */
+    cardRoles: z.array(CardRoleChoice).default([]),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

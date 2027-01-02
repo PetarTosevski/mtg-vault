@@ -14,7 +14,7 @@ export function AddScreen() {
       <ScreenHeader title="Add cards">
         {canScan() ? (
           <Link href="/scan" style={styles.link}>
-            Scan a card
+            Scan cards
           </Link>
         ) : null}
         {/* The sidebar has it on a wide window. */}

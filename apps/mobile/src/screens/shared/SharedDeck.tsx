@@ -48,6 +48,7 @@ export function SharedDeck(props: {
     ? spotlightOf(deck.format, shown.cards, source, {
         picked: deck.highlights,
         combos: shown.combos,
+        ...(deck.cardRoles && { cardRoles: deck.cardRoles }),
       })
     : null;
   return (

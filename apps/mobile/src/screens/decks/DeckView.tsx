@@ -9,6 +9,7 @@ import type { Stack } from "../../stacks.ts";
 import { useCardRules } from "../../use-card-rules.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
+import { describeLocation } from "../places/describe.ts";
 import { Marks } from "../places/marks.tsx";
 import { Button, ErrorText, Muted } from "../places/ui.tsx";
 import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats.ts";
@@ -146,7 +147,7 @@ function BuiltDeckView(props: DeckBodyProps) {
       />
     </CardRow>
   );
-  // The deck's cards for the builder: a copy taken out goes to Unfiled, to be filed from there.
+  // The deck's cards for the builder: a copy taken out goes back where it came from (mtg-e3t.74).
   const strips: Strip[] = [
     ...stacks.map(({ key, first, count }) => ({
       key,
@@ -156,8 +157,8 @@ function BuiltDeckView(props: DeckBodyProps) {
       count,
       signs: signsOf(first),
       remove: {
-        name: `Take ${nameOf(first.printingId)} out of ${deck.name}, to Unfiled`,
-        work: (v: Vault) => v.moveCopy(first.id, { kind: "unfiled" }),
+        name: `Take ${nameOf(first.printingId)} out of ${deck.name}, to ${describeLocation(vault, vault.homeOf(first.id))}`,
+        work: async (v: Vault) => void (await v.takeOut(first.id)),
       },
     })),
     ...proxiesIn("main").map((line) => {

@@ -12,13 +12,14 @@ import {
   roleOf,
   typeGroupOf,
 } from "@mtg/core";
-import type { BracketKind, DeckRole, DeckSign, DeckState, TypeGroup, Vault } from "@mtg/core";
+import type { BracketKind, DeckSign, DeckState, TypeGroup, Vault } from "@mtg/core";
 import { spellbookComboUrl } from "@mtg/protocol";
 import type { Bracket, CardRules, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, manaColors } from "../../theme.ts";
 import { Button, Muted, Row } from "../places/ui.tsx";
+import { ROLE_NAMES, RolePicker } from "./CardRoles.tsx";
 import { Signs } from "./signs.tsx";
 import type { ComboLine } from "./use-deck-combos.ts";
 
@@ -70,20 +71,6 @@ const KIND_NAMES: Readonly<Record<BracketKind, { tile: string; chip: string }>> 
 /** What a card is, for the bracket tiles: "Game Changer", "Tutor". */
 export const kindChips = (rules: CardRules | undefined) =>
   bracketKindsOf(rules).map((kind) => KIND_NAMES[kind].chip);
-
-const ROLE_NAMES: Readonly<Record<DeckRole, string>> = {
-  ramp: "Ramp",
-  draw: "Card draw",
-  interaction: "Interaction",
-  "board-wipe": "Board wipes",
-  tutor: "Tutors",
-  plan: "Plan: synergy and ways to win",
-  land: "Lands",
-  unknown: "Not checked yet",
-};
-
-/** What a card is in the deck for: "Ramp", "Interaction". */
-export const roleName = (rules: CardRules | undefined) => ROLE_NAMES[roleOf(rules)];
 
 export const TYPE_NAMES: Readonly<Record<TypeGroup, string>> = {
   creature: "Creatures",
@@ -313,7 +300,7 @@ interface StripGroup {
 
 const isLand = (strip: Strip) => typeGroupOf(strip.rules) === "land";
 
-function grouped(strips: readonly Strip[], view: StripView, targets: boolean): StripGroup[] {
+function grouped(strips: readonly Strip[], view: StripView, deck: DeckState): StripGroup[] {
   // Spells by mana value, then lands, each by name.
   const sorted = [...strips].sort(
     (a, b) =>
@@ -325,11 +312,11 @@ function grouped(strips: readonly Strip[], view: StripView, targets: boolean): S
     case "all":
       return [{ title: null, strips: sorted, target: null }];
     case "role":
-      return groupCards(sorted, DECK_ROLES, (strip) => roleOf(strip.rules)).map(
+      return groupCards(sorted, DECK_ROLES, (strip) => roleOf(strip.rules, deck.cardRoles)).map(
         ({ group, cards }) => ({
           title: ROLE_NAMES[group],
           strips: cards,
-          target: targets ? ROLE_TARGETS[group] : null,
+          target: deck.format === "commander" ? ROLE_TARGETS[group] : null,
         }),
       );
     case "type":
@@ -353,6 +340,8 @@ export function StripList(props: {
 }) {
   const { deck, strips, lit, inspect } = props;
   const [view, setView] = useState<StripView>("all");
+  /** The card whose role is being corrected, where no inspector does that (a phone). */
+  const [correcting, setCorrecting] = useState<string | null>(null);
   if (strips.length === 0) return <Muted>No cards in this deck yet.</Muted>;
   return (
     <View style={styles.list}>
@@ -361,7 +350,14 @@ export function StripList(props: {
           <Button key={key} label={label} selected={key === view} onPress={() => setView(key)} />
         ))}
       </Row>
-      {grouped(strips, view, deck.format === "commander").map(({ title, strips: rows, target }) => {
+      {view === "role" ? (
+        <Muted>
+          {inspect
+            ? "A card counted wrongly? Pick it, and change its role beside the book."
+            : "A card counted wrongly? Press its name to change its role."}
+        </Muted>
+      ) : null}
+      {grouped(strips, view, deck).map(({ title, strips: rows, target }) => {
         const count = rows.reduce((sum, strip) => sum + strip.count, 0);
         const standing = againstTarget(count, target);
         return (
@@ -409,52 +405,75 @@ export function StripList(props: {
                     <Signs signs={strip.signs} format={deck.format} />
                   </>
                 );
+                const { rules } = strip;
+                const open = view === "role" && !inspect && correcting === strip.key;
                 return (
-                  <View
-                    key={strip.key}
-                    role="listitem"
-                    style={[
-                      styles.strip,
-                      (hit || picked) && styles.stripLit,
-                      lit !== null && !hit && styles.stripDim,
-                    ]}
-                  >
-                    <View aria-hidden style={[styles.gem, land && styles.gemLand]}>
-                      <Text style={[styles.gemText, land && styles.gemLandText]}>
-                        {land ? "·" : (strip.rules?.manaValue ?? "?")}
-                      </Text>
-                    </View>
-                    <View aria-hidden style={[styles.band, { backgroundColor: band }]} />
-                    {inspect && printingId ? (
+                  <View key={strip.key} role="listitem" style={styles.rows}>
+                    <View
+                      style={[
+                        styles.strip,
+                        (hit || picked) && styles.stripLit,
+                        lit !== null && !hit && styles.stripDim,
+                      ]}
+                    >
+                      <View aria-hidden style={[styles.gem, land && styles.gemLand]}>
+                        <Text style={[styles.gemText, land && styles.gemLandText]}>
+                          {land ? "·" : (strip.rules?.manaValue ?? "?")}
+                        </Text>
+                      </View>
+                      <View aria-hidden style={[styles.band, { backgroundColor: band }]} />
+                      {inspect && printingId ? (
+                        <Pressable
+                          role="button"
+                          accessibilityLabel={`Inspect ${strip.name} in the deck`}
+                          aria-pressed={picked}
+                          accessibilityState={{ selected: picked }}
+                          onPress={() => inspect.pick({ printingId, name: strip.name })}
+                          style={styles.text}
+                        >
+                          {text}
+                        </Pressable>
+                      ) : view === "role" && rules ? (
+                        <Pressable
+                          role="button"
+                          accessibilityLabel={`Change the role of ${strip.name}`}
+                          aria-expanded={open}
+                          accessibilityState={{ expanded: open }}
+                          onPress={() => setCorrecting(open ? null : strip.key)}
+                          style={styles.text}
+                        >
+                          {text}
+                        </Pressable>
+                      ) : (
+                        <View style={styles.text}>{text}</View>
+                      )}
+                      {hit ? <Text style={styles.chip}>{KIND_NAMES[lit].chip}</Text> : null}
+                      {!hit && kinds.includes("game-changer") ? (
+                        <Text accessibilityLabel="Game Changer" style={styles.chip}>
+                          GC
+                        </Text>
+                      ) : null}
+                      {strip.count > 1 ? (
+                        <Text style={styles.count}>{`×${strip.count}`}</Text>
+                      ) : null}
                       <Pressable
                         role="button"
-                        accessibilityLabel={`Inspect ${strip.name} in the deck`}
-                        aria-pressed={picked}
-                        accessibilityState={{ selected: picked }}
-                        onPress={() => inspect.pick({ printingId, name: strip.name })}
-                        style={styles.text}
+                        accessibilityLabel={strip.remove.name}
+                        onPress={() => void props.attempt(strip.remove.work)}
+                        style={styles.minus}
                       >
-                        {text}
+                        {/* A drawn minus: a lone sign is no text a contrast check can read. */}
+                        <View style={styles.minusBar} />
                       </Pressable>
-                    ) : (
-                      <View style={styles.text}>{text}</View>
-                    )}
-                    {hit ? <Text style={styles.chip}>{KIND_NAMES[lit].chip}</Text> : null}
-                    {!hit && kinds.includes("game-changer") ? (
-                      <Text accessibilityLabel="Game Changer" style={styles.chip}>
-                        GC
-                      </Text>
+                    </View>
+                    {open && rules ? (
+                      <RolePicker
+                        deck={deck}
+                        name={strip.name}
+                        rules={rules}
+                        attempt={props.attempt}
+                      />
                     ) : null}
-                    {strip.count > 1 ? <Text style={styles.count}>{`×${strip.count}`}</Text> : null}
-                    <Pressable
-                      role="button"
-                      accessibilityLabel={strip.remove.name}
-                      onPress={() => void props.attempt(strip.remove.work)}
-                      style={styles.minus}
-                    >
-                      {/* A drawn minus: a lone sign is no text a contrast check can read. */}
-                      <View style={styles.minusBar} />
-                    </Pressable>
                   </View>
                 );
               })}

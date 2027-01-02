@@ -2,6 +2,7 @@ import { PRICE_COLUMNS, PUBLIC_DECK_VERSION } from "@mtg/protocol";
 import type {
   Bracket,
   CardPrinting,
+  CardRoleChoice,
   CardRules,
   DeckFormat,
   DeckPart,
@@ -47,6 +48,7 @@ export function publicDeck(
   }
   const { id, name, format, deckKind, description, roles, bracket, face, tokens, highlights } =
     deck;
+  const { cardRoles } = deck;
   return {
     schemaVersion: PUBLIC_DECK_VERSION,
     id,
@@ -59,6 +61,7 @@ export function publicDeck(
     face,
     tokens: [...tokens],
     highlights: [...highlights],
+    ...(cardRoles.length > 0 && { cardRoles: [...cardRoles] }),
     by,
     cards,
   };
@@ -116,6 +119,8 @@ export function spotlightOf(
     readonly picked?: readonly OracleId[];
     /** The two-card combos the deck can play (`combosPlayed`). */
     readonly combos?: readonly { readonly bracket?: Bracket }[];
+    /** The roles the owner corrected. */
+    readonly cardRoles?: readonly CardRoleChoice[];
   } = {},
 ): Spotlight {
   const played = cards.filter((card) => card.part !== "side");
@@ -132,7 +137,7 @@ export function spotlightOf(
     const group = typeGroupOf(card.rules);
     counts.set(group, (counts.get(group) ?? 0) + card.count);
     if (bracketKindsOf(card.rules).includes("game-changer")) gameChangers += card.count;
-    const role = roleOf(card.rules);
+    const role = roleOf(card.rules, more.cardRoles);
     if (role === "ramp") ramp += card.count;
     else if (role === "draw") draw += card.count;
     else if (role === "interaction" || role === "board-wipe") interaction += card.count;

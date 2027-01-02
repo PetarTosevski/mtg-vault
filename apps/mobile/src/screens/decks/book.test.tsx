@@ -60,6 +60,13 @@ describe("the book beside the inspector, on a wide window (tracers G1 and G2)", 
     await press(user, "By role");
     expect(screen.getByRole("heading", { name: "Interaction" })).toBeOnTheScreen();
     expect(screen.getByText("1 / 10 · low")).toBeOnTheScreen();
+    // Counted wrongly, its role is corrected beside the book, and back.
+    await press(user, "Change the role of Lightning Bolt");
+    await press(user, "Count Lightning Bolt as Ramp");
+    expect(await inspector.findByText("Ramp (your choice)")).toBeOnTheScreen();
+    expect(screen.queryByRole("heading", { name: "Interaction" })).toBeNull();
+    await press(user, "Count Lightning Bolt by its automatic role");
+    expect(await screen.findByRole("heading", { name: "Interaction" })).toBeOnTheScreen();
     await press(user, "By type");
     expect(screen.getByRole("heading", { name: "Instants" })).toBeOnTheScreen();
 
@@ -319,14 +326,17 @@ describe("the builder on a phone (tracer G2)", () => {
       at: "/",
       seed: async (vault) => {
         await vault.createDeck("Burn", "modern");
-        await vault.addCopy({ printingId: bolt!.id, attributes });
+        const boxId = await vault.createBox("Bulk", []);
+        const to = { kind: "box", boxId, sectionId: null } as const;
+        await vault.addCopy({ printingId: bolt!.id, attributes, to });
       },
     });
     await go(user, "Open deck Burn");
     // No inspector on a phone: a tap on a card adds it.
     expect(screen.queryByLabelText("Card inspector")).toBeNull();
-    await press(user, "Add Lightning Bolt from Unfiled to Burn");
-    const out = "Take Lightning Bolt out of Burn, to Unfiled";
+    await press(user, "Add Lightning Bolt from Bulk to Burn");
+    // Taken out, it would go back where it came from (mtg-e3t.74).
+    const out = "Take Lightning Bolt out of Burn, to Bulk";
     expect(await screen.findByRole("button", { name: out })).toBeOnTheScreen();
     expect(screen.queryByLabelText("The deck in figures")).toBeNull();
 
@@ -335,6 +345,12 @@ describe("the builder on a phone (tracer G2)", () => {
     expect(await screen.findByLabelText("The deck in figures")).toBeOnTheScreen();
     expect(screen.getByLabelText("Spells by mana value: 1 at 1")).toBeOnTheScreen();
     expect(screen.queryByLabelText("Search cards you own")).toBeNull();
+    // Its role is corrected under its strip, as a phone has no inspector.
+    await press(user, "By role");
+    await press(user, "Change the role of Lightning Bolt");
+    await press(user, "Count Lightning Bolt as Card draw");
+    expect(await screen.findByRole("heading", { name: "Card draw" })).toBeOnTheScreen();
+    await press(user, "Every card");
     await press(user, "Collapse the deck");
     expect(await screen.findByLabelText("Search cards you own")).toBeOnTheScreen();
 

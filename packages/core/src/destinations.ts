@@ -7,6 +7,7 @@ export const DEFAULT_DESTINATIONS: Readonly<Record<Intake, IntakeDestination>> =
   search: { kind: "unfiled" },
   import: { kind: "unfiled" },
   trade: { kind: "from-trade" },
+  scan: { kind: "unfiled" },
 };
 
 /**

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Finish } from "./copy.ts";
 import {
   Bracket,
+  CardRoleChoice,
   DeckDescription,
   DeckFormat,
   DeckHighlights,
@@ -52,6 +53,11 @@ export const PublicDeck = z.strictObject({
   tokens: z.array(PrintingId),
   /** The cards its owner picked to show off; none when the viewer's app picks. */
   highlights: DeckHighlights,
+  /**
+   * The roles its owner corrected, so its figures count as theirs do. Left out
+   * when there are none: an app from before they existed can then still read the deck.
+   */
+  cardRoles: z.array(CardRoleChoice).optional(),
   /** Its owner's username; null for an owner who has none yet. */
   by: Username.nullable(),
   cards: z.array(PublicDeckCard).max(MAX_PUBLIC_DECK_CARDS),

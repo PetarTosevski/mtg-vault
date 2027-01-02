@@ -64,7 +64,7 @@ export const Location = z.discriminatedUnion("kind", [
 export type Location = z.infer<typeof Location>;
 
 /** The ways new cards come in, each with its own remembered destination (tracer F1, mtg-i1y.88). */
-export const Intake = z.enum(["search", "import", "trade"]);
+export const Intake = z.enum(["search", "import", "trade", "scan"]);
 export type Intake = z.infer<typeof Intake>;
 
 /**

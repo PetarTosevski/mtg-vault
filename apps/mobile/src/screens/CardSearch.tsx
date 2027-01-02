@@ -1,13 +1,6 @@
 import { cheapestPrinting, isVaultError, readCardQuery, shownPrice } from "@mtg/core";
 import type { CardCatalog, CatalogStatus } from "@mtg/core";
-import type {
-  CardPrinting,
-  CopyAttributes,
-  CopyId,
-  Location,
-  OracleId,
-  PriceMarket,
-} from "@mtg/protocol";
+import type { CardPrinting, CopyId, Location, OracleId, PriceMarket } from "@mtg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardImage } from "../card-image.tsx";
@@ -17,11 +10,11 @@ import { colors, fonts } from "../theme.ts";
 import { usePrintings } from "../use-printings.ts";
 import { usePriceSource } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
-import { AttributeChoices, describeAttributes } from "./places/copy-details.tsx";
+import { NewCardDefaults } from "./places/NewCardDefaults.tsx";
 import { DestinationPicker } from "./places/DestinationPicker.tsx";
 import { describeLocation, destinationName } from "./places/describe.ts";
 import { Suggestions } from "./places/Suggestions.tsx";
-import { Button, Muted, Row } from "./places/ui.tsx";
+import { Button, Row } from "./places/ui.tsx";
 
 /** Where a found card goes instead of the chosen destination: e.g. the list of cards received in a trade. */
 export interface SearchTarget {
@@ -76,7 +69,7 @@ export function CardSearch(props: {
   const owned = useOwnedCounts();
   const source = usePriceSource();
   // This session's defaults for new cards (mtg-i1y.82): kept in memory only, never stored.
-  const { newCopy: defaults, setNewCopy: setDefaults } = useSession();
+  const { newCopy: defaults } = useSession();
 
   async function search(text: string) {
     setTyped(text);
@@ -148,7 +141,7 @@ export function CardSearch(props: {
     <View style={styles.search}>
       {props.into ? null : (
         <>
-          <NewCardDefaults value={defaults} onChange={setDefaults} />
+          <NewCardDefaults />
           <DestinationPicker intake="search" />
         </>
       )}
@@ -271,34 +264,6 @@ function useOwnedCounts(): ReadonlyMap<OracleId, number> {
   return counts;
 }
 
-/** What new cards are added as, and the choices to change it for this session. */
-function NewCardDefaults(props: {
-  value: CopyAttributes;
-  onChange: (value: CopyAttributes) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={styles.defaults}>
-      <Row>
-        <Muted>{`New cards: ${describeAttributes(props.value)}`}</Muted>
-        <Button
-          label={open ? "Done" : "Change"}
-          name={open ? "Done choosing what new cards are" : "Change what new cards are"}
-          selected={open}
-          onPress={() => setOpen((shown) => !shown)}
-        />
-      </Row>
-      {open ? (
-        <AttributeChoices
-          value={props.value}
-          onChange={props.onChange}
-          name={(_, label) => `New cards: ${label}`}
-        />
-      ) : null}
-    </View>
-  );
-}
-
 const edition = (p: CardPrinting) => `${p.set.toUpperCase()} · #${p.collectorNumber}`;
 
 /**
@@ -332,7 +297,6 @@ function CatalogNotice({ status }: { status: CatalogStatus }) {
 
 const styles = StyleSheet.create({
   search: { gap: 8 },
-  defaults: { gap: 6 },
   input: {
     height: 44,
     paddingHorizontal: 14,

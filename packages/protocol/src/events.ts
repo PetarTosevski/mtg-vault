@@ -259,6 +259,32 @@ export const DeckRolesSet = z.strictObject({
 });
 export type DeckRolesSet = z.infer<typeof DeckRolesSet>;
 
+/** The roles a card can be counted under in a deck. */
+export const CardRole = z.enum([
+  "ramp",
+  "draw",
+  "interaction",
+  "board-wipe",
+  "tutor",
+  "plan",
+  "land",
+]);
+export type CardRole = z.infer<typeof CardRole>;
+
+/** The role the user says a card has in one deck, whatever the card list makes of it. */
+export const CardRoleChoice = z.strictObject({ oracleId: OracleId, role: CardRole });
+export type CardRoleChoice = z.infer<typeof CardRoleChoice>;
+
+/** The user corrected the role a card is counted under in a deck; null goes back to the card list's (mtg-i1y.59). */
+export const DeckCardRoleSet = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.card-role-set"),
+  deckId: DeckId,
+  oracleId: OracleId,
+  role: CardRole.nullable(),
+});
+export type DeckCardRoleSet = z.infer<typeof DeckCardRoleSet>;
+
 /** The cards a deck's owner picked to show off on its poster: at most four, none twice (decision mtg-i1y.119). */
 export const DeckHighlights = z
   .array(OracleId)
@@ -560,6 +586,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckRolesSet,
   DeckShared,
   DeckHighlightsSet,
+  DeckCardRoleSet,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

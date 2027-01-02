@@ -70,6 +70,27 @@ export const isGoodEnough = (
 ): boolean =>
   minimum === null || Condition.options.indexOf(condition) <= Condition.options.indexOf(minimum);
 
+/**
+ * The wishes a card just come in fills (mtg-i1y.42), in the order given: its
+ * card, in a condition that will do, and the printing wished for. A wish by a
+ * rule is filled by the printing the rule gives today; "any" by every one.
+ */
+export function wishesFilledBy(
+  wishes: readonly WishState[],
+  card: { readonly printing: CardPrinting; readonly condition: CopyAttributes["condition"] },
+  printings: CardPrintings,
+  source: PriceMarket,
+): WishState[] {
+  const { printing, condition } = card;
+  return wishes.filter(
+    ({ oracleId, target, minCondition }) =>
+      oracleId === printing.oracleId &&
+      isGoodEnough(condition, minCondition) &&
+      ((target.kind === "rule" && target.rule === "any") ||
+        wishedPrinting(target, printings, source)?.id === printing.id),
+  );
+}
+
 const PRIORITY_ORDER: Readonly<Record<WishPriority, number>> = { high: 0, normal: 1, low: 2 };
 
 /** The most wanted first; within a priority, in the order they were wished for. */

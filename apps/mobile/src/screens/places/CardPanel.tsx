@@ -172,6 +172,15 @@ export function CardPanel(props: {
           setBinderId(null);
         }}
       />
+      {copy.location.kind === "deck" ? (
+        <Row>
+          <Button
+            label={`Take out, to ${describeLocation(vault, vault.homeOf(copy.id))}`}
+            name={`Take ${name} out of its deck, to ${describeLocation(vault, vault.homeOf(copy.id))}`}
+            onPress={() => void attempt(async () => void (await vault.takeOut(copy.id)))}
+          />
+        </Row>
+      ) : null}
       <Muted>Move to</Muted>
       {binders.length === 0 && boxes.length === 0 && decks.length === 0 ? (
         <Muted>Create a binder, a box or a deck first.</Muted>

@@ -60,7 +60,8 @@ export function useCards(ids: readonly OracleId[]) {
   return useCatalogLookup(ids, newest);
 }
 
-const everyPrinting = async (
+/** Every printing of a card and its usual one; undefined for an unknown card. */
+export const everyPrinting = async (
   catalog: CardCatalog,
   id: OracleId,
 ): Promise<CardPrintings | undefined> => {

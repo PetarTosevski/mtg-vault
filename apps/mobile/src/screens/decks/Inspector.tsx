@@ -11,7 +11,8 @@ import { useVault } from "../../vault-context.tsx";
 import { describeLocation } from "../places/describe.ts";
 import { Button, ErrorText, Muted } from "../places/ui.tsx";
 import { FORMAT_NAMES, sideOf } from "./formats.ts";
-import { kindChips, roleName } from "./Strips.tsx";
+import { RolePicker, roleName } from "./CardRoles.tsx";
+import { kindChips } from "./Strips.tsx";
 import type { Inspected, Strip } from "./Strips.tsx";
 
 /**
@@ -31,6 +32,7 @@ export function Inspector(props: {
   const { vault, run } = useVault();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   const owned = vault.copies();
   const printings = usePrintings([
     ...owned.map((copy) => copy.printingId),
@@ -116,8 +118,19 @@ export function Inspector(props: {
       ) : null}
       <View style={styles.line}>
         <Muted>Role</Muted>
-        <Text style={styles.value}>{roleName(facts)}</Text>
+        <Text style={styles.value}>{roleName(deck, facts)}</Text>
       </View>
+      {strip && facts ? (
+        <Button
+          label={correcting ? "Done" : "Change role"}
+          name={correcting ? `Done changing the role of ${name}` : `Change the role of ${name}`}
+          expanded={correcting}
+          onPress={() => setCorrecting(!correcting)}
+        />
+      ) : null}
+      {strip && facts && correcting ? (
+        <RolePicker deck={deck} name={name} rules={facts} attempt={attempt} />
+      ) : null}
       {chips.length > 0 ? (
         <View style={styles.chips}>
           {chips.map((chip) => (

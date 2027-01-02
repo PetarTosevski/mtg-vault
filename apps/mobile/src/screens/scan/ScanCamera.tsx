@@ -1,19 +1,22 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { useCameraDevice, useCameraPermission } from "react-native-vision-camera";
 import { Camera } from "react-native-vision-camera-ocr-plus";
 import type { Text as ReadText } from "react-native-vision-camera-ocr-plus";
 import { colors } from "../../theme.ts";
-import { Button, Muted } from "../places/ui.tsx";
+import { Button, Muted, Row } from "../places/ui.tsx";
 
 /** Latin script, every tenth frame: about three readings a second. One object, so the reader is made once. */
 const OPTIONS = { language: "latin", frameSkipThreshold: 10 } as const;
 
 /**
  * The reader's camera passes what it does not know on to VisionCamera's view,
- * but its types leave the view's own props out: the style goes in as a spread.
+ * but its types leave the view's own props out: the style and the light go in
+ * as a spread. A phone without a light is not told about one.
  */
 const FILL = { style: StyleSheet.absoluteFill };
+const LIT = { ...FILL, torchMode: "on" } as const;
+const UNLIT = { ...FILL, torchMode: "off" } as const;
 
 /** The lines of text in a reading, top of the picture first. */
 function linesOf(read: ReadText): string[] {
@@ -33,6 +36,7 @@ export function ScanCamera(props: { active: boolean; onLines: (lines: string[]) 
   const { onLines } = props;
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const device = useCameraDevice("back");
+  const [light, setLight] = useState(false);
   const read = useCallback(
     (data: ReadText | string) => {
       if (typeof data !== "string") onLines(linesOf(data));
@@ -54,16 +58,28 @@ export function ScanCamera(props: { active: boolean; onLines: (lines: string[]) 
     );
   if (!device) return <Muted>This phone has no back camera to scan with.</Muted>;
   return (
-    <View style={styles.frame} accessibilityLabel="Camera" accessible>
-      <Camera
-        {...FILL}
-        device={device}
-        isActive={props.active}
-        mode="recognize"
-        options={OPTIONS}
-        callback={read}
-      />
-    </View>
+    <>
+      <View style={styles.frame} accessibilityLabel="Camera" accessible>
+        <Camera
+          {...(!device.hasTorch ? FILL : light ? LIT : UNLIT)}
+          device={device}
+          isActive={props.active}
+          mode="recognize"
+          options={OPTIONS}
+          callback={read}
+        />
+      </View>
+      {device.hasTorch ? (
+        <Row>
+          <Button
+            label={light ? "Light off" : "Light on"}
+            name={light ? "Turn the light off" : "Turn the light on"}
+            selected={light}
+            onPress={() => setLight(!light)}
+          />
+        </Row>
+      ) : null}
+    </>
   );
 }
 

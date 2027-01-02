@@ -35,6 +35,11 @@ test("a deck is built from the book, with its cards as strips and its bracket ch
   await expect(deck.getByRole("heading", { name: "Ramp" })).toBeVisible();
   await expect(deck.getByText("1 / 10 · low")).toBeVisible();
 
+  // A card counted under the wrong role is corrected: beside the book, or on a phone under its name.
+  await page.getByRole("button", { name: "Change the role of Sol Ring" }).click();
+  await page.getByRole("button", { name: "Count Sol Ring as Card draw" }).click();
+  await expect(deck.getByRole("heading", { name: "Card draw" })).toBeVisible();
+
   const scan = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();

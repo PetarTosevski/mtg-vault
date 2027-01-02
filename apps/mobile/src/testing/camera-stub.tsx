@@ -38,9 +38,13 @@ export function useCameraPermission() {
   };
 }
 
-export const useCameraDevice = () => ({ id: "back" });
+export const useCameraDevice = () => ({ id: "back", hasTorch: true });
 
-export function Camera(props: { isActive: boolean; callback: (read: Reading) => void }) {
+export function Camera(props: {
+  isActive: boolean;
+  torchMode?: "on" | "off";
+  callback: (read: Reading) => void;
+}) {
   const { isActive, callback } = props;
   useEffect(() => {
     state.callback = isActive ? callback : null;
@@ -48,5 +52,5 @@ export function Camera(props: { isActive: boolean; callback: (read: Reading) => 
       state.callback = null;
     };
   }, [isActive, callback]);
-  return <View />;
+  return <View testID={`camera-light-${props.torchMode}`} />;
 }
