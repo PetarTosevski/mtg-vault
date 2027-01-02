@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { Vault, VaultError, publicDeck } from "@mtg/core";
 import { fixturePrintings } from "@mtg/core/fakes";
 import type { PublicDeck } from "@mtg/protocol";
@@ -6,6 +6,13 @@ import { screen, userEvent, within } from "@testing-library/react-native";
 import { publicDeckLink } from "../../site.ts";
 import { renderApp, testDeps, testServices } from "../../testing/render-app.tsx";
 import { sharedDeckId } from "./GuestDeck.tsx";
+import { pictureName } from "./SharedDeck.tsx";
+
+const mockSavePicture = jest.fn<(view: unknown, name: string) => Promise<void>>();
+jest.mock("../../save-picture", () => ({
+  SAVE_PICTURE: "Save as a picture",
+  savePicture: (view: unknown, name: string) => mockSavePicture(view, name),
+}));
 
 const card = (name: string) => {
   const printing = fixturePrintings.find((p) => p.name === name);
@@ -143,6 +150,29 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     expect(
       await screen.findByText(/^The poster shows the deck's four dearest cards\./),
     ).toBeOnTheScreen();
+  });
+
+  it("saves the poster as a picture named after the deck, and says when it could not", async () => {
+    expect(pictureName("Krenko's Goblins!")).toBe("Krenko-s-Goblins-spotlight");
+    expect(pictureName("???")).toBe("spotlight");
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    mockSavePicture.mockRejectedValueOnce(new Error("no room")).mockResolvedValue(undefined);
+    await renderApp({ at: "/", seed: async (vault) => void (await goblins(vault)) });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: /Goblins/ }));
+    await user.press(
+      await screen.findByRole("button", { name: "Spotlight on Goblins: the deck as a poster" }),
+    );
+    const save = { name: "Save as a picture: the poster of Goblins" };
+    await user.press(await screen.findByRole("button", save));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The picture could not be made. Try again.",
+    );
+    await user.press(screen.getByRole("button", save));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mockSavePicture).toHaveBeenCalledTimes(2);
+    expect(mockSavePicture.mock.calls.at(-1)?.[1]).toBe("Goblins-spotlight");
+    warn.mockRestore();
   });
 
   it("shows someone else's public deck by its link, and says when there is none", async () => {

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { newEmail, signIn, usernameOf } from "./support/account.ts";
@@ -53,6 +54,23 @@ test("a deck made public is seen by someone with its link and no account, until 
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+
+  // The poster as a picture: a PNG at twice its size on screen, with no button in it.
+  const download = visitor.waitForEvent("download");
+  await visitor.getByRole("button", { name: "Save as a picture: the poster of Burn" }).click();
+  const picture = await download;
+  expect(picture.suggestedFilename()).toBe("Burn-spotlight.png");
+  const bytes = await readFile(await picture.path(), "base64");
+  // Read as the browser would: a broken picture has no size.
+  const size = await visitor.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    return { width: image.naturalWidth, height: image.naturalHeight };
+  }, bytes);
+  const shown = await visitor.getByRole("group", { name: "Spotlight on Burn" }).boundingBox();
+  expect(Math.abs(size.width - 2 * (shown?.width ?? 0))).toBeLessThanOrEqual(2);
+  expect(Math.abs(size.height - 2 * (shown?.height ?? 0))).toBeLessThanOrEqual(2);
 
   // Private again: the same link shows nothing, and leads to the front door.
   await page.getByRole("button", { name: "Make Burn private" }).click();

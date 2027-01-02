@@ -21,12 +21,22 @@ export function cardImageSource(id: PrintingId, size: Size = "small") {
   return { uri: cardImageUrl(id, size), ...imageHeaders };
 }
 
-/** A card image beside its name: decorative for screen readers, which read the name. */
+/**
+ * A card image beside its name: decorative for screen readers, which read the
+ * name. The small scan (146 wide) blurs on a phone's dense screen well before
+ * it is shown at its full width, so wider than 100 takes the normal one.
+ */
 export function CardImage({ id, width = 46 }: { id: PrintingId; width?: number }) {
   return (
-    <View style={[styles.frame, { width, height: Math.round(width * 1.395) }]}>
+    <View
+      style={[
+        styles.frame,
+        // Card corners are rounded at about 4.75% of the width; the scans are white outside them.
+        { width, height: Math.round(width * 1.395), borderRadius: Math.max(3, width * 0.0475) },
+      ]}
+    >
       <Image
-        source={cardImageSource(id, width > 146 ? "normal" : "small")}
+        source={cardImageSource(id, width > 100 ? "normal" : "small")}
         alt=""
         accessibilityIgnoresInvertColors
         style={styles.image}
@@ -37,7 +47,6 @@ export function CardImage({ id, width = 46 }: { id: PrintingId; width?: number }
 }
 
 const styles = StyleSheet.create({
-  // Card corners are rounded at about 4.75% of the width.
-  frame: { borderRadius: 3, overflow: "hidden", backgroundColor: colors.border },
+  frame: { overflow: "hidden", backgroundColor: colors.border },
   image: { width: "100%", height: "100%" },
 });

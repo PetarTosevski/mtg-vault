@@ -1,17 +1,20 @@
 import { TYPE_GROUPS, spotlightOf, typeGroupOf } from "@mtg/core";
 import type { CardCatalog, ShownCard, Spotlight } from "@mtg/core";
 import type { OracleId, PriceMarket, PublicDeck } from "@mtg/protocol";
-import type { ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CardImage } from "../../card-image.tsx";
 import { formatMoney } from "../../money.ts";
 import { WIDE, colors, deckTints, fonts, manaColors } from "../../theme.ts";
 import { QrCode } from "../../qr-code.tsx";
+// No extension: Metro picks save-picture.web.ts for the web build.
+import { SAVE_PICTURE, savePicture } from "../../save-picture";
 import { MARKET_NAMES } from "../../use-worth.ts";
 import { RoleChips } from "../decks/DeckAbout.tsx";
 import { FORMAT_NAMES, sideOf, slotName } from "../decks/formats.ts";
 import { TYPE_NAMES } from "../decks/Strips.tsx";
-import { Button, Heading, Muted } from "../places/ui.tsx";
+import { Button, ErrorText, Heading, Muted, Row } from "../places/ui.tsx";
 import { useShownDeck } from "./use-shown-deck.ts";
 
 const COLOUR_NAMES: Readonly<Record<string, string>> = {
@@ -25,7 +28,7 @@ const COLOUR_NAMES: Readonly<Record<string, string>> = {
 /**
  * A deck as anyone may see it (decision mtg-i1y.119): its poster, then every
  * card. `listVersion` is null while this device has no card list yet: what
- * the deck says of itself shows meanwhile. `footer` ends the poster.
+ * the deck says of itself shows meanwhile. `footer` comes under the poster.
  */
 export function SharedDeck(props: {
   deck: PublicDeck;
@@ -39,6 +42,7 @@ export function SharedDeck(props: {
   pick?: HighlightPick;
 }) {
   const { deck, source } = props;
+  const poster = useRef<ComponentRef<typeof View>>(null);
   const shown = useShownDeck(deck, props.catalog, props.listVersion);
   const spot = shown
     ? spotlightOf(deck.format, shown.cards, source, {
@@ -48,7 +52,12 @@ export function SharedDeck(props: {
     : null;
   return (
     <View style={styles.page}>
-      <Poster deck={deck} spot={spot} source={source} footer={props.footer} link={props.link} />
+      {/* The picture is this view and all in it: on the app's ground, so its corners are not left empty. */}
+      <View ref={poster} collapsable={false} style={styles.picture}>
+        <Poster deck={deck} spot={spot} source={source} link={props.link} />
+      </View>
+      {spot ? <SavePoster poster={poster} name={deck.name} /> : null}
+      {props.footer ? <View style={styles.beneath}>{props.footer}</View> : null}
       {shown ? (
         <CardList deck={deck} cards={shown.cards} unknown={shown.unknown} pick={props.pick} />
       ) : (
@@ -72,7 +81,6 @@ function Poster(props: {
   deck: PublicDeck;
   spot: Spotlight | null;
   source: PriceMarket;
-  footer?: ReactNode;
   link?: string;
 }) {
   const { deck, spot, source } = props;
@@ -187,8 +195,44 @@ function Poster(props: {
           <Text style={styles.scanText}>Scan to open the full deck</Text>
         </View>
       ) : null}
-      {props.footer ? <View style={styles.footer}>{props.footer}</View> : null}
+      <Text style={styles.made}>Made with Black Lotus</Text>
     </View>
+  );
+}
+
+/** "Krenko's Goblins!" as a file name: "Krenko-s-Goblins-spotlight". */
+export const pictureName = (deckName: string): string =>
+  [...deckName.split(/[^\p{L}\p{N}]+/u).filter((word) => word !== ""), "spotlight"].join("-");
+
+/** Saves the poster as a picture (decision mtg-i1y.119): a download on the web, the share menu on a phone. */
+function SavePoster(props: { poster: RefObject<ComponentRef<typeof View> | null>; name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await savePicture(props.poster, pictureName(props.name));
+    } catch (error) {
+      // Not swallowed: the reason reaches the console, the user can press again.
+      console.warn("The poster could not be saved.", error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Row>
+        <Button
+          label={busy ? "Drawing the picture…" : SAVE_PICTURE}
+          name={`${SAVE_PICTURE}: the poster of ${props.name}`}
+          disabled={busy}
+          onPress={() => void save()}
+        />
+      </Row>
+      <ErrorText>{failed ? "The picture could not be made. Try again." : null}</ErrorText>
+    </>
   );
 }
 
@@ -272,6 +316,9 @@ function CardList(props: {
 
 const styles = StyleSheet.create({
   page: { gap: 20 },
+  picture: { backgroundColor: colors.ground },
+  beneath: { gap: 10 },
+  made: { fontFamily: fonts.body, fontSize: 12, color: colors.text, textAlign: "right" },
   poster: { gap: 16, padding: 20, borderRadius: 20 },
   top: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
   by: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
