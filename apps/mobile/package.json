@@ -9,7 +9,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "eas": "pnpm dlx eas-cli@27.10.0",
-    "ota": "EXPO_PUBLIC_CONVEX_URL=https://reliable-ferret-862.eu-west-1.convex.cloud pnpm dlx eas-cli@27.10.0 update --channel preview --platform android",
+    "ota": "EXPO_PUBLIC_CONVEX_URL=https://reliable-ferret-862.eu-west-1.convex.cloud pnpm dlx eas-cli@27.10.0 update --channel preview --platform android --environment preview --non-interactive",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "e2e": "expo export -p web --output-dir dist && node ../../scripts/with-test-env.mjs playwright test"
