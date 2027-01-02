@@ -17,6 +17,7 @@ import { NewDeck } from "./decks/NewDeck.tsx";
 import { Tick } from "./decks/Tick.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
+import { ImportPanel } from "./import/ImportPanel.tsx";
 import { BinderPages } from "./places/BinderPages.tsx";
 import { BinderSharing } from "./places/BinderSharing.tsx";
 import { BoxView } from "./places/PlaceView.tsx";
@@ -62,6 +63,7 @@ export function NewDeckScreen() {
         onCreated={(id) => router.replace(`/deck/${id}`)}
         onCancel={() => router.replace("/")}
       />
+      <ImportPanel preconsOnly onDeck={(id) => router.replace(`/deck/${id}`)} />
     </>
   );
 }

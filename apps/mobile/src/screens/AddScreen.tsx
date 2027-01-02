@@ -1,13 +1,15 @@
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import { canScan } from "../can-scan";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
 import { WIDE, colors, fonts } from "../theme.ts";
 import { CardSearch } from "./CardSearch.tsx";
 import { FromTrade, Unfiled } from "./home/Unfiled.tsx";
+import { ImportPanel } from "./import/ImportPanel.tsx";
 
-/** Cards coming in: by search, by the camera on a phone, or a whole list; they go where the user chose, by default Unfiled, shown below. */
+/** Cards coming in: by search, by the camera on a phone, a whole list, or a preconstructed product; they go where the user chose, by default Unfiled, shown below. */
 export function AddScreen() {
+  const router = useRouter();
   const wide = useWindowDimensions().width >= WIDE;
   return (
     <>
@@ -25,6 +27,7 @@ export function AddScreen() {
         )}
       </ScreenHeader>
       <CardSearch />
+      <ImportPanel preconsOnly onDeck={(id) => router.push(`/deck/${id}`)} />
       <Unfiled />
       <FromTrade />
     </>

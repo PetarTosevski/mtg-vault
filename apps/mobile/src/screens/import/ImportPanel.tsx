@@ -39,9 +39,10 @@ async function readSource(source: string, loadDeck: LoadDeck): Promise<Preview["
  * Import a deck or a collection from a file, pasted text or a deck's link
  * (tracers I2 to I5, decisions mtg-i1y.46, .48, .86, .89), or a preconstructed
  * product picked from a list (.116): shows what was read and what is new, and
- * adds nothing until confirmed.
+ * adds nothing until confirmed. With `preconsOnly` it offers just those
+ * products, for the screens where a deck or cards are added by hand.
  */
-export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
+export function ImportPanel(props: { onDeck: (id: DeckId) => void; preconsOnly?: boolean }) {
   const { catalog, catalogStatus, loadDeck } = useVault();
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -107,22 +108,32 @@ export function ImportPanel(props: { onDeck: (id: DeckId) => void }) {
     return (
       <Panel>
         <Muted>
-          {ready
-            ? "A deck list, a Scryfall, ManaBox or Archidekt deck link, or a Moxfield or ManaBox CSV; or pick a preconstructed product. You see what's in it before anything is added."
-            : "Import is ready once the card list has downloaded."}
+          {ready && props.preconsOnly
+            ? "Bought a deck or another sealed product? Pick it, and its cards come in at once. You see what's in it before anything is added."
+            : ready
+              ? "A deck list, a Scryfall, ManaBox or Archidekt deck link, or a Moxfield or ManaBox CSV; or pick a preconstructed product. You see what's in it before anything is added."
+              : "Import is ready once the card list has downloaded."}
         </Muted>
-        <Field label="Paste a list or a link" value={text} onChange={setText} multiline />
-        <Row>
-          <Button
-            label={busy ? "Reading…" : "Read the list"}
-            kind="primary"
-            disabled={!ready || busy || text.trim() === ""}
-            onPress={() => void show(text)}
-          />
-          {canPickFiles ? (
-            <Button label="Choose a file" disabled={!ready || busy} onPress={() => void pick()} />
-          ) : null}
-        </Row>
+        {props.preconsOnly ? null : (
+          <>
+            <Field label="Paste a list or a link" value={text} onChange={setText} multiline />
+            <Row>
+              <Button
+                label={busy ? "Reading…" : "Read the list"}
+                kind="primary"
+                disabled={!ready || busy || text.trim() === ""}
+                onPress={() => void show(text)}
+              />
+              {canPickFiles ? (
+                <Button
+                  label="Choose a file"
+                  disabled={!ready || busy}
+                  onPress={() => void pick()}
+                />
+              ) : null}
+            </Row>
+          </>
+        )}
         <Row>
           <Button
             label={picking ? "Close the preconstructed products" : "Pick a preconstructed product"}

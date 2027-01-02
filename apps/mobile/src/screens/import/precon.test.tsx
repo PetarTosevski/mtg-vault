@@ -39,12 +39,12 @@ const TRANCE = {
 const press = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) =>
   user.press(await screen.findByRole("button", { name }));
 
-async function show(answers: { precons?: LoadPrecons; deck?: LoadDeck } = {}) {
+async function show(answers: { precons?: LoadPrecons; deck?: LoadDeck } = {}, at = "/import") {
   const deps = testDeps();
   const loadPrecons = jest.fn<LoadPrecons>(answers.precons ?? (() => Promise.resolve(LIST)));
   const loadDeck = jest.fn<LoadDeck>(answers.deck ?? (() => Promise.resolve(TRANCE)));
   await renderApp({
-    at: "/import",
+    at,
     deps,
     services: Promise.resolve(testServices(deps, { loadPrecons, loadDeck })),
   });
@@ -130,6 +130,15 @@ describe("picking a preconstructed product (decision mtg-i1y.116)", () => {
     expect(await screen.findByText("Secret Lair Drop: 3 cards found.")).toBeOnTheScreen();
     expect(screen.getByText("It comes with 2 tokens, added with the cards.")).toBeOnTheScreen();
     expect(screen.queryByLabelText("Name of the imported deck")).toBeNull();
+  });
+
+  it.each(["/new/deck", "/add"])("is offered on %s too, and its deck opens", async (at) => {
+    const { user } = await show({}, at);
+    expect(screen.queryByLabelText("Paste a list or a link")).toBeNull();
+    await press(user, /^Pick Revival Trance/);
+    await press(user, "No, they are new cards");
+    await press(user, "Import the deck");
+    expect(await screen.findByRole("heading", { name: "Revival Trance" })).toBeOnTheScreen();
   });
 
   const notLoaded = new VaultError("PRECONS_NOT_LOADED").message;
