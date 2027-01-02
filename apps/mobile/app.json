@@ -4,7 +4,7 @@
     "slug": "mtg-vault",
     "owner": "blackrobin",
     "scheme": "mtgvault",
-    "version": "0.0.5",
+    "version": "0.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "android": {
@@ -18,7 +18,10 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "vault.dualityheart.com", "pathPrefix": "/d/" }],
+          "data": [
+            { "scheme": "https", "host": "vault.dualityheart.com", "pathPrefix": "/d/" },
+            { "scheme": "https", "host": "vault.dualityheart.com", "pathPrefix": "/b/" }
+          ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
