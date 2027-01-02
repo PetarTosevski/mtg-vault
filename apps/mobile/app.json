@@ -4,7 +4,7 @@
     "slug": "mtg-vault",
     "owner": "blackrobin",
     "scheme": "mtgvault",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "android": {
@@ -26,7 +26,10 @@
           "asyncRoutes": false
         }
       ],
-      ["./plugins/min-android.js", { "minSdkVersion": 26 }],
+      [
+        "./plugins/android-build.js",
+        { "minSdkVersion": 26, "architectures": ["arm64-v8a", "armeabi-v7a"] }
+      ],
       [
         "react-native-vision-camera-ocr-plus",
         {
