@@ -6,8 +6,13 @@
     "scheme": "mtgvault",
     "version": "0.0.1",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "android": {
       "package": "com.dualityheart.blacklotus",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14151B"
+      },
       "permissions": ["android.permission.CAMERA"]
     },
     "web": {
