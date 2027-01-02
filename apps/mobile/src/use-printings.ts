@@ -5,18 +5,20 @@ import { useVault } from "./vault-context.tsx";
 
 /**
  * Looks each key up in the card list, again when a new card list arrives.
- * Null while loading; a key missing from the map is unknown to this device's
- * card list. `lookup` must be a stable (module-level) function.
+ * Null until the first lookup of a card list is back; a key missing from the
+ * map is unknown to this device's card list. When the keys change (a card was
+ * added or moved), the last answer stays until the new one is back, so the
+ * screen does not blank for a moment: the new key is only missing meanwhile.
+ * `lookup` must be a stable (module-level) function.
  */
 function useCatalogLookup<K extends string, V>(
   keys: readonly K[],
   lookup: (catalog: CardCatalog, key: K) => Promise<V | undefined>,
 ): ReadonlyMap<K, V> | null {
   const { catalog, catalogStatus } = useVault();
-  const [found, setFound] = useState<{ key: string; values: ReadonlyMap<K, V> } | null>(null);
+  const [found, setFound] = useState<{ list: string; values: ReadonlyMap<K, V> } | null>(null);
   const listVersion = catalogStatus.state === "ready" ? catalogStatus.version : "";
   const wanted = [...new Set(keys)].sort().join(",");
-  const key = `${listVersion}|${wanted}`;
 
   useEffect(() => {
     let live = true;
@@ -26,15 +28,15 @@ function useCatalogLookup<K extends string, V>(
         if (!live) return;
         const values = new Map<K, V>();
         for (const { id, value } of pairs) if (value !== undefined) values.set(id, value);
-        setFound({ key, values });
+        setFound({ list: listVersion, values });
       },
     );
     return () => {
       live = false;
     };
-  }, [catalog, key, wanted, lookup]);
+  }, [catalog, listVersion, wanted, lookup]);
 
-  return found?.key === key ? found.values : null;
+  return found?.list === listVersion ? found.values : null;
 }
 
 const printing = (catalog: CardCatalog, id: PrintingId) => catalog.getPrinting(id);

@@ -4,20 +4,21 @@ import { useVault } from "./vault-context.tsx";
 
 /**
  * Deck-building facts for printings, looked up again when a new card list
- * arrives. Null while loading; a printing missing from the map has no facts
- * on this device yet (an older card list).
+ * arrives. Null until the first lookup of a card list is back; a printing
+ * missing from the map has no facts on this device yet (an older card list).
+ * When the printings change, the last answer stays until the new one is back,
+ * so the screen does not blank for a moment.
  */
 export function useCardRules(
   printingIds: readonly PrintingId[],
 ): ReadonlyMap<PrintingId, CardRules> | null {
   const { catalog, catalogStatus } = useVault();
   const [found, setFound] = useState<{
-    key: string;
+    list: string;
     rules: ReadonlyMap<PrintingId, CardRules>;
   } | null>(null);
   const listVersion = catalogStatus.state === "ready" ? catalogStatus.version : "";
   const wanted = [...new Set(printingIds)].sort().join(",");
-  const key = `${listVersion}|${wanted}`;
 
   useEffect(() => {
     let live = true;
@@ -28,13 +29,13 @@ export function useCardRules(
         const rules = new Map(
           pairs.filter((pair): pair is readonly [PrintingId, CardRules] => !!pair[1]),
         );
-        setFound({ key, rules });
+        setFound({ list: listVersion, rules });
       },
     );
     return () => {
       live = false;
     };
-  }, [catalog, key, wanted]);
+  }, [catalog, listVersion, wanted]);
 
-  return found?.key === key ? found.rules : null;
+  return found?.list === listVersion ? found.rules : null;
 }

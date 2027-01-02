@@ -30,13 +30,12 @@ export function useDeckCombos(
 ): readonly ComboLine[] | "unknown" | null {
   const { catalog, catalogStatus } = useVault();
   const [found, setFound] = useState<{
-    key: string;
+    list: string;
     combos: readonly ComboLine[] | "unknown";
   } | null>(null);
   const listVersion = catalogStatus.state === "ready" ? catalogStatus.version : "";
   const cards = idsOf(played);
   const leading = idsOf(leaders);
-  const key = `${listVersion}|${cards}|${leading}`;
 
   useEffect(() => {
     let live = true;
@@ -60,12 +59,13 @@ export function useDeckCombos(
             ),
       )
       .then((combos) => {
-        if (live) setFound({ key, combos });
+        if (live) setFound({ list: listVersion, combos });
       });
     return () => {
       live = false;
     };
-  }, [catalog, key, cards, leading]);
+  }, [catalog, listVersion, cards, leading]);
 
-  return found?.key === key ? found.combos : null;
+  // The last answer stays while the next is worked out, so the tile does not blank as cards change.
+  return found?.list === listVersion ? found.combos : null;
 }
