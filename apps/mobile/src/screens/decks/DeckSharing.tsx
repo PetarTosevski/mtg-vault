@@ -1,6 +1,7 @@
 import type { DeckState } from "@mtg/core";
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
+import { QrCode } from "../../qr-code.tsx";
 import { publicDeckLink } from "../../site.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
@@ -28,6 +29,10 @@ export function DeckSharing({ deck }: { deck: DeckState }) {
       <View role="group" aria-label={`Sharing ${deck.name}`} style={styles.sharing}>
         <Text style={styles.state}>Public</Text>
         <Muted>{WHAT_SHOWS}</Muted>
+        <QrCode text={link} name={`QR code of the link to ${deck.name}`} />
+        <Muted>
+          Scanned, it opens the deck: in Black Lotus where it is installed, else in the browser.
+        </Muted>
         <Text selectable accessibilityLabel="Link to the public deck" style={styles.link}>
           {link}
         </Text>

@@ -1,13 +1,15 @@
 /**
  * Decks their owners made public (decision mtg-i1y.119): anyone with a deck's
- * link may read what it is and its cards, with no account. Nothing here tells
- * who owns it, or anything of a copy but its printing and finish.
+ * link may read what it is and its cards, with no account. Of its owner it
+ * tells the username they chose and nothing else; of a copy, only its
+ * printing and finish.
  */
 import { publicDeck } from "@mtg/core";
 import { DeckId, PublicDeck, StoredPlace } from "@mtg/protocol";
 import { v } from "convex/values";
 import { toCopy, toDeck } from "./lib/collection";
 import { publicQuery } from "./lib/functions";
+import { usernameOf } from "./users";
 
 /**
  * The public deck with this id as a PublicDeck in JSON; null when there is
@@ -33,7 +35,8 @@ export const get = publicQuery({
         .withIndex("by_owner_deck", (q) => q.eq("ownerId", row.ownerId).eq("deck", deckId.data))
         .collect();
       const copies = inDeck.map(({ body }) => toCopy(body));
-      return JSON.stringify(PublicDeck.parse(publicDeck(toDeck(place), copies)));
+      const by = await usernameOf(ctx, row.ownerId);
+      return JSON.stringify(PublicDeck.parse(publicDeck(toDeck(place), copies, by)));
     }
     return null;
   },

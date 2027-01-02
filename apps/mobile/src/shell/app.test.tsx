@@ -26,6 +26,8 @@ const renderScreen = (
 ) => renderApp({ deps: d, services, at });
 
 const fakeAccount = (pending = 0) => ({
+  username: "tester",
+  setUsername: jest.fn(() => Promise.resolve()),
   pendingChanges: jest.fn(() => Promise.resolve(pending)),
   signOut: jest.fn(() => Promise.resolve()),
 });

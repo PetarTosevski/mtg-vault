@@ -119,6 +119,7 @@ export function copyHistory(
       case "deck.described":
       case "deck.roles-set":
       case "deck.shared":
+      case "deck.highlights-set":
       case "intake.destination-chosen":
       case "prices.source-chosen":
       case "wish.added":

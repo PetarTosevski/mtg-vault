@@ -809,6 +809,6 @@ describe("users.me", () => {
   it("answers the signed-in account's id", async () => {
     const t = makeTest();
     const { userId, as } = await signedInAs(t);
-    expect(await as.query(api.users.me, {})).toEqual({ id: userId });
+    expect(await as.query(api.users.me, {})).toEqual({ id: userId, username: null });
   });
 });

@@ -31,6 +31,9 @@ async function newCode(page: Page, email: string, previous: string): Promise<str
   return code;
 }
 
+/** The username a test account takes: from its address, so no two tests ask for the same one. */
+export const usernameOf = (email: string) => `u_${email.replace(/[^a-z0-9]/gi, "").slice(3, 19)}`;
+
 /** Signs in through the real sign-in screen with an emailed code, and waits for the vault. */
 export async function signIn(page: Page, email: string) {
   await page.goto("/");
@@ -39,7 +42,15 @@ export async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Send code" }).click();
   await page.getByLabel("Code").fill(await newCode(page, email, previous));
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByLabel(/^Unfiled: \d+ cards?$/)).toBeVisible({ timeout: 15_000 });
+  // A new account chooses its username first (decision mtg-i1y.120); one that has it goes straight in.
+  const vault = page.getByLabel(/^Unfiled: \d+ cards?$/);
+  const username = page.getByRole("textbox", { name: "Username" });
+  await expect(vault.or(username).first()).toBeVisible({ timeout: 15_000 });
+  if (await username.isVisible()) {
+    await username.fill(usernameOf(email));
+    await page.getByRole("button", { name: "Save username" }).click();
+  }
+  await expect(vault).toBeVisible({ timeout: 15_000 });
 }
 
 /**

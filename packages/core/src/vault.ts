@@ -487,6 +487,23 @@ export class Vault {
   }
 
   /**
+   * Picks the cards a deck's poster shows off, at most four (decision
+   * mtg-i1y.119); none lets the app pick. Nothing is recorded when they are
+   * the ones already picked.
+   */
+  setHighlights(deckId: DeckId, cards: readonly OracleId[]): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.decks.get(deckId)?.highlights.join() === cards.join()) return;
+      await this.#commit({
+        ...this.#envelope(),
+        type: "deck.highlights-set",
+        deckId,
+        cards: [...cards],
+      });
+    });
+  }
+
+  /**
    * Makes a deck public, for anyone with its link to see, or private again
    * (decision mtg-i1y.119). Nothing is recorded when it already is.
    */

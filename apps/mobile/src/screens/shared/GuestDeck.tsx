@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { openGuestCatalog } from "../../guest-catalog";
 import { sharedLoader } from "../../load-deck.ts";
 import { deviceRegion } from "../../region";
+import { publicDeckLink } from "../../site.ts";
 import { colors, fonts } from "../../theme.ts";
 import { Button, ErrorText, Muted, Row } from "../places/ui.tsx";
 import { SharedDeck } from "./SharedDeck.tsx";
@@ -89,6 +90,7 @@ export function GuestDeck(props: {
             listVersion={cards.status.state === "ready" ? cards.status.version : null}
             source={source}
             footer={enter}
+            link={publicDeckLink(deck.id)}
           />
         ) : (
           <Muted>Opening the card list…</Muted>

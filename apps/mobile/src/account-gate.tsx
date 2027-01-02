@@ -1,8 +1,12 @@
 import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@mtg/backend/api";
-import { useQuery, type ConvexReactClient } from "convex/react";
+import { VaultError } from "@mtg/core";
+import { useMutation, useQuery, type ConvexReactClient } from "convex/react";
+import { ConvexError } from "convex/values";
 import { usePathname, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { ReactNode } from "react";
 import { AccountContext, type Account } from "./account-context.tsx";
 import { useSignInActions } from "./auth/sign-in-actions.ts";
@@ -10,6 +14,8 @@ import { useSignInActions } from "./auth/sign-in-actions.ts";
 import { createAppServices } from "./composition";
 import { GuestDeck, sharedDeckId } from "./screens/shared/GuestDeck.tsx";
 import { SignInScreen } from "./screens/SignInScreen.tsx";
+import { UsernameForm } from "./screens/UsernameForm.tsx";
+import { colors, fonts } from "./theme.ts";
 import { VaultProvider } from "./vault-context.tsx";
 
 /**
@@ -26,7 +32,9 @@ export function AccountGate(props: {
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   if (isLoading || (isAuthenticated && me === undefined)) return props.loading;
   if (!isAuthenticated || !me) return <SignedOut convex={props.convex} />;
-  return <AccountVault key={me.id} accountId={me.id} {...props} />;
+  // Every account has a username before it has a vault (decision mtg-i1y.120).
+  if (me.username === null) return <FirstUsername />;
+  return <AccountVault key={me.id} accountId={me.id} username={me.username} {...props} />;
 }
 
 /** The sign-in screen; a public deck's link shows that deck instead (decision mtg-i1y.119). */
@@ -39,8 +47,42 @@ function SignedOut({ convex }: { convex: ConvexReactClient }) {
   return <SignInScreen actions={actions} />;
 }
 
+/** The backend's refusal of a username as the app's error (rule 5); anything else passes through. */
+function useSetUsername(): (username: string) => Promise<void> {
+  const send = useMutation(api.users.setUsername);
+  return useCallback(
+    async (username: string) => {
+      try {
+        await send({ username });
+      } catch (error) {
+        const code =
+          error instanceof ConvexError ? (error.data as { code?: unknown } | null)?.code : null;
+        if (code === "USERNAME_INVALID" || code === "USERNAME_TAKEN") throw new VaultError(code);
+        throw error;
+      }
+    },
+    [send],
+  );
+}
+
+/** Asked once, right after the first sign-in: the account's query then answers with the name and the vault opens. */
+function FirstUsername() {
+  const save = useSetUsername();
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.panel}>
+        <Text role="heading" aria-level={1} style={styles.title}>
+          Choose a username
+        </Text>
+        <UsernameForm current={null} onSave={save} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
 function AccountVault(props: {
   accountId: string;
+  username: string;
   convex: ConvexReactClient;
   loading: ReactNode;
   failed: ReactNode;
@@ -55,8 +97,12 @@ function AccountVault(props: {
     [services],
   );
   const { signOut } = useAuthActions();
+  const setUsername = useSetUsername();
+  const { username } = props;
   const account = useMemo<Account>(
     () => ({
+      username,
+      setUsername,
       pendingChanges: async () => (await services).device.pendingChanges(),
       async signOut() {
         try {
@@ -68,7 +114,7 @@ function AccountVault(props: {
         await signOut();
       },
     }),
-    [services, signOut],
+    [services, signOut, username, setUsername],
   );
   return (
     <AccountContext value={account}>
@@ -78,3 +124,9 @@ function AccountVault(props: {
     </AccountContext>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.ground, justifyContent: "center", padding: 24 },
+  panel: { width: "100%", maxWidth: 420, alignSelf: "center", gap: 12 },
+  title: { fontFamily: fonts.display, fontSize: 28, color: colors.text },
+});

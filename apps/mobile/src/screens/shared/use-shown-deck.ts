@@ -1,5 +1,6 @@
+import { combosPlayed } from "@mtg/core";
 import type { CardCatalog, ShownCard } from "@mtg/core";
-import type { PublicDeck } from "@mtg/protocol";
+import type { PublicDeck, TwoCardCombo } from "@mtg/protocol";
 import { useEffect, useState } from "react";
 
 /** A public deck's cards as this device's card list knows them. */
@@ -7,6 +8,8 @@ export interface ShownDeck {
   readonly cards: readonly ShownCard[];
   /** Cards the card list does not have: they are in the deck, but cannot be shown. */
   readonly unknown: number;
+  /** The two-card combos it can play; none while the card list does not say which cards combine. */
+  readonly combos: readonly TwoCardCombo[];
 }
 
 async function show(deck: PublicDeck, catalog: CardCatalog): Promise<ShownDeck> {
@@ -29,7 +32,13 @@ async function show(deck: PublicDeck, catalog: CardCatalog): Promise<ShownDeck> 
     const rules = await catalog.rulesOf(printing.id);
     cards.push({ printing, rules, part, count, finish: "finish" in card ? card.finish : null });
   }
-  return { cards, unknown };
+  const played = cards.filter((card) => card.part !== "side");
+  const ids = (some: readonly ShownCard[]) => [
+    ...new Set(some.map((card) => card.printing.oracleId)),
+  ];
+  const held = (await catalog.combosAmong(ids(played))) ?? [];
+  const combos = combosPlayed(held, ids(played.filter((card) => card.part === "commander")));
+  return { cards, unknown, combos };
 }
 
 /**

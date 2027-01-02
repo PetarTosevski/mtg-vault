@@ -1,16 +1,17 @@
 import { TYPE_GROUPS, spotlightOf, typeGroupOf } from "@mtg/core";
 import type { CardCatalog, ShownCard, Spotlight } from "@mtg/core";
-import type { PriceMarket, PublicDeck } from "@mtg/protocol";
+import type { OracleId, PriceMarket, PublicDeck } from "@mtg/protocol";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CardImage } from "../../card-image.tsx";
 import { formatMoney } from "../../money.ts";
 import { WIDE, colors, deckTints, fonts, manaColors } from "../../theme.ts";
+import { QrCode } from "../../qr-code.tsx";
 import { MARKET_NAMES } from "../../use-worth.ts";
 import { RoleChips } from "../decks/DeckAbout.tsx";
 import { FORMAT_NAMES, sideOf, slotName } from "../decks/formats.ts";
 import { TYPE_NAMES } from "../decks/Strips.tsx";
-import { Heading, Muted } from "../places/ui.tsx";
+import { Button, Heading, Muted } from "../places/ui.tsx";
 import { useShownDeck } from "./use-shown-deck.ts";
 
 const COLOUR_NAMES: Readonly<Record<string, string>> = {
@@ -32,15 +33,24 @@ export function SharedDeck(props: {
   listVersion: string | null;
   source: PriceMarket;
   footer?: ReactNode;
+  /** The deck's public link, for a QR code on the poster; left out for a private deck. */
+  link?: string;
+  /** For the owner: which cards are picked as highlights, and a way to change that. */
+  pick?: HighlightPick;
 }) {
   const { deck, source } = props;
   const shown = useShownDeck(deck, props.catalog, props.listVersion);
-  const spot = shown ? spotlightOf(deck.format, shown.cards, source) : null;
+  const spot = shown
+    ? spotlightOf(deck.format, shown.cards, source, {
+        picked: deck.highlights,
+        combos: shown.combos,
+      })
+    : null;
   return (
     <View style={styles.page}>
-      <Poster deck={deck} spot={spot} source={source} footer={props.footer} />
+      <Poster deck={deck} spot={spot} source={source} footer={props.footer} link={props.link} />
       {shown ? (
-        <CardList deck={deck} cards={shown.cards} unknown={shown.unknown} />
+        <CardList deck={deck} cards={shown.cards} unknown={shown.unknown} pick={props.pick} />
       ) : (
         <Muted>
           {props.listVersion === null ? "Loading the card list…" : "Loading the cards…"}
@@ -50,11 +60,20 @@ export function SharedDeck(props: {
   );
 }
 
+/** The owner's picks for the poster: at most four cards, changed one at a time. */
+export interface HighlightPick {
+  readonly picked: readonly OracleId[];
+  readonly toggle: (card: OracleId) => void;
+}
+
+const MAX_HIGHLIGHTS = 4;
+
 function Poster(props: {
   deck: PublicDeck;
   spot: Spotlight | null;
   source: PriceMarket;
   footer?: ReactNode;
+  link?: string;
 }) {
   const { deck, spot, source } = props;
   const wide = useWindowDimensions().width >= WIDE;
@@ -62,12 +81,12 @@ function Poster(props: {
   const leaders = spot?.leaders ?? [];
   const title =
     leaders.length > 0 ? leaders.map((card) => card.printing.name).join(" & ") : deck.name;
-  const bracket =
-    deck.bracket !== null
+  // The estimate by its cards and combos, and beside it the bracket its owner aims for.
+  const bracket = spot?.bracket
+    ? `Bracket ${spot.bracket}${deck.bracket === null ? "" : ` · aims for ${deck.bracket}`}`
+    : deck.bracket !== null
       ? `Aims for bracket ${deck.bracket}`
-      : spot?.bracket
-        ? `Bracket ${spot.bracket} by its cards`
-        : null;
+      : null;
   const figures = spot
     ? [
         ...(commander ? [{ label: "Game Changers", value: spot.gameChangers }] : []),
@@ -85,7 +104,10 @@ function Poster(props: {
         { backgroundColor: deckTints[spot?.colours[0] ?? ""] ?? colors.surface },
       ]}
     >
-      <Text style={styles.eyebrow}>{commander ? "COMMANDER SPOTLIGHT" : "DECK SPOTLIGHT"}</Text>
+      <View style={styles.top}>
+        <Text style={styles.eyebrow}>{commander ? "COMMANDER SPOTLIGHT" : "DECK SPOTLIGHT"}</Text>
+        {deck.by ? <Text style={styles.by}>{`by @${deck.by}`}</Text> : null}
+      </View>
       <View style={styles.lead}>
         {leaders.length > 0 ? (
           <View style={styles.leaders}>
@@ -159,8 +181,29 @@ function Poster(props: {
           ) : null}
         </>
       ) : null}
+      {props.link ? (
+        <View style={[styles.footer, styles.scan]}>
+          <QrCode text={props.link} name={`QR code of the link to ${deck.name}`} width={96} />
+          <Text style={styles.scanText}>Scan to open the full deck</Text>
+        </View>
+      ) : null}
       {props.footer ? <View style={styles.footer}>{props.footer}</View> : null}
     </View>
+  );
+}
+
+/** Picks a card for the poster, or takes it off; a fifth cannot be picked. */
+function HighlightButton(props: { card: ShownCard; pick: HighlightPick; full: boolean }) {
+  const { name, oracleId } = props.card.printing;
+  const on = props.pick.picked.includes(oracleId);
+  return (
+    <Button
+      label={on ? "★ Highlighted" : "Highlight"}
+      name={on ? `Stop highlighting ${name}` : `Highlight ${name} on the poster`}
+      selected={on}
+      disabled={!on && props.full}
+      onPress={() => props.pick.toggle(oracleId)}
+    />
   );
 }
 
@@ -172,8 +215,14 @@ const lineOf = ({ count, printing, finish }: ShownCard) =>
   }`;
 
 /** Every card: the leaders, the rest by type, then what is kept beside the deck. */
-function CardList(props: { deck: PublicDeck; cards: readonly ShownCard[]; unknown: number }) {
-  const { deck, cards } = props;
+function CardList(props: {
+  deck: PublicDeck;
+  cards: readonly ShownCard[];
+  unknown: number;
+  pick?: HighlightPick;
+}) {
+  const { deck, cards, pick } = props;
+  const full = (pick?.picked.length ?? 0) >= MAX_HIGHLIGHTS;
   const total = (some: readonly ShownCard[]) => some.reduce((sum, card) => sum + card.count, 0);
   const slots = (["commander", "signature"] as const).flatMap((part) => {
     const inSlot = cards.filter((card) => card.part === part);
@@ -205,6 +254,9 @@ function CardList(props: { deck: PublicDeck; cards: readonly ShownCard[]; unknow
               >
                 <CardImage id={card.printing.id} />
                 <Text style={styles.rowText}>{lineOf(card)}</Text>
+                {pick && card.part !== "side" ? (
+                  <HighlightButton card={card} pick={pick} full={full} />
+                ) : null}
               </View>
             ))}
           </View>
@@ -221,6 +273,10 @@ function CardList(props: { deck: PublicDeck; cards: readonly ShownCard[]; unknow
 const styles = StyleSheet.create({
   page: { gap: 20 },
   poster: { gap: 16, padding: 20, borderRadius: 20 },
+  top: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
+  by: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.text },
+  scan: { flexDirection: "row", alignItems: "center", gap: 14 },
+  scanText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.text },
   eyebrow: { fontFamily: fonts.bodySemibold, fontSize: 12, letterSpacing: 2, color: colors.text },
   lead: { flexDirection: "row", flexWrap: "wrap", gap: 18 },
   leaders: { flexDirection: "row", gap: 8 },

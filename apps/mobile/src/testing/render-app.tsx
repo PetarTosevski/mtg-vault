@@ -119,7 +119,12 @@ export async function renderApp({
   seed,
   deps = testDeps(),
   services = Promise.resolve(testServices(deps)),
-  account = { pendingChanges: () => Promise.resolve(0), signOut: () => Promise.resolve() },
+  account = {
+    username: "tester",
+    setUsername: () => Promise.resolve(),
+    pendingChanges: () => Promise.resolve(0),
+    signOut: () => Promise.resolve(),
+  },
   width = 1200,
   fakeTimers = false,
 }: {

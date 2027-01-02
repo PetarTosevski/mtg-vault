@@ -86,7 +86,10 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     expect(within(poster).getByText("Many goblins, then more.")).toBeOnTheScreen();
     expect(within(poster).getByLabelText("Roles")).toHaveTextContent("TokensAggro");
     expect(within(poster).getByLabelText("Colours")).toBeOnTheScreen();
-    expect(within(poster).getByText("Bracket 2 by its cards")).toBeOnTheScreen();
+    expect(within(poster).getByText(/^Bracket \d$/)).toBeOnTheScreen();
+    // The owner's username, and no QR code while the deck is private.
+    expect(within(poster).getByText("by @tester")).toBeOnTheScreen();
+    expect(within(poster).queryByLabelText(/^QR code/)).toBeNull();
     expect(within(poster).getByLabelText("Cards by type")).toHaveTextContent(
       "1Creatures1Instants3Artifacts",
     );
@@ -107,12 +110,47 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     expect(screen.getByLabelText("Maybe")).toHaveTextContent(/1 Lightning Bolt/);
   });
 
+  it("shows the cards its owner picks instead of the dearest, four at most, and the bracket aimed for", async () => {
+    const { store } = await renderApp({
+      at: "/",
+      seed: async (vault) => {
+        const deckId = await goblins(vault);
+        await vault.targetBracket(deckId, 3);
+      },
+    });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: /Goblins/ }));
+    await user.press(
+      await screen.findByRole("button", { name: "Spotlight on Goblins: the deck as a poster" }),
+    );
+    const poster = await screen.findByLabelText("Spotlight on Goblins");
+    expect(await within(poster).findByText(/^Bracket \d · aims for 3$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^The poster shows the deck's four dearest cards\./)).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", { name: "Highlight Krenko, Mob Boss on the poster" }),
+    );
+    expect(await screen.findByText(/^1 of 4 highlights picked\./)).toBeOnTheScreen();
+    expect(within(poster).getByLabelText("Card highlights")).toHaveTextContent("Krenko, Mob Boss");
+    await user.press(screen.getByRole("button", { name: "Highlight Sol Ring on the poster" }));
+    expect(within(poster).getByLabelText("Card highlights")).toHaveTextContent(
+      "Krenko, Mob BossSol Ring",
+    );
+    expect((await store.readAll()).at(-1)).toMatchObject({ type: "deck.highlights-set" });
+    // What is kept beside the deck cannot be picked.
+    expect(screen.queryByRole("button", { name: /^Highlight Lightning Bolt/ })).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Stop highlighting Krenko, Mob Boss" }));
+    await user.press(screen.getByRole("button", { name: "Stop highlighting Sol Ring" }));
+    expect(
+      await screen.findByText(/^The poster shows the deck's four dearest cards\./),
+    ).toBeOnTheScreen();
+  });
+
   it("shows someone else's public deck by its link, and says when there is none", async () => {
     // Another collection's deck, as the server would send it.
     const theirs = testDeps();
     const other = await Vault.open(theirs);
     const deckId = await goblins(other);
-    const sent: PublicDeck = publicDeck(other.decks()[0]!, other.copies());
+    const sent: PublicDeck = publicDeck(other.decks()[0]!, other.copies(), "Azula_99");
 
     const deps = testDeps();
     const loadShared = (id: string) =>
@@ -126,6 +164,10 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     });
     expect(await screen.findByRole("heading", { name: "Krenko, Mob Boss" })).toBeOnTheScreen();
     expect(screen.getByText("Public deck · Commander")).toBeOnTheScreen();
+    expect(screen.getByText("by @Azula_99")).toBeOnTheScreen();
+    expect(screen.getByLabelText("QR code of the link to Goblins")).toBeOnTheScreen();
+    // A visitor picks nothing.
+    expect(screen.queryByRole("button", { name: /^Highlight / })).toBeNull();
     expect(await screen.findByLabelText("Artifacts")).toHaveTextContent(/3 Sol Ring/);
     // Looking at it adds nothing to the viewer's own collection.
     expect(await deps.store.readAll()).toHaveLength(0);

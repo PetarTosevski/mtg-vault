@@ -98,6 +98,8 @@ export {
   DeckRoles,
   DeckRolesSet,
   DeckShared,
+  DeckHighlights,
+  DeckHighlightsSet,
   DeckFormatChanged,
   DeckDeleted,
   DeckLineAdded,
@@ -160,3 +162,4 @@ export {
   PublicDeck,
   PublicDeckCard,
 } from "./public-deck.ts";
+export { Username } from "./username.ts";

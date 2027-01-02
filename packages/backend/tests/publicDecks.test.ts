@@ -79,6 +79,53 @@ describe("public decks (decision mtg-i1y.119)", () => {
     expect(seen.name).toBe("Goblins");
   });
 
+  it("names its owner by the username they chose, and by nothing else (decision mtg-i1y.120)", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    await as.mutation(api.events.push, { events: [...events, shared(10, true)] });
+    const seen = async () =>
+      PublicDeck.parse(JSON.parse((await t.query(api.publicDecks.get, { deckId }))!));
+    expect((await seen()).by).toBeNull();
+    await as.mutation(api.users.setUsername, { username: " Azula_99 " });
+    expect(await as.query(api.users.me, {})).toMatchObject({ username: "Azula_99" });
+    expect((await seen()).by).toBe("Azula_99");
+
+    // Not a name, and a name someone has, whatever its capitals.
+    const code = (error: unknown) => (error as { data?: { code?: string } }).data?.code;
+    for (const bad of ["ab", "has space", "way_too_long_for_a_username", "né"])
+      await expect(as.mutation(api.users.setUsername, { username: bad })).rejects.toSatisfy(
+        (error) => code(error) === "USERNAME_INVALID",
+      );
+    const other = await signedInAs(t);
+    await expect(
+      other.as.mutation(api.users.setUsername, { username: "azula_99" }),
+    ).rejects.toSatisfy((error) => code(error) === "USERNAME_TAKEN");
+    // Its holder may change its capitals, or take another; the old one is then free.
+    await as.mutation(api.users.setUsername, { username: "AZULA_99" });
+    await as.mutation(api.users.setUsername, { username: "Zuko" });
+    await other.as.mutation(api.users.setUsername, { username: "azula_99" });
+    expect((await seen()).by).toBe("Zuko");
+    await expect(t.mutation(api.users.setUsername, { username: "Nobody" })).rejects.toSatisfy(
+      (error) => code(error) === "NOT_SIGNED_IN",
+    );
+  });
+
+  it("passes on the highlights its owner picked", async () => {
+    const t = makeTest();
+    const { as } = await signedInAs(t);
+    const picked = {
+      ...envelope(12),
+      type: "deck.highlights-set",
+      deckId,
+      cards: [id(901), id(902)],
+    };
+    await as.mutation(api.events.push, { events: [...events, shared(10, true), picked] });
+    const seen = PublicDeck.parse(JSON.parse((await t.query(api.publicDecks.get, { deckId }))!));
+    expect(seen.highlights).toEqual([id(901), id(902)]);
+    const five = { ...picked, ...envelope(13), cards: [1, 2, 3, 4, 5].map((n) => id(910 + n)) };
+    await expect(as.mutation(api.events.push, { events: [five] })).rejects.toThrow();
+  });
+
   it("tells the card list's version without an account", async () => {
     expect(await makeTest().query(api.catalog.current, {})).toBeNull();
   });

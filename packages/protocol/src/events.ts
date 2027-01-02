@@ -259,6 +259,22 @@ export const DeckRolesSet = z.strictObject({
 });
 export type DeckRolesSet = z.infer<typeof DeckRolesSet>;
 
+/** The cards a deck's owner picked to show off on its poster: at most four, none twice (decision mtg-i1y.119). */
+export const DeckHighlights = z
+  .array(OracleId)
+  .max(4)
+  .refine((cards) => new Set(cards).size === cards.length, { message: "a card is picked twice" });
+export type DeckHighlights = z.infer<typeof DeckHighlights>;
+
+/** The user picked a deck's highlights, all of them at once; none means the app picks (decision mtg-i1y.119). */
+export const DeckHighlightsSet = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.highlights-set"),
+  deckId: DeckId,
+  cards: DeckHighlights,
+});
+export type DeckHighlightsSet = z.infer<typeof DeckHighlightsSet>;
+
 /**
  * The user made a deck public, or private again (decision mtg-i1y.119). A
  * public deck can be seen by anyone who has its link: its name, description,
@@ -543,6 +559,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckDescribed,
   DeckRolesSet,
   DeckShared,
+  DeckHighlightsSet,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,

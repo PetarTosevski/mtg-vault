@@ -22,6 +22,7 @@ import type {
   IntakeDestination,
   Location,
   PriceMarket,
+  OracleId,
   PrintingId,
   SectionId,
   VaultEvent,
@@ -104,6 +105,8 @@ export interface DeckState {
   readonly roles: readonly string[];
   /** Anyone with its link can see it (decision mtg-i1y.119). */
   readonly public: boolean;
+  /** The cards its owner picked for its poster; none when the app picks (decision mtg-i1y.119). */
+  readonly highlights: readonly OracleId[];
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -379,6 +382,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           description: "",
           roles: [],
           public: false,
+          highlights: [],
           deleted: false,
         }),
         applied,
@@ -442,6 +446,10 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     }
     case "deck.roles-set": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), roles: event.roles };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.highlights-set": {
+      const deck: DeckState = { ...liveDeck(state, event.deckId), highlights: event.cards };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
     }
     case "deck.shared": {

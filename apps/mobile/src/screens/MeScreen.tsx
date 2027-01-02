@@ -5,6 +5,7 @@ import { useAccount } from "../account-context.tsx";
 import { ScreenHeader } from "../shell/ScreenHeader.tsx";
 import { colors, fonts } from "../theme.ts";
 import { ExportPanel } from "./ExportPanel.tsx";
+import { UsernameForm } from "./UsernameForm.tsx";
 import { MARKET_NAMES, usePriceSource } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
 import { Button, Muted, Panel, Row } from "./places/ui.tsx";
@@ -13,10 +14,36 @@ export function MeScreen() {
   return (
     <>
       <ScreenHeader title="Me" />
+      <UsernameChoice />
       <PriceSourceChoice />
       <ExportPanel />
       <SignOut />
     </>
+  );
+}
+
+/** The account's username, and a way to change it (decision mtg-i1y.120). */
+function UsernameChoice() {
+  const account = useAccount();
+  const [changing, setChanging] = useState(false);
+  return (
+    <Panel>
+      {changing ? (
+        <UsernameForm
+          current={account.username}
+          onSave={async (username) => {
+            await account.setUsername(username);
+            setChanging(false);
+          }}
+          onCancel={() => setChanging(false)}
+        />
+      ) : (
+        <Row>
+          <Muted>{`Username: ${account.username ?? "none yet"}`}</Muted>
+          <Button label="Change" name="Change your username" onPress={() => setChanging(true)} />
+        </Row>
+      )}
+    </Panel>
   );
 }
 

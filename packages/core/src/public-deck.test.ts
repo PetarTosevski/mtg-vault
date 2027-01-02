@@ -1,4 +1,4 @@
-import { PublicDeck } from "@mtg/protocol";
+import { OracleId, PublicDeck } from "@mtg/protocol";
 import { describe, expect, it } from "vitest";
 import {
   FixtureCatalog,
@@ -70,6 +70,13 @@ describe("a deck as anyone sees it (decision mtg-i1y.119)", () => {
       name: "Goblins",
       description: "Many goblins.",
       roles: ["Tokens"],
+    });
+    expect(seen).toMatchObject({ by: null, highlights: [] });
+    await vault.setHighlights(deckId, [sol.oracleId]);
+    await vault.setHighlights(deckId, [sol.oracleId]);
+    expect(publicDeck(vault.decks()[0]!, vault.copies(), "Azula_99")).toMatchObject({
+      by: "Azula_99",
+      highlights: [sol.oracleId],
     });
     expect(seen.cards).toEqual([
       { printingId: krenko.id, finish: "nonfoil", part: "commander", count: 1 },
@@ -146,6 +153,21 @@ describe("a deck summed up for its poster", () => {
         .sort((a, b) => Number(b[1]) - Number(a[1]))
         .map(([name]) => name),
     );
+    // Picked by the owner: those, in that order, as far as the deck plays them; a leader may be one.
+    const picked = [
+      sol.oracleId,
+      OracleId.parse("00000000-0000-4000-8000-000000000000"),
+      krenko.oracleId,
+    ];
+    expect(
+      spotlightOf("commander", cards, "cardmarket", { picked }).highlights.map(
+        ({ printing }) => printing.name,
+      ),
+    ).toEqual(["Sol Ring", "Krenko, Mob Boss"]);
+    // A combo that fits no bracket under 4 raises the estimate.
+    expect(
+      spotlightOf("commander", cards, "cardmarket", { combos: [{ bracket: 4 }] }).bracket,
+    ).toBe(4);
     expect(spotlightOf("modern", cards, "tcgplayer")).toMatchObject({
       bracket: null,
       worth: { currency: "USD" },

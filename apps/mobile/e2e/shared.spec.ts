@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { newEmail, signIn } from "./support/account.ts";
+import { newEmail, signIn, usernameOf } from "./support/account.ts";
 import { go } from "./support/app.ts";
 
 test("a deck made public is seen by someone with its link and no account, until it is private again (decision mtg-i1y.119)", async ({
   page,
   browser,
 }) => {
-  await signIn(page, newEmail());
+  const email = newEmail();
+  await signIn(page, email);
   await go(page, "Import a list");
   await page.getByLabel("Paste a list or a link").fill("8 Lightning Bolt\n8 Sol Ring");
   await page.getByRole("button", { name: "Read the list" }).click();
@@ -38,6 +39,8 @@ test("a deck made public is seen by someone with its link and no account, until 
     timeout: 15_000,
   });
   await expect(visitor.getByText("Three damage, eight times.")).toBeVisible();
+  await expect(visitor.getByText(`by @${usernameOf(email)}`)).toBeVisible();
+  await expect(visitor.getByRole("img", { name: "QR code of the link to Burn" })).toBeVisible();
   await expect(visitor.getByRole("list", { name: "Roles" })).toHaveText("BurnFast");
   await expect(visitor.getByRole("list", { name: "Artifacts" })).toContainText("8 Sol Ring", {
     timeout: 30_000,
@@ -64,9 +67,13 @@ test("a deck made public is seen by someone with its link and no account, until 
   await expect(visitor.getByLabel("Email")).toBeVisible();
   await theirs.close();
 
-  // The owner's own poster needs no public deck.
+  // The owner's own poster needs no public deck, and shows the cards they pick.
   await page.getByRole("button", { name: "Spotlight on Burn: the deck as a poster" }).click();
-  await expect(page.getByRole("group", { name: "Spotlight on Burn" })).toContainText(
-    "DECK SPOTLIGHT",
+  const poster = page.getByRole("group", { name: "Spotlight on Burn" });
+  await expect(poster).toContainText("DECK SPOTLIGHT");
+  await expect(poster.getByRole("list", { name: "Card highlights" })).toHaveText(
+    /Lightning Bolt.*Sol Ring|Sol Ring.*Lightning Bolt/,
   );
+  await page.getByRole("button", { name: "Highlight Sol Ring on the poster" }).click();
+  await expect(poster.getByRole("list", { name: "Card highlights" })).toHaveText("Sol Ring");
 });

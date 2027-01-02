@@ -74,6 +74,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "deck.described":
     case "deck.roles-set":
     case "deck.shared":
+    case "deck.highlights-set":
     case "wish.added":
     case "wish.changed":
     case "wish.removed":
@@ -179,6 +180,7 @@ function changeOf(
       return `Setting the bracket of ${deckName(event.deckId)}`;
     case "deck.described":
     case "deck.roles-set":
+    case "deck.highlights-set":
       return `Describing ${deckName(event.deckId)}`;
     case "deck.shared":
       return `Making ${deckName(event.deckId)} ${event.public ? "public" : "private"}`;

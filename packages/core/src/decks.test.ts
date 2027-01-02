@@ -48,6 +48,7 @@ describe("built decks (tracer 8)", () => {
         description: "",
         roles: [],
         public: false,
+        highlights: [],
         deleted: false,
       },
     ]);

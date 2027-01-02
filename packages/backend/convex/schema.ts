@@ -58,6 +58,19 @@ export default defineSchema({
     // A public deck is found by its id alone (decision mtg-i1y.119).
     .index("by_place", ["placeId"]),
 
+  /**
+   * The name each account shows beside what it makes public (decision
+   * mtg-i1y.120). `lower` is the name without its capitals: no two accounts
+   * have the same one. An account without a row has not chosen yet.
+   */
+  usernames: defineTable({
+    ownerId: v.id("users"),
+    name: v.string(),
+    lower: v.string(),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_lower", ["lower"]),
+
   /** Which version of the stored rows each account has (rule 7). */
   collections: defineTable({
     ownerId: v.id("users"),

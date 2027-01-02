@@ -1,10 +1,12 @@
 import { PRICE_COLUMNS, PUBLIC_DECK_VERSION } from "@mtg/protocol";
 import type {
+  Bracket,
   CardPrinting,
   CardRules,
   DeckFormat,
   DeckPart,
   Finish,
+  OracleId,
   PriceMarket,
   PriceSnapshot,
   PublicDeck,
@@ -22,8 +24,13 @@ import { copyPrice, shownPrice } from "./prices.ts";
  * deck and the collection's copies. A built deck is its copies, by printing,
  * finish and part, and its proxies; a list deck is its list. Nothing else of
  * a copy is told: not its condition, its price, its notes or where it was.
+ * `by` is the owner's username, when they have one.
  */
-export function publicDeck(deck: DeckState, copies: readonly CopyState[]): PublicDeck {
+export function publicDeck(
+  deck: DeckState,
+  copies: readonly CopyState[],
+  by: string | null = null,
+): PublicDeck {
   const cards: PublicDeckCard[] = [];
   if (deck.deckKind === "list") cards.push(...deck.lines.map((line) => ({ ...line })));
   else {
@@ -38,7 +45,8 @@ export function publicDeck(deck: DeckState, copies: readonly CopyState[]): Publi
     }
     cards.push(...stacks.values(), ...deck.proxies.map((line) => ({ ...line })));
   }
-  const { id, name, format, deckKind, description, roles, bracket, face, tokens } = deck;
+  const { id, name, format, deckKind, description, roles, bracket, face, tokens, highlights } =
+    deck;
   return {
     schemaVersion: PUBLIC_DECK_VERSION,
     id,
@@ -50,6 +58,8 @@ export function publicDeck(deck: DeckState, copies: readonly CopyState[]): Publi
     bracket,
     face,
     tokens: [...tokens],
+    highlights: [...highlights],
+    by,
     cards,
   };
 }
@@ -79,9 +89,13 @@ export interface Spotlight {
   readonly draw: number;
   /** Removal, counterspells and board wipes. */
   readonly interaction: number;
-  /** A Commander deck's bracket by its cards alone, combos not counted; null for another format. */
+  /** A Commander deck's bracket by its cards and the combos given; null for another format. */
   readonly bracket: EstimatedBracket | null;
-  /** Up to four played cards to show off: the dearest that are neither lands nor leaders, each card once. */
+  /**
+   * Up to four played cards to show off: the ones picked, in that order, as
+   * far as the deck still plays them; with none picked, the dearest that are
+   * neither lands nor leaders, each card once.
+   */
   readonly highlights: readonly ShownCard[];
   /** What the played cards cost at `source`; cards without a price are counted apart. */
   readonly worth: { readonly amount: number; readonly currency: string; readonly unpriced: number };
@@ -97,6 +111,12 @@ export function spotlightOf(
   format: DeckFormat,
   cards: readonly ShownCard[],
   source: PriceMarket,
+  more: {
+    /** The cards the owner picked to show off. */
+    readonly picked?: readonly OracleId[];
+    /** The two-card combos the deck can play (`combosPlayed`). */
+    readonly combos?: readonly { readonly bracket?: Bracket }[];
+  } = {},
 ): Spotlight {
   const played = cards.filter((card) => card.part !== "side");
   const leaders = played.filter((card) => card.part === "commander");
@@ -121,13 +141,21 @@ export function spotlightOf(
     else worth.unpriced += card.count;
   }
   const seen = new Set<string>();
-  const highlights = played
-    .filter((card) => card.part !== "commander" && typeGroupOf(card.rules) !== "land")
-    .map((card) => ({ card, amount: priceOf(card, source)?.amount ?? -1 }))
-    .sort((a, b) => b.amount - a.amount)
-    .filter(({ card }) => !seen.has(card.printing.oracleId) && !!seen.add(card.printing.oracleId))
-    .slice(0, 4)
-    .map(({ card }) => card);
+  const once = (card: ShownCard) =>
+    !seen.has(card.printing.oracleId) && !!seen.add(card.printing.oracleId);
+  const picked = (more.picked ?? []).flatMap(
+    (oracleId) => played.find((card) => card.printing.oracleId === oracleId) ?? [],
+  );
+  const highlights =
+    picked.length > 0
+      ? picked
+      : played
+          .filter((card) => card.part !== "commander" && typeGroupOf(card.rules) !== "land")
+          .map((card) => ({ card, amount: priceOf(card, source)?.amount ?? -1 }))
+          .sort((a, b) => b.amount - a.amount)
+          .map(({ card }) => card)
+          .filter(once)
+          .slice(0, 4);
   return {
     leaders,
     colours: [..."WUBRG"].filter((colour) => identity.has(colour)).join(""),
@@ -144,6 +172,7 @@ export function spotlightOf(
       format === "commander"
         ? estimateBracket(
             played.flatMap((card) => Array<CardRules | undefined>(card.count).fill(card.rules)),
+            more.combos ?? [],
           ).bracket
         : null,
     highlights,

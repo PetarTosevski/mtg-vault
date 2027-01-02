@@ -1,12 +1,21 @@
 import { z } from "zod";
 import { Finish } from "./copy.ts";
-import { Bracket, DeckDescription, DeckFormat, DeckKind, DeckRoles, PlaceName } from "./events.ts";
+import {
+  Bracket,
+  DeckDescription,
+  DeckFormat,
+  DeckHighlights,
+  DeckKind,
+  DeckRoles,
+  PlaceName,
+} from "./events.ts";
 import { DeckId, OracleId, PrintingId } from "./ids.ts";
 import { DeckFace, DeckPart } from "./location.ts";
+import { Username } from "./username.ts";
 
 /*
  * A deck as anyone with its link sees it (decision mtg-i1y.119): what it is
- * and its cards. Nothing about its owner, where a copy came from, its
+ * and its cards, and its owner's username. Nothing else about its owner, where a copy came from, its
  * condition, what was paid for it, or any other card of the collection.
  */
 
@@ -41,6 +50,10 @@ export const PublicDeck = z.strictObject({
   bracket: Bracket.nullable(),
   face: DeckFace.nullable(),
   tokens: z.array(PrintingId),
+  /** The cards its owner picked to show off; none when the viewer's app picks. */
+  highlights: DeckHighlights,
+  /** Its owner's username; null for an owner who has none yet. */
+  by: Username.nullable(),
   cards: z.array(PublicDeckCard).max(MAX_PUBLIC_DECK_CARDS),
 });
 export type PublicDeck = z.infer<typeof PublicDeck>;

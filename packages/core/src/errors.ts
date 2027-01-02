@@ -41,6 +41,8 @@ export const AuthErrors = {
   CODE_RATE_LIMITED: "Too many codes for this address. Try again in an hour.",
   CODE_WRONG: "That code didn't work. Check it, or send a new one.",
   EMAIL_NOT_CONFIGURED: "Sign-in emails can't be sent right now.",
+  USERNAME_INVALID: "A username is 3 to 20 letters, digits and underscores.",
+  USERNAME_TAKEN: "Someone else has that username. Try another.",
 } as const satisfies Record<string, string>;
 
 export const DeviceErrors = {
