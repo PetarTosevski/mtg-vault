@@ -60,6 +60,18 @@ export {
 } from "./deck-groups.ts";
 export { fillList, proxiesPlayed, type FilledLine, type FilledList } from "./deck-list.ts";
 export {
+  didGoldfish,
+  goldfishOwed,
+  goldfishZoneOf,
+  newGoldfish,
+  openingOdds,
+  playGoldfish,
+  undidGoldfish,
+  type GoldfishCard,
+  type GoldfishGame,
+  type OpeningOdds,
+} from "./goldfish.ts";
+export {
   NO_CHOICES,
   byPlace,
   comparePlaces,

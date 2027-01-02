@@ -2,6 +2,7 @@ import { Vault, VaultError } from "@mtg/core";
 import type { CardCatalog, CatalogStatus, PriceHistory, RefusedChange } from "@mtg/core";
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { GameStore } from "./game-store.ts";
 import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
 import type { AppServices } from "./services.ts";
 
@@ -21,6 +22,8 @@ interface VaultContextValue {
   loadDeck: LoadDeck;
   /** Loads the preconstructed products there are. */
   loadPrecons: LoadPrecons;
+  /** The goldfish games kept on this device. */
+  games: GameStore;
   /** A card's recorded prices, read from the server when asked. */
   prices: PriceHistory;
 }
@@ -35,6 +38,7 @@ type OpenState =
       catalog: CardCatalog;
       loadDeck: LoadDeck;
       loadPrecons: LoadPrecons;
+      games: GameStore;
       prices: PriceHistory;
     }
   | { status: "failed" };
@@ -82,6 +86,7 @@ export function VaultProvider({
         catalogStatus: cards,
         loadDeck,
         loadPrecons,
+        games,
         prices,
       }) => {
         const vault = await Vault.open(deps);
@@ -105,7 +110,7 @@ export function VaultProvider({
           stopRefused();
           stopStatus();
         };
-        return { vault, catalog: deps.catalog, loadDeck, loadPrecons, prices };
+        return { vault, catalog: deps.catalog, loadDeck, loadPrecons, games, prices };
       },
     );
     Promise.race([opening, timedOut])
@@ -156,6 +161,7 @@ export function VaultProvider({
         catalogStatus,
         loadDeck: state.loadDeck,
         loadPrecons: state.loadPrecons,
+        games: state.games,
         prices: state.prices,
       }}
     >

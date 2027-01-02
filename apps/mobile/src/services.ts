@@ -8,6 +8,7 @@ import type {
   VaultDeps,
 } from "@mtg/core";
 import { randomUUID } from "expo-crypto";
+import type { GameStore } from "./game-store.ts";
 import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
 
 /** What the composition root hands the app for one signed-in account. */
@@ -32,6 +33,8 @@ export interface AppServices {
   loadDeck: LoadDeck;
   /** Loads the preconstructed products there are (decision mtg-i1y.116). */
   loadPrecons: LoadPrecons;
+  /** The goldfish games kept on this device (decision mtg-i1y.117). */
+  games: GameStore;
   /** A card's recorded prices, read from the server when asked (tracer PH1). */
   prices: PriceHistory;
   /** Stops syncing (the account was left: sign-out or another account). */

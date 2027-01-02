@@ -1,3 +1,4 @@
+import { gameStore, memoryLocalStore } from "../game-store.ts";
 import { jest } from "@jest/globals";
 import { Vault } from "@mtg/core";
 import type { VaultDeps } from "@mtg/core";
@@ -28,6 +29,7 @@ import {
   NewDeckScreen,
   NewPlaceScreen,
 } from "../screens/PlacesScreens.tsx";
+import { GoldfishScreen } from "../screens/goldfish/GoldfishScreen.tsx";
 import { ScanScreen } from "../screens/scan/ScanScreen.tsx";
 import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import { ForSaleScreen, LentScreen, TradePileScreen } from "../screens/trade/MarkedScreens.tsx";
@@ -68,6 +70,7 @@ const routes = {
   "new/deck": NewDeckScreen,
   "new/place": NewPlaceScreen,
   "deck/[id]": DeckScreen,
+  "deck/[id]/goldfish": GoldfishScreen,
   "binder/[id]": BinderScreen,
   "box/[id]": BoxScreen,
 };
@@ -96,6 +99,7 @@ export const testServices = (
       ? fetchDeck(source.address)
       : Promise.reject(new Error("no server in this test")),
   loadPrecons: () => Promise.reject(new Error("no server in this test")),
+  games: gameStore(memoryLocalStore()),
   prices: new MemoryPriceHistory(),
   close: () => {},
   ...overrides,

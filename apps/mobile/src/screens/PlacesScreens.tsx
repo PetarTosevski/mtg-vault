@@ -99,6 +99,13 @@ export function DeckScreen() {
         back={HOME}
       />
       <PlaceWorth copies={vault.copiesInDeck(deck.id)} />
+      <Row>
+        <Button
+          label="Goldfish"
+          name={`Goldfish ${deck.name}: play it alone`}
+          onPress={() => router.push(`/deck/${deck.id}/goldfish`)}
+        />
+      </Row>
       <DeckView
         key={deck.id}
         deck={deck}

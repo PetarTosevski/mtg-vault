@@ -9,7 +9,9 @@ import { randomUUID } from "expo-crypto";
 import { openDatabaseAsync } from "expo-sqlite";
 import { databaseName, startAccountSync } from "./account-sync.ts";
 import { startCatalog } from "./catalog-sync.ts";
+import { gameStore } from "./game-store.ts";
 import { deckLoader, preconLoader } from "./load-deck.ts";
+import { localStore } from "./local-store";
 import { browserChannel, webLock } from "./browser-tabs.ts";
 import { vaultDeps } from "./services.ts";
 import type { AppServices } from "./services.ts";
@@ -47,6 +49,7 @@ export async function createAppServices(
     },
     loadDeck: deckLoader(convex),
     loadPrecons: preconLoader(convex),
+    games: gameStore(localStore),
     prices: new ConvexPriceHistory(convex),
     close: () => {
       stopSync();

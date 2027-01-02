@@ -1,3 +1,4 @@
+import { gameStore, memoryLocalStore } from "../game-store.ts";
 import { describe, expect, it, jest } from "@jest/globals";
 import { Vault } from "@mtg/core";
 import type { VaultDeps } from "@mtg/core";
@@ -46,6 +47,7 @@ async function setup(status: CatalogStatus = { state: "ready", version: "fixture
     device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
     loadDeck: () => Promise.reject(new Error("not used")),
     loadPrecons: () => Promise.reject(new Error("not used")),
+    games: gameStore(memoryLocalStore()),
     prices: new MemoryPriceHistory(),
     close: () => {},
   };
