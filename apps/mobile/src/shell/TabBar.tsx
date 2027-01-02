@@ -1,8 +1,8 @@
-import { Link } from "expo-router";
 import type { Href } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "../theme.ts";
+import { BoxLink } from "./BoxLink.tsx";
 import { Icon } from "./icons.tsx";
 
 const TABS = [
@@ -33,18 +33,18 @@ export function TabBar({ path }: { path: string }) {
         const middle = href === "/add";
         const color = middle ? colors.onAccent : here ? colors.accent : colors.muted;
         return (
-          <Link
+          <BoxLink
             key={href}
             href={href}
-            aria-label={label}
-            aria-current={here ? "page" : undefined}
+            name={label}
+            current={here}
             style={middle ? styles.middle : styles.tab}
           >
             <View style={styles.inner}>
               <Icon name={icon} color={color} size={middle ? 26 : 22} />
               {middle ? null : <Text style={[styles.label, { color }]}>{label}</Text>}
             </View>
-          </Link>
+          </BoxLink>
         );
       })}
     </View>
@@ -62,11 +62,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.barBorder,
   },
-  // Links are inline text on the web: a flex box centres what is in them.
-  tab: { display: "flex", flex: 1, minHeight: 48 },
+  tab: { flex: 1, minHeight: 48 },
   inner: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", gap: 4 },
   middle: {
-    display: "flex",
     marginHorizontal: 6,
     width: 60,
     height: 60,

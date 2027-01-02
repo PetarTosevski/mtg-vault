@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import type { PanResponderGestureState, ViewStyle } from "react-native";
-import { cardImageUrl } from "../../card-image.tsx";
+import { cardImageSource } from "../../card-image.tsx";
 import { colors, fonts } from "../../theme.ts";
 import { useReducedMotion } from "../../use-reduced-motion.ts";
 import { marksAfterName } from "./marks.tsx";
@@ -286,7 +286,7 @@ function Card({ copy, name }: { copy: CopyState; name: string }) {
         </Text>
       ) : (
         <Image
-          source={{ uri: cardImageUrl(copy.printingId) }}
+          source={cardImageSource(copy.printingId)}
           alt=""
           accessibilityIgnoresInvertColors
           onError={() => setFailed(true)}

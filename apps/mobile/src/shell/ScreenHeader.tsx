@@ -1,8 +1,8 @@
-import { Link } from "expo-router";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { WIDE, colors, fonts } from "../theme.ts";
+import { BoxLink } from "./BoxLink.tsx";
 import { Icon } from "./icons.tsx";
 
 /** A screen's title, with a way back where the tab bar alone would not say where one is. */
@@ -19,11 +19,11 @@ export function ScreenHeader(props: {
     <View style={styles.header}>
       {/* The sidebar is the way back on a wide window. */}
       {props.back && !wide ? (
-        <Link href={props.back.href} aria-label={props.back.name} style={styles.back}>
+        <BoxLink href={props.back.href} name={props.back.name} style={styles.back}>
           <View style={styles.backInner}>
             <Icon name="back" color={colors.text} />
           </View>
-        </Link>
+        </BoxLink>
       ) : null}
       <View style={styles.text}>
         {props.eyebrow ? <Text style={styles.eyebrow}>{props.eyebrow}</Text> : null}

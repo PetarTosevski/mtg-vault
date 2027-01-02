@@ -3,7 +3,7 @@ import type { ColourGroup, CopyState } from "@mtg/core";
 import type { PrintingId } from "@mtg/protocol";
 import { useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { cardImageUrl } from "../../card-image.tsx";
+import { cardImageSource } from "../../card-image.tsx";
 import { useSession } from "../../shell/session.tsx";
 import { colors, fonts } from "../../theme.ts";
 import { useCardTexts, usePrintings } from "../../use-printings.ts";
@@ -159,7 +159,7 @@ function YourCards(props: { first?: ColourGroup; text: string; onText: (text: st
             >
               <View style={[styles.frame, chosen && styles.chosen]}>
                 <Image
-                  source={{ uri: cardImageUrl(id, "normal") }}
+                  source={cardImageSource(id, "normal")}
                   alt=""
                   accessibilityIgnoresInvertColors
                   style={styles.image}

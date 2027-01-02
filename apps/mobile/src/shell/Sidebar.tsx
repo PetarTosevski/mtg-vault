@@ -1,10 +1,10 @@
-import { Link } from "expo-router";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "../theme.ts";
 import { useVault } from "../vault-context.tsx";
 import { usePlaces } from "../screens/home/use-places.ts";
+import { BoxLink } from "./BoxLink.tsx";
 import { Icon } from "./icons.tsx";
 
 /** The wide window's navigation (canvas "Desktop · Collection"): the vault, and every deck, binder and box. */
@@ -86,11 +86,11 @@ function Group(props: { title: string; add: { href: Href; name: string }; childr
     <View role="group" aria-label={props.title} style={styles.group}>
       <View style={styles.groupHead}>
         <Text style={styles.title}>{props.title}</Text>
-        <Link href={props.add.href} aria-label={props.add.name} style={styles.plus}>
+        <BoxLink href={props.add.href} name={props.add.name} style={styles.plus}>
           <View style={styles.plusInner}>
             <Icon name="add" color={colors.muted} size={16} />
           </View>
-        </Link>
+        </BoxLink>
       </View>
       {props.children}
     </View>
@@ -100,10 +100,10 @@ function Group(props: { title: string; add: { href: Href; name: string }; childr
 function Item(props: { href: Href; label: string; name?: string; count?: string; path: string }) {
   const here = props.href === props.path;
   return (
-    <Link
+    <BoxLink
       href={props.href}
-      aria-label={props.name ?? props.label}
-      aria-current={here ? "page" : undefined}
+      name={props.name ?? props.label}
+      current={here}
       style={[styles.item, here && styles.here]}
     >
       <View style={styles.itemInner}>
@@ -112,7 +112,7 @@ function Item(props: { href: Href; label: string; name?: string; count?: string;
         </Text>
         {props.count === undefined ? null : <Text style={styles.count}>{props.count}</Text>}
       </View>
-    </Link>
+    </BoxLink>
   );
 }
 
@@ -153,8 +153,7 @@ const styles = StyleSheet.create({
   },
   plus: { width: 44, height: 44 },
   plusInner: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  // Links are inline text on the web: a flex box lets the row fill them.
-  item: { display: "flex", borderRadius: 10, minHeight: 44 },
+  item: { borderRadius: 10, minHeight: 44 },
   itemInner: {
     flex: 1,
     minHeight: 44,

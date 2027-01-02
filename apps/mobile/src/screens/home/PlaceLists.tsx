@@ -1,9 +1,9 @@
 import type { DeckState } from "@mtg/core";
-import { Link } from "expo-router";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CardImage } from "../../card-image.tsx";
+import { BoxLink } from "../../shell/BoxLink.tsx";
 import { colors, fonts, manaColors } from "../../theme.ts";
 import { useVault } from "../../vault-context.tsx";
 import { useDeckSummary } from "../decks/use-deck-summary.ts";
@@ -93,17 +93,15 @@ const List = ({ name, children }: { name: string; children: ReactNode }) => (
 
 function PlaceLink(props: { href: Href; name: string; children: ReactNode }) {
   return (
-    <Link href={props.href} aria-label={props.name} style={styles.place}>
+    <BoxLink href={props.href} name={props.name} style={styles.place}>
       <View style={styles.inner}>{props.children}</View>
-    </Link>
+    </BoxLink>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: 10 },
-  // Links are inline text on the web: a flex box lets the row fill them.
   place: {
-    display: "flex",
     borderRadius: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,

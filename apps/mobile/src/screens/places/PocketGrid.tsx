@@ -3,7 +3,7 @@ import { BINDER_COLUMNS, BINDER_ROWS } from "@mtg/protocol";
 import type { BinderId, BinderPocket, PrintingId } from "@mtg/protocol";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { cardImageUrl } from "../../card-image.tsx";
+import { cardImageSource } from "../../card-image.tsx";
 import { colors, fonts } from "../../theme.ts";
 
 /** One binder page: 3×3 pockets, each showing its card's image or empty (mtg-i1y.69). */
@@ -66,7 +66,7 @@ function Picture({ id, name }: { id: PrintingId; name: string }) {
     );
   return (
     <Image
-      source={{ uri: cardImageUrl(id) }}
+      source={cardImageSource(id)}
       alt=""
       testID="pocket-picture"
       accessibilityIgnoresInvertColors

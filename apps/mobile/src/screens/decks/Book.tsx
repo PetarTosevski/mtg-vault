@@ -10,7 +10,7 @@ import type { CopyState, DeckCard, DeckState, Vault } from "@mtg/core";
 import type { CardPrinting, CardRules, DeckPart, OracleId, PrintingId } from "@mtg/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { cardImageUrl } from "../../card-image.tsx";
+import { cardImageSource } from "../../card-image.tsx";
 import { stacksOf } from "../../stacks.ts";
 import { colors, fonts } from "../../theme.ts";
 import { useCardRules } from "../../use-card-rules.ts";
@@ -391,7 +391,7 @@ export function Book(props: {
                 style={[styles.face, picked && styles.facePicked]}
               >
                 <Image
-                  source={{ uri: cardImageUrl(cell.printingId) }}
+                  source={cardImageSource(cell.printingId)}
                   alt=""
                   accessibilityIgnoresInvertColors
                   style={[styles.image, cell.greyed && styles.greyed]}
