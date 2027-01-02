@@ -21,7 +21,7 @@ export function readRoles(text: string): string[] {
 }
 
 /** A deck's roles as chips. */
-function RoleChips({ roles }: { roles: readonly string[] }) {
+export function RoleChips({ roles }: { roles: readonly string[] }) {
   if (roles.length === 0) return null;
   return (
     <View role="list" aria-label="Roles" style={styles.chips}>

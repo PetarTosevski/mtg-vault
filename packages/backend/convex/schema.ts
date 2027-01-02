@@ -53,7 +53,10 @@ export default defineSchema({
     placeId: v.string(),
     /** A StoredPlace as JSON. */
     body: v.string(),
-  }).index("by_owner_place", ["ownerId", "placeId"]),
+  })
+    .index("by_owner_place", ["ownerId", "placeId"])
+    // A public deck is found by its id alone (decision mtg-i1y.119).
+    .index("by_place", ["placeId"]),
 
   /** Which version of the stored rows each account has (rule 7). */
   collections: defineTable({

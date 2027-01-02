@@ -166,3 +166,5 @@ export {
   type CardPrintings,
 } from "./wishes.ts";
 export { sameDestination } from "./destinations.ts";
+export { publicDeck, spotlightOf } from "./public-deck.ts";
+export type { ShownCard, Spotlight } from "./public-deck.ts";

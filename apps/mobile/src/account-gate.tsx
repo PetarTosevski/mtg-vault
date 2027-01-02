@@ -1,12 +1,14 @@
 import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@mtg/backend/api";
 import { useQuery, type ConvexReactClient } from "convex/react";
+import { usePathname, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AccountContext, type Account } from "./account-context.tsx";
 import { useSignInActions } from "./auth/sign-in-actions.ts";
 // No extension: Metro picks composition.web.ts for the web build.
 import { createAppServices } from "./composition";
+import { GuestDeck, sharedDeckId } from "./screens/shared/GuestDeck.tsx";
 import { SignInScreen } from "./screens/SignInScreen.tsx";
 import { VaultProvider } from "./vault-context.tsx";
 
@@ -23,12 +25,18 @@ export function AccountGate(props: {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   if (isLoading || (isAuthenticated && me === undefined)) return props.loading;
-  if (!isAuthenticated || !me) return <SignedOut />;
+  if (!isAuthenticated || !me) return <SignedOut convex={props.convex} />;
   return <AccountVault key={me.id} accountId={me.id} {...props} />;
 }
 
-function SignedOut() {
-  return <SignInScreen actions={useSignInActions()} />;
+/** The sign-in screen; a public deck's link shows that deck instead (decision mtg-i1y.119). */
+function SignedOut({ convex }: { convex: ConvexReactClient }) {
+  const actions = useSignInActions();
+  const router = useRouter();
+  const shared = sharedDeckId(usePathname());
+  if (shared !== null)
+    return <GuestDeck deckId={shared} convex={convex} onEnter={() => router.replace("/")} />;
+  return <SignInScreen actions={actions} />;
 }
 
 function AccountVault(props: {

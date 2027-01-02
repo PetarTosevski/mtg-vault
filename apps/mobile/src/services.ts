@@ -9,7 +9,7 @@ import type {
 } from "@mtg/core";
 import { randomUUID } from "expo-crypto";
 import type { GameStore } from "./game-store.ts";
-import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
+import type { LoadDeck, LoadPrecons, LoadShared } from "./load-deck.ts";
 
 /** What the composition root hands the app for one signed-in account. */
 export interface AppServices {
@@ -33,6 +33,8 @@ export interface AppServices {
   loadDeck: LoadDeck;
   /** Loads the preconstructed products there are (decision mtg-i1y.116). */
   loadPrecons: LoadPrecons;
+  /** Loads a deck its owner made public, by its id (decision mtg-i1y.119). */
+  loadShared: LoadShared;
   /** The goldfish games kept on this device (decision mtg-i1y.117). */
   games: GameStore;
   /** A card's recorded prices, read from the server when asked (tracer PH1). */

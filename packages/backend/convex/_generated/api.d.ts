@@ -25,6 +25,7 @@ import type * as lib_spellbookCombos from "../lib/spellbookCombos.js";
 import type * as lib_testMode from "../lib/testMode.js";
 import type * as precons from "../precons.js";
 import type * as prices from "../prices.js";
+import type * as publicDecks from "../publicDecks.js";
 import type * as testCodes from "../testCodes.js";
 import type * as users from "../users.js";
 
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   "lib/testMode": typeof lib_testMode;
   precons: typeof precons;
   prices: typeof prices;
+  publicDecks: typeof publicDecks;
   testCodes: typeof testCodes;
   users: typeof users;
 }>;

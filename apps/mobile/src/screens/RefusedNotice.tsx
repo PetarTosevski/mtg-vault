@@ -73,6 +73,7 @@ function copiesOf(event: RefusedChange["event"]): CopyId[] {
     case "deck.bracket.targeted":
     case "deck.described":
     case "deck.roles-set":
+    case "deck.shared":
     case "wish.added":
     case "wish.changed":
     case "wish.removed":
@@ -179,6 +180,8 @@ function changeOf(
     case "deck.described":
     case "deck.roles-set":
       return `Describing ${deckName(event.deckId)}`;
+    case "deck.shared":
+      return `Making ${deckName(event.deckId)} ${event.public ? "public" : "private"}`;
     case "wish.added":
       return "Adding to the wishlist";
     case "wish.changed":

@@ -3,7 +3,7 @@ import type { CardCatalog, CatalogStatus, PriceHistory, RefusedChange } from "@m
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { GameStore } from "./game-store.ts";
-import type { LoadDeck, LoadPrecons } from "./load-deck.ts";
+import type { LoadDeck, LoadPrecons, LoadShared } from "./load-deck.ts";
 import type { AppServices } from "./services.ts";
 
 interface VaultContextValue {
@@ -22,6 +22,8 @@ interface VaultContextValue {
   loadDeck: LoadDeck;
   /** Loads the preconstructed products there are. */
   loadPrecons: LoadPrecons;
+  /** Loads a deck its owner made public. */
+  loadShared: LoadShared;
   /** The goldfish games kept on this device. */
   games: GameStore;
   /** A card's recorded prices, read from the server when asked. */
@@ -38,6 +40,7 @@ type OpenState =
       catalog: CardCatalog;
       loadDeck: LoadDeck;
       loadPrecons: LoadPrecons;
+      loadShared: LoadShared;
       games: GameStore;
       prices: PriceHistory;
     }
@@ -86,6 +89,7 @@ export function VaultProvider({
         catalogStatus: cards,
         loadDeck,
         loadPrecons,
+        loadShared,
         games,
         prices,
       }) => {
@@ -110,7 +114,7 @@ export function VaultProvider({
           stopRefused();
           stopStatus();
         };
-        return { vault, catalog: deps.catalog, loadDeck, loadPrecons, games, prices };
+        return { vault, catalog: deps.catalog, loadDeck, loadPrecons, loadShared, games, prices };
       },
     );
     Promise.race([opening, timedOut])
@@ -161,6 +165,7 @@ export function VaultProvider({
         catalogStatus,
         loadDeck: state.loadDeck,
         loadPrecons: state.loadPrecons,
+        loadShared: state.loadShared,
         games: state.games,
         prices: state.prices,
       }}

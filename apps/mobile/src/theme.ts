@@ -41,3 +41,12 @@ export const manaColors: Readonly<Record<string, { fill: string; text: string }>
 
 /** From this window width on, the sidebar replaces the tab bar (canvas "Desktop · Collection"). */
 export const WIDE = 900;
+
+/** Dark grounds for the face, by the commander's first colour, as the canvas tints Azula's red. */
+export const deckTints: Readonly<Record<string, string>> = {
+  W: "#37321F",
+  U: "#17273D",
+  B: "#2A2430",
+  R: "#3A1D18",
+  G: "#182E21",
+};

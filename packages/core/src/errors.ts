@@ -64,6 +64,13 @@ const PreconErrors = {
   PRECONS_NOT_LOADED: "The preconstructed products could not be loaded. Try again in a moment.",
 } as const satisfies Record<string, string>;
 
+/** A deck someone made public, opened by its link (decision mtg-i1y.119). */
+const PublicDeckErrors = {
+  PUBLIC_DECK_NOT_FOUND:
+    "There is no public deck at this link. Its owner may have made it private.",
+  PUBLIC_DECK_NOT_REACHED: "The deck could not be loaded. Check your connection and try again.",
+} as const satisfies Record<string, string>;
+
 /** Reading a card's recorded prices from the server (tracer PH1). */
 const PriceErrors = {
   PRICE_HISTORY_NOT_REACHED: "The prices could not be read. Check your connection and try again.",
@@ -76,6 +83,7 @@ const ALL = {
   ...DeviceErrors,
   ...DeckLinkErrors,
   ...PreconErrors,
+  ...PublicDeckErrors,
   ...PriceErrors,
 } as const;
 

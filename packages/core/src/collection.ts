@@ -102,6 +102,8 @@ export interface DeckState {
   readonly description: string;
   /** What it does, in its owner's words: "Big Mana", "Burn" (decision mtg-i1y.119). */
   readonly roles: readonly string[];
+  /** Anyone with its link can see it (decision mtg-i1y.119). */
+  readonly public: boolean;
   /** Deleted by the user (tracer 8e): no longer a place, kept so its id is never used again. */
   readonly deleted: boolean;
 }
@@ -376,6 +378,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           bracket: null,
           description: "",
           roles: [],
+          public: false,
           deleted: false,
         }),
         applied,
@@ -439,6 +442,10 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
     }
     case "deck.roles-set": {
       const deck: DeckState = { ...liveDeck(state, event.deckId), roles: event.roles };
+      return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
+    }
+    case "deck.shared": {
+      const deck: DeckState = { ...liveDeck(state, event.deckId), public: event.public };
       return { ...state, decks: copyOf(state.decks).set(deck.id, deck), applied };
     }
     case "deck.format-changed": {

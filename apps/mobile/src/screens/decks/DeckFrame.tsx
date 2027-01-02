@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CardImage } from "../../card-image.tsx";
-import { WIDE, colors, fonts } from "../../theme.ts";
+import { WIDE, colors, deckTints, fonts } from "../../theme.ts";
 import { Button, Heading, Muted, Row } from "../places/ui.tsx";
 import { FORMAT_NAMES } from "./formats.ts";
 import { BracketCheck, StripList } from "./Strips.tsx";
@@ -101,7 +101,7 @@ export function DeckFrame(props: {
     </Row>
   );
   const hero = (
-    <View style={[styles.hero, { backgroundColor: TINTS[colours[0] ?? ""] ?? colors.surface }]}>
+    <View style={[styles.hero, { backgroundColor: deckTints[colours[0] ?? ""] ?? colors.surface }]}>
       {props.face}
       <Text style={[styles.counter, props.tooLarge && styles.tooLarge]}>{props.counter}</Text>
     </View>
@@ -134,7 +134,10 @@ export function DeckFrame(props: {
           />
         )}
         <View
-          style={[styles.banner, { backgroundColor: TINTS[colours[0] ?? ""] ?? colors.surface }]}
+          style={[
+            styles.banner,
+            { backgroundColor: deckTints[colours[0] ?? ""] ?? colors.surface },
+          ]}
         >
           {face ? <CardImage id={face} width={32} /> : null}
           <View style={styles.bannerText}>
@@ -317,15 +320,6 @@ function Curve({ played }: { played: readonly (CardRules | undefined)[] }) {
     </View>
   );
 }
-
-/** Dark grounds for the face, by the commander's first colour, as the canvas tints Azula's red. */
-const TINTS: Readonly<Record<string, string>> = {
-  W: "#37321F",
-  U: "#17273D",
-  B: "#2A2430",
-  R: "#3A1D18",
-  G: "#182E21",
-};
 
 const styles = StyleSheet.create({
   hero: { gap: 10, padding: 16, borderRadius: 16 },

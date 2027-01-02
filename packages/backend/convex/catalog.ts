@@ -5,7 +5,7 @@
 import { v } from "convex/values";
 import { env, httpAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { userQuery } from "./lib/functions";
+import { publicQuery } from "./lib/functions";
 
 /** How many card lists stay stored: the current one, and the one before for devices mid-download (D8). */
 const KEEP = 2;
@@ -60,8 +60,12 @@ export const markChecked = internalMutation({
   },
 });
 
-/** The current card list's version and where to download it; null until the first build. */
-export const current = userQuery({
+/**
+ * The current card list's version and where to download it; null until the
+ * first build. No sign-in: the list is public, and someone looking at a
+ * public deck without an account needs it (decision mtg-i1y.119).
+ */
+export const current = publicQuery({
   args: {},
   returns: v.union(v.object({ version: v.string(), url: v.string(), bytes: v.number() }), v.null()),
   handler: async (ctx) => {

@@ -97,6 +97,7 @@ export {
   DeckDescription,
   DeckRoles,
   DeckRolesSet,
+  DeckShared,
   DeckFormatChanged,
   DeckDeleted,
   DeckLineAdded,
@@ -153,3 +154,9 @@ export { EmailAddress, normalizeEmail } from "./email.ts";
 export { ImportPart, ImportRow, MAX_IMPORT_COUNT } from "./import.ts";
 export { MAX_WISH_COUNT, Wish, WishDetails, WishPriority, WishRule, WishTarget } from "./wish.ts";
 export { PlaceScheme, SchemeRarity } from "./scheme.ts";
+export {
+  MAX_PUBLIC_DECK_CARDS,
+  PUBLIC_DECK_VERSION,
+  PublicDeck,
+  PublicDeckCard,
+} from "./public-deck.ts";

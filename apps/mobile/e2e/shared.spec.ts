@@ -1,0 +1,72 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { newEmail, signIn } from "./support/account.ts";
+import { go } from "./support/app.ts";
+
+test("a deck made public is seen by someone with its link and no account, until it is private again (decision mtg-i1y.119)", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, newEmail());
+  await go(page, "Import a list");
+  await page.getByLabel("Paste a list or a link").fill("8 Lightning Bolt\n8 Sol Ring");
+  await page.getByRole("button", { name: "Read the list" }).click();
+  await page.getByLabel("Name of the imported deck").fill("Burn");
+  await page.getByRole("button", { name: "Import as Vintage" }).click();
+  await page.getByRole("button", { name: "No, they are new cards" }).click();
+  await page.getByRole("button", { name: "Import the deck" }).click();
+
+  await page.getByRole("button", { name: "Describe Burn" }).click();
+  await page.getByLabel("Description").fill("Three damage, eight times.");
+  await page.getByLabel("Roles").fill("Burn, Fast");
+  await page.getByRole("button", { name: "Save what Burn is about" }).click();
+  await expect(page.getByText("Three damage, eight times.")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Make Burn public, after a look at what that shows" })
+    .click();
+  await page.getByRole("button", { name: "Make Burn public", exact: true }).click();
+  const link = await page.getByLabel("Link to the public deck").innerText();
+  const path = new URL(link).pathname;
+  expect(path).toMatch(/^\/d\/[0-9a-f-]{36}$/);
+
+  // Someone else, with no account and nothing stored: a browser of their own.
+  const theirs = await browser.newContext({ viewport: page.viewportSize() });
+  const visitor = await theirs.newPage();
+  await visitor.goto(path);
+  await expect(visitor.getByRole("heading", { name: "Burn", level: 1 })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(visitor.getByText("Three damage, eight times.")).toBeVisible();
+  await expect(visitor.getByRole("list", { name: "Roles" })).toHaveText("BurnFast");
+  await expect(visitor.getByRole("list", { name: "Artifacts" })).toContainText("8 Sol Ring", {
+    timeout: 30_000,
+  });
+  await expect(visitor.getByRole("list", { name: "Instants" })).toContainText("8 Lightning Bolt");
+  await expect(visitor.getByRole("list", { name: "Cards by type" })).toHaveText(
+    "8Instants8Artifacts",
+  );
+  const result = await new AxeBuilder({ page: visitor })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect([...result.violations, ...result.incomplete].map((rule) => rule.id)).toEqual([]);
+
+  // Private again: the same link shows nothing, and leads to the front door.
+  await page.getByRole("button", { name: "Make Burn private" }).click();
+  await expect(page.getByText("Private: only you see this deck.")).toBeVisible();
+  await expect(async () => {
+    await visitor.reload();
+    await expect(visitor.getByRole("alert")).toHaveText(/^There is no public deck at this link/, {
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await visitor.getByRole("button", { name: "Open Black Lotus" }).click();
+  await expect(visitor.getByLabel("Email")).toBeVisible();
+  await theirs.close();
+
+  // The owner's own poster needs no public deck.
+  await page.getByRole("button", { name: "Spotlight on Burn: the deck as a poster" }).click();
+  await expect(page.getByRole("group", { name: "Spotlight on Burn" })).toContainText(
+    "DECK SPOTLIGHT",
+  );
+});

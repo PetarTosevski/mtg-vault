@@ -75,6 +75,7 @@ describe("stored collection rows", () => {
       bracket: null,
       description: "",
       roles: [],
+      public: false,
       deleted: false,
     });
     const list = {
@@ -87,6 +88,7 @@ describe("stored collection rows", () => {
       bracket: 3,
       description: "Goblins, many of them.",
       roles: ["Tokens", "Aggro"],
+      public: true,
       deleted: true,
     };
     expect(StoredPlace.parse(list)).toEqual(list);

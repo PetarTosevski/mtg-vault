@@ -126,22 +126,7 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
       const { id, name, forTrade, scheme } = place;
       binders.push({ id, name, forTrade, scheme });
     } else if (place.kind === "deck") {
-      const { id, name, format, deckKind, lines, proxies, face, tokens, bracket, deleted } = place;
-      const { description, roles } = place;
-      decks.push({
-        id,
-        name,
-        format,
-        deckKind,
-        lines,
-        proxies,
-        face,
-        tokens,
-        bracket,
-        description,
-        roles,
-        deleted,
-      });
+      decks.push(toDeck(place));
     } else if (place.kind === "wish") {
       const { id, oracleId, target, count, priority, minCondition, decks: wantedBy } = place;
       const { removed } = place;
@@ -163,7 +148,29 @@ async function load(ctx: MutationCtx, ownerId: Owner, need: Footprint): Promise<
   return collectionOf({ copies: copies.values(), binders, boxes, decks, wishes });
 }
 
-function toCopy(body: string): CopyState {
+/** A stored deck row as core's deck. */
+export function toDeck(place: Extract<StoredPlace, { kind: "deck" }>): DeckState {
+  const { id, name, format, deckKind, lines, proxies, face, tokens, bracket, deleted } = place;
+  const { description, roles, public: shared } = place;
+  return {
+    id,
+    name,
+    format,
+    deckKind,
+    lines,
+    proxies,
+    face,
+    tokens,
+    bracket,
+    description,
+    roles,
+    public: shared,
+    deleted,
+  };
+}
+
+/** A stored copy row's body as core's copy (rule 6: parsed like any other boundary input). */
+export function toCopy(body: string): CopyState {
   const { id, printingId, attributes, location, cameFrom, gone, receivedIn, details, marks } =
     StoredCopy.parse(JSON.parse(body));
   return { id, printingId, attributes, location, cameFrom, gone, receivedIn, details, marks };

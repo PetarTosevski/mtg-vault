@@ -25,5 +25,11 @@ async function signedIn(ctx: Pick<QueryCtx, "auth">): Promise<{ userId: Id<"user
 }
 
 export const userQuery = customQuery(query, customCtx(signedIn));
+/**
+ * For the few queries anyone may ask without an account: the card list's
+ * version, which is public data, and a deck its owner made public. Whatever a
+ * query built with it returns is seen by the whole internet.
+ */
+export const publicQuery = query;
 export const userMutation = customMutation(mutation, customCtx(signedIn));
 export const userAction = customAction(action, customCtx(signedIn));

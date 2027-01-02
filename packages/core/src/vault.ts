@@ -487,6 +487,17 @@ export class Vault {
   }
 
   /**
+   * Makes a deck public, for anyone with its link to see, or private again
+   * (decision mtg-i1y.119). Nothing is recorded when it already is.
+   */
+  shareDeck(deckId: DeckId, isPublic: boolean): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.decks.get(deckId)?.public === isPublic) return;
+      await this.#commit({ ...this.#envelope(), type: "deck.shared", deckId, public: isPublic });
+    });
+  }
+
+  /**
    * Changes a deck's format (tracer 8h, mtg-i1y.85). Cards in a slot the new
    * format lacks, such as the commander, move among the deck's cards.
    */

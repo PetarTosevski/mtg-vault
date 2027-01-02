@@ -104,6 +104,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     /** What its owner wrote about it, and what it does (decision mtg-i1y.119); rows written before have neither. */
     description: DeckDescription.default(""),
     roles: DeckRoles.default([]),
+    /** Anyone with its link can see it (decision mtg-i1y.119). */
+    public: z.boolean().default(false),
     /** The user deleted it (tracer 8e): the row stays, so its id is never used again. */
     deleted: z.boolean().default(false),
   }),

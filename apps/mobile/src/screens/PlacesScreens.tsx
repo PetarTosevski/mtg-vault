@@ -9,6 +9,7 @@ import { colors, fonts } from "../theme.ts";
 import { describeBought, describeWorth, useWorth } from "../use-worth.ts";
 import { useVault } from "../vault-context.tsx";
 import { DeckAbout } from "./decks/DeckAbout.tsx";
+import { DeckSharing } from "./decks/DeckSharing.tsx";
 import { DeckView } from "./decks/DeckView.tsx";
 import { FORMAT_NAMES } from "./decks/formats.ts";
 import { FIRST_LAYOUT } from "./decks/layouts.tsx";
@@ -106,8 +107,14 @@ export function DeckScreen() {
           name={`Goldfish ${deck.name}: play it alone`}
           onPress={() => router.push(`/deck/${deck.id}/goldfish`)}
         />
+        <Button
+          label="Spotlight"
+          name={`Spotlight on ${deck.name}: the deck as a poster`}
+          onPress={() => router.push(`/deck/${deck.id}/spotlight`)}
+        />
       </Row>
       <DeckAbout key={`about:${deck.id}`} deck={deck} />
+      <DeckSharing key={`sharing:${deck.id}`} deck={deck} />
       <DeckView
         key={deck.id}
         deck={deck}

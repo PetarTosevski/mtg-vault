@@ -1,0 +1,146 @@
+import { describe, expect, it } from "@jest/globals";
+import { Vault, VaultError, publicDeck } from "@mtg/core";
+import { fixturePrintings } from "@mtg/core/fakes";
+import type { PublicDeck } from "@mtg/protocol";
+import { screen, userEvent, within } from "@testing-library/react-native";
+import { publicDeckLink } from "../../site.ts";
+import { renderApp, testDeps, testServices } from "../../testing/render-app.tsx";
+import { sharedDeckId } from "./GuestDeck.tsx";
+
+const card = (name: string) => {
+  const printing = fixturePrintings.find((p) => p.name === name);
+  if (!printing) throw new Error(`no fixture ${name}`);
+  return printing;
+};
+const nm = { finish: "nonfoil", condition: "NM", language: "en" } as const;
+
+/** Krenko leads Sol Rings, a foil Counterspell and a Bolt in the sideboard. */
+async function goblins(vault: Vault) {
+  const deckId = await vault.createDeck("Goblins", "commander");
+  const main = { kind: "deck", deckId, part: "main" } as const;
+  await vault.addCopy({
+    printingId: card("Krenko, Mob Boss").id,
+    attributes: nm,
+    to: { ...main, part: "commander" },
+  });
+  for (let n = 0; n < 3; n++)
+    await vault.addCopy({ printingId: card("Sol Ring").id, attributes: nm, to: main });
+  await vault.addCopy({
+    printingId: card("Counterspell").id,
+    attributes: { ...nm, finish: "foil" },
+    to: main,
+  });
+  await vault.addCopy({
+    printingId: card("Lightning Bolt").id,
+    attributes: nm,
+    to: { ...main, part: "side" },
+  });
+  await vault.describeDeck(deckId, "Many goblins, then more.", ["Tokens", "Aggro"]);
+  return deckId;
+}
+
+describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
+  it("knows a public deck's link from any other address", () => {
+    expect(sharedDeckId("/d/abc-123")).toBe("abc-123");
+    expect(sharedDeckId("/d/abc-123/")).toBe("abc-123");
+    expect(sharedDeckId("/deck/abc-123")).toBeNull();
+    expect(sharedDeckId("/d/")).toBeNull();
+    expect(publicDeckLink("abc")).toBe("https://vault.dualityheart.com/d/abc");
+  });
+
+  it("is private until its owner makes it public in two steps, then shows its link", async () => {
+    const { store } = await renderApp({
+      at: "/",
+      seed: async (vault) => void (await goblins(vault)),
+    });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: /Goblins/ }));
+    expect(await screen.findByText("Private: only you see this deck.")).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", { name: "Make Goblins public, after a look at what that shows" }),
+    );
+    expect(screen.getByText(/^Anyone with the link sees its name/)).toBeOnTheScreen();
+    expect((await store.readAll()).some((event) => event.type === "deck.shared")).toBe(false);
+    await user.press(screen.getByRole("button", { name: "Make Goblins public" }));
+    const link = await screen.findByLabelText("Link to the public deck");
+    expect(link).toHaveTextContent(/^https:\/\/vault\.dualityheart\.com\/d\/.+/);
+    expect((await store.readAll()).at(-1)).toMatchObject({ type: "deck.shared", public: true });
+    await user.press(screen.getByRole("button", { name: "Make Goblins private" }));
+    expect(await screen.findByText("Private: only you see this deck.")).toBeOnTheScreen();
+    expect((await store.readAll()).at(-1)).toMatchObject({ type: "deck.shared", public: false });
+  });
+
+  it("puts the owner's deck on a poster: its leader, words, figures, highlights and price", async () => {
+    await renderApp({ at: "/", seed: async (vault) => void (await goblins(vault)) });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: /Goblins/ }));
+    await user.press(
+      await screen.findByRole("button", { name: "Spotlight on Goblins: the deck as a poster" }),
+    );
+    const poster = await screen.findByLabelText("Spotlight on Goblins");
+    expect(
+      await within(poster).findByRole("heading", { name: "Krenko, Mob Boss" }),
+    ).toBeOnTheScreen();
+    expect(within(poster).getByText("COMMANDER SPOTLIGHT")).toBeOnTheScreen();
+    expect(within(poster).getByText("Goblins · Commander")).toBeOnTheScreen();
+    expect(within(poster).getByText("Many goblins, then more.")).toBeOnTheScreen();
+    expect(within(poster).getByLabelText("Roles")).toHaveTextContent("TokensAggro");
+    expect(within(poster).getByLabelText("Colours")).toBeOnTheScreen();
+    expect(within(poster).getByText("Bracket 2 by its cards")).toBeOnTheScreen();
+    expect(within(poster).getByLabelText("Cards by type")).toHaveTextContent(
+      "1Creatures1Instants3Artifacts",
+    );
+    expect(within(poster).getByLabelText("What the cards do")).toHaveTextContent(
+      "0Game Changers3Ramp0Card draw1Interaction",
+    );
+    // The dearest by the market shown, the sideboard's Bolt and the leader left out.
+    expect(within(poster).getByLabelText("Card highlights")).toHaveTextContent(
+      /^(CounterspellSol Ring|Sol RingCounterspell)$/,
+    );
+    expect(
+      within(poster).getByText(/ on (Cardmarket|TCGplayer) · \d without a price$/),
+    ).toBeOnTheScreen();
+    // Every card below it, with what is kept beside the deck.
+    expect(screen.getByLabelText("Commander")).toHaveTextContent(/1 Krenko, Mob Boss · FDN #204/);
+    expect(screen.getByLabelText("Artifacts")).toHaveTextContent(/3 Sol Ring · CMM #410/);
+    expect(screen.getByLabelText("Instants")).toHaveTextContent(/1 Counterspell · MH2 #267 · foil/);
+    expect(screen.getByLabelText("Maybe")).toHaveTextContent(/1 Lightning Bolt/);
+  });
+
+  it("shows someone else's public deck by its link, and says when there is none", async () => {
+    // Another collection's deck, as the server would send it.
+    const theirs = testDeps();
+    const other = await Vault.open(theirs);
+    const deckId = await goblins(other);
+    const sent: PublicDeck = publicDeck(other.decks()[0]!, other.copies());
+
+    const deps = testDeps();
+    const loadShared = (id: string) =>
+      id === deckId
+        ? Promise.resolve(sent)
+        : Promise.reject(new VaultError("PUBLIC_DECK_NOT_FOUND"));
+    await renderApp({
+      at: `/d/${deckId}`,
+      deps,
+      services: Promise.resolve(testServices(deps, { loadShared })),
+    });
+    expect(await screen.findByRole("heading", { name: "Krenko, Mob Boss" })).toBeOnTheScreen();
+    expect(screen.getByText("Public deck · Commander")).toBeOnTheScreen();
+    expect(await screen.findByLabelText("Artifacts")).toHaveTextContent(/3 Sol Ring/);
+    // Looking at it adds nothing to the viewer's own collection.
+    expect(await deps.store.readAll()).toHaveLength(0);
+  });
+
+  it("says so when a link leads to no public deck", async () => {
+    const deps = testDeps();
+    const loadShared = () => Promise.reject(new VaultError("PUBLIC_DECK_NOT_FOUND"));
+    await renderApp({
+      at: "/d/nothing-here",
+      deps,
+      services: Promise.resolve(testServices(deps, { loadShared })),
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^There is no public deck at this link/,
+    );
+  });
+});

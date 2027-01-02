@@ -85,7 +85,7 @@ const ROLE_NAMES: Readonly<Record<DeckRole, string>> = {
 /** What a card is in the deck for: "Ramp", "Interaction". */
 export const roleName = (rules: CardRules | undefined) => ROLE_NAMES[roleOf(rules)];
 
-const TYPE_NAMES: Readonly<Record<TypeGroup, string>> = {
+export const TYPE_NAMES: Readonly<Record<TypeGroup, string>> = {
   creature: "Creatures",
   planeswalker: "Planeswalkers",
   battle: "Battles",

@@ -260,6 +260,19 @@ export const DeckRolesSet = z.strictObject({
 export type DeckRolesSet = z.infer<typeof DeckRolesSet>;
 
 /**
+ * The user made a deck public, or private again (decision mtg-i1y.119). A
+ * public deck can be seen by anyone who has its link: its name, description,
+ * roles and cards, never where the copies came from or what they cost.
+ */
+export const DeckShared = z.strictObject({
+  ...envelope,
+  type: z.literal("deck.shared"),
+  deckId: DeckId,
+  public: z.boolean(),
+});
+export type DeckShared = z.infer<typeof DeckShared>;
+
+/**
  * The deck's format changed (tracer 8h, mtg-i1y.85). Copies in a slot the new
  * format lacks are moved out first; a list deck's lines in such a slot become
  * lines of its cards with this event.
@@ -529,6 +542,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   DeckBracketTargeted,
   DeckDescribed,
   DeckRolesSet,
+  DeckShared,
   DeckFormatChanged,
   DeckDeleted,
   CopyMoved,
