@@ -40,6 +40,7 @@ import { FORMAT_NAMES, deckCounter, hasSlots, sideOf, slotName } from "./formats
 import { DeckCards, LayoutPicker } from "./layouts.tsx";
 import { MissingCard } from "./MissingCard.tsx";
 import { ProxyCard, ProxyWarning, proxyKey } from "./Proxies.tsx";
+import { NotOwnedCost } from "./NotOwnedCost.tsx";
 import { PullList } from "./PullList.tsx";
 import { SideCards } from "./SideCards.tsx";
 import { Signs } from "./signs.tsx";
@@ -397,6 +398,7 @@ export function ListDeckView(props: DeckBodyProps) {
                 />
               </Row>
             ) : null}
+            <NotOwnedCost cards={notOwned(pulls)} />
             {toWish.length > 0 ? (
               <Row>
                 <Button

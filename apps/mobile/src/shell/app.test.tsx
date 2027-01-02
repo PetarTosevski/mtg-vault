@@ -255,8 +255,14 @@ describe("the app", () => {
     expect(await screen.findByText("$1200.00")).toBeOnTheScreen();
     await user.press(screen.getByRole("button", { name: "More printings of Lightning Bolt" }));
     const list = await screen.findByLabelText("Printings of Lightning Bolt");
-    expect(list).toHaveTextContent(/M10 · #146 · 2009\$0\.95/);
+    expect(list).toHaveTextContent(/M10 · #146 · 2009 · cheapest\$0\.95/);
     expect(list).toHaveTextContent(/LEA · #161 · 1993 · default\$1200\.00/);
+    const cheapFirst = screen.getByRole("button", {
+      name: "List the printings of Lightning Bolt cheapest first",
+    });
+    await user.press(cheapFirst);
+    expect(cheapFirst).toBeSelected();
+    expect(list).toHaveTextContent(/^M10.*LEA/);
   });
 
   it("shows Cardmarket prices in Europe; foil only without a non-foil price, and nothing without one", async () => {

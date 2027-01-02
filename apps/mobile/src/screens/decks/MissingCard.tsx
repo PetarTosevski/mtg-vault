@@ -7,6 +7,7 @@ import { colors, fonts } from "../../theme.ts";
 import { Button, Muted } from "../places/ui.tsx";
 import { CopyMenu, describeCopy, useWhere } from "./CopyMenu.tsx";
 import { slotName } from "./formats.ts";
+import { CheapestNote } from "./NotOwnedCost.tsx";
 import { Signs } from "./signs.tsx";
 
 /**
@@ -44,7 +45,12 @@ export function MissingCard(props: {
           <Text style={styles.missingText}>{`○ ${what}`}</Text>
           {props.wished ? <Text style={styles.wished}>★ Wishlisted</Text> : null}
           <Signs signs={props.signs} format={deck.format} />
-          {!picked && options.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
+          {!picked && options.length === 0 ? (
+            <>
+              <Muted>You have no other copy of it.</Muted>
+              <CheapestNote oracleId={line.oracleId} />
+            </>
+          ) : null}
         </View>
       </View>
       {stacksOf(picked ? picks : options).map(({ key, first, count }) => (

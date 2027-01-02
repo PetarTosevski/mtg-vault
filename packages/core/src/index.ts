@@ -103,7 +103,9 @@ export {
 export {
   BULK_LINE,
   aboveBulkLine,
+  cheapestPrinting,
   copyPrice,
+  costToBuy,
   pricePoints,
   priceSourceFor,
   shownPrice,

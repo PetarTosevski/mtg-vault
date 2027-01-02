@@ -4,7 +4,9 @@ import { MemoryPriceHistory, fixturePrintings } from "./fakes/index.ts";
 import {
   BULK_LINE,
   aboveBulkLine,
+  cheapestPrinting,
   copyPrice,
+  costToBuy,
   pricePoints,
   priceSourceFor,
   shownPrice,
@@ -26,6 +28,48 @@ describe("priceSourceFor", () => {
     expect(priceSourceFor("JP")).toBe("tcgplayer");
     expect(priceSourceFor("419")).toBe("tcgplayer");
     expect(priceSourceFor(null)).toBe("tcgplayer");
+  });
+});
+
+describe("cheapestPrinting and costToBuy (decision mtg-i1y.118)", () => {
+  const dear = { ...sol, id: krenko.id, prices: [{ ...sol.prices![0]!, amount: 900 }] };
+  const foilCheaper = {
+    ...sol,
+    id: counterspell.id,
+    prices: (sol.prices ?? []).map((price) =>
+      price.source === "cardmarket" && price.finish === "foil" ? { ...price, amount: 40 } : price,
+    ),
+  };
+
+  it("finds the printing that costs least at the market, in whichever finish is cheapest", () => {
+    expect(cheapestPrinting([dear, sol], "cardmarket")).toMatchObject({
+      printing: { id: sol.id },
+      price: { amount: 150, finish: "nonfoil" },
+    });
+    expect(cheapestPrinting([sol, foilCheaper], "cardmarket")).toMatchObject({
+      printing: { id: counterspell.id },
+      price: { amount: 40, finish: "foil" },
+    });
+    // Of equals, the first; and another market has its own cheapest.
+    expect(cheapestPrinting([sol, { ...sol, id: krenko.id }], "tcgplayer")?.printing.id).toBe(
+      sol.id,
+    );
+    expect(cheapestPrinting([krenko], "cardmarket")).toBeUndefined();
+    expect(cheapestPrinting([], "cardmarket")).toBeUndefined();
+  });
+
+  it("adds up what cards would cost at their cheapest, counting those without a price apart", () => {
+    expect(
+      costToBuy(
+        [
+          { printings: [dear, sol], count: 2 },
+          { printings: [krenko], count: 3 },
+          { printings: [foilCheaper], count: 1 },
+        ],
+        "cardmarket",
+      ),
+    ).toEqual({ amount: 340, currency: "EUR", unpriced: 3 });
+    expect(costToBuy([], "tcgplayer")).toEqual({ amount: 0, currency: "USD", unpriced: 0 });
   });
 });
 

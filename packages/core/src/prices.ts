@@ -37,6 +37,39 @@ export function shownPrice(printing: CardPrinting, source: PriceMarket): PriceSn
   return undefined;
 }
 
+/**
+ * The printing of a card that costs least at `source`, in whichever finish is
+ * cheapest there (decision mtg-i1y.118); of equals, the first given. Undefined
+ * when no printing has a price.
+ */
+export function cheapestPrinting(
+  printings: readonly CardPrinting[],
+  source: PriceMarket,
+): { readonly printing: CardPrinting; readonly price: PriceSnapshot } | undefined {
+  let best: { printing: CardPrinting; price: PriceSnapshot } | undefined;
+  for (const printing of printings)
+    for (const price of printing.prices ?? [])
+      if (price.source === source && (!best || price.amount < best.price.amount))
+        best = { printing, price };
+  return best;
+}
+
+/** What cards not owned would cost at `source`, each at its cheapest printing; those without a price are counted apart. */
+export function costToBuy(
+  cards: readonly { readonly printings: readonly CardPrinting[]; readonly count: number }[],
+  source: PriceMarket,
+): { readonly amount: number; readonly currency: string; readonly unpriced: number } {
+  const currency = PRICE_COLUMNS.find((column) => column.source === source)?.currency ?? "EUR";
+  let amount = 0;
+  let unpriced = 0;
+  for (const { printings, count } of cards) {
+    const cheapest = cheapestPrinting(printings, source);
+    if (cheapest) amount += cheapest.price.amount * count;
+    else unpriced += count;
+  }
+  return { amount, currency, unpriced };
+}
+
 /** What a price became on a day (rule 10: minor units and a currency). */
 export interface PricePoint {
   /** The source's own date, YYYY-MM-DD. */

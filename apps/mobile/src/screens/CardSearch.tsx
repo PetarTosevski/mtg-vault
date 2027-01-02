@@ -1,4 +1,4 @@
-import { isVaultError, readCardQuery, shownPrice } from "@mtg/core";
+import { cheapestPrinting, isVaultError, readCardQuery, shownPrice } from "@mtg/core";
 import type { CardCatalog, CatalogStatus } from "@mtg/core";
 import type {
   CardPrinting,
@@ -66,6 +66,8 @@ export function CardSearch(props: {
   const [results, setResults] = useState<CardPrinting[]>([]);
   const [unread, setUnread] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<{ card: OracleId; printings: CardPrinting[] } | null>(null);
+  /** The printings listed cheapest first, instead of newest first (decision mtg-i1y.118). */
+  const [cheapFirst, setCheapFirst] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   /** The card just added to Unfiled, while it is offered the places that fit it (tracer F3). */
@@ -213,20 +215,33 @@ export function CardSearch(props: {
                 onPress={() => void add(card)}
               />
             </View>
+            {expanded && open.printings.length > 1 ? (
+              <Row>
+                <Button
+                  label="Cheapest first"
+                  name={`List the printings of ${card.name} cheapest first`}
+                  selected={cheapFirst}
+                  onPress={() => setCheapFirst(!cheapFirst)}
+                />
+              </Row>
+            ) : null}
             {expanded ? (
               <View
                 role="list"
                 accessibilityLabel={`Printings of ${card.name}`}
                 style={styles.printings}
               >
-                {open.printings.map((printing) => (
+                {(cheapFirst ? byPrice(open.printings, source) : open.printings).map((printing) => (
                   <View key={printing.id} role="listitem" style={styles.row}>
                     <CardImage id={printing.id} />
                     <Text style={[styles.rowText, styles.muted]}>
                       {`${edition(printing)} · ${printing.releasedAt.slice(0, 4)}`}
                       {printing.id === card.id ? " · default" : ""}
+                      {printing.id === cheapestPrinting(open.printings, source)?.printing.id
+                        ? " · cheapest"
+                        : ""}
                     </Text>
-                    <Price printing={printing} source={source} />
+                    <Price printing={printing} source={source} lowest={cheapFirst} />
                     <Button
                       label="Add"
                       name={`Add ${printing.name} (${printing.set.toUpperCase()} ${printing.collectorNumber}) to ${target}`}
@@ -288,10 +303,14 @@ const edition = (p: CardPrinting) => `${p.set.toUpperCase()} · #${p.collectorNu
 
 /**
  * A printing's price: non-foil, else foil or etched, which it then says
- * ("$12.50 foil"). Nothing when the source has no price (never 0).
+ * ("$12.50 foil"); with `lowest`, its cheapest finish. Nothing when the
+ * source has no price (never 0).
  */
-function Price({ printing, source }: { printing: CardPrinting; source: PriceMarket }) {
-  const price = shownPrice(printing, source);
+function Price(props: { printing: CardPrinting; source: PriceMarket; lowest?: boolean }) {
+  const { printing, source } = props;
+  const price = props.lowest
+    ? cheapestPrinting([printing], source)?.price
+    : shownPrice(printing, source);
   if (!price) return null;
   const finish = price.finish === "nonfoil" ? "" : ` ${price.finish}`;
   return <Text style={styles.price}>{`${formatMoney(price)}${finish}`}</Text>;
@@ -342,3 +361,10 @@ const styles = StyleSheet.create({
   unread: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
   error: { fontFamily: fonts.body, color: colors.danger, fontSize: 13 },
 });
+
+/** Printings from the cheapest at the source (in any finish) to the dearest; those without a price last. */
+function byPrice(printings: readonly CardPrinting[], source: PriceMarket): CardPrinting[] {
+  const cost = (printing: CardPrinting) =>
+    cheapestPrinting([printing], source)?.price.amount ?? Number.POSITIVE_INFINITY;
+  return [...printings].sort((a, b) => cost(a) - cost(b));
+}
