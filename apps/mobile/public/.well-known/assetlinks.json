@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dualityheart.blacklotus",
+      "sha256_cert_fingerprints": [
+        "4B:90:EF:3A:96:28:5D:DB:2F:01:41:3E:13:B1:08:88:6A:F1:1E:EE:52:35:71:F2:52:A4:29:E3:D0:8C:93:19"
+      ]
+    }
+  }
+]
