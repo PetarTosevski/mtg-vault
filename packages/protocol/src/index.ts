@@ -70,6 +70,7 @@ export {
   BinderCreated,
   BinderMarked,
   BinderSchemeSet,
+  BinderShared,
   BoxCreated,
   BoxSchemeSet,
   PriceSourceChosen,
@@ -169,3 +170,9 @@ export {
   PublicDeckCard,
 } from "./public-deck.ts";
 export { Username } from "./username.ts";
+export {
+  MAX_PUBLIC_BINDER_CARDS,
+  PUBLIC_BINDER_VERSION,
+  PublicBinder,
+  PublicBinderCard,
+} from "./public-binder.ts";

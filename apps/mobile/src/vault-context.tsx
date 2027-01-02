@@ -22,7 +22,7 @@ interface VaultContextValue {
   loadDeck: LoadDeck;
   /** Loads the preconstructed products there are. */
   loadPrecons: LoadPrecons;
-  /** Loads a deck its owner made public. */
+  /** Loads a deck or binder its owner made public. */
   loadShared: LoadShared;
   /** The goldfish games kept on this device. */
   games: GameStore;

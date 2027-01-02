@@ -1012,6 +1012,22 @@ export class Vault {
     });
   }
 
+  /**
+   * Makes a binder public, for anyone with its link to see, or private again
+   * (decision mtg-i1y.122). Nothing is recorded when it already is.
+   */
+  shareBinder(binderId: BinderId, isPublic: boolean): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#state.binders.get(binderId)?.public === isPublic) return;
+      await this.#commit({
+        ...this.#envelope(),
+        type: "binder.shared",
+        binderId,
+        public: isPublic,
+      });
+    });
+  }
+
   /** Every copy lent to someone. */
   lentOut(): CopyState[] {
     return this.copies().filter(({ marks }) => marks.lent !== null);

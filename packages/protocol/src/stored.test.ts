@@ -62,7 +62,12 @@ describe("stored collection rows", () => {
     expect(() => StoredPlace.parse({ ...box, scheme: { kind: "rarity" } })).toThrow();
     const binder = { schemaVersion: 1, kind: "binder", id: box.id, name: "Rares" };
     // A row written before trade binders and schemes reads as an ordinary binder with no scheme.
-    expect(StoredPlace.parse(binder)).toEqual({ ...binder, forTrade: false, scheme: null });
+    expect(StoredPlace.parse(binder)).toEqual({
+      ...binder,
+      forTrade: false,
+      scheme: null,
+      public: false,
+    });
     const deck = { schemaVersion: 1, kind: "deck", id: box.id, name: "Azula", format: "modern" };
     // A deck row written before list decks (tracer 8c) is a built deck with no lines.
     expect(StoredPlace.parse(deck)).toEqual({

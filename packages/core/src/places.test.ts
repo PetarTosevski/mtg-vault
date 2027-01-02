@@ -43,7 +43,9 @@ describe("binders and boxes", () => {
     const { vault } = await setup();
     const binder = await vault.createBinder("Rares");
     const box = await vault.createBox("Bulk", COLOUR_SECTIONS);
-    expect(vault.binders()).toEqual([{ id: binder, name: "Rares", forTrade: false, scheme: null }]);
+    expect(vault.binders()).toEqual([
+      { id: binder, name: "Rares", forTrade: false, scheme: null, public: false },
+    ]);
     expect(vault.boxes()[0]?.sections.map((s) => s.name)).toEqual([
       "White",
       "Blue",

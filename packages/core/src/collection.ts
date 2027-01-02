@@ -71,6 +71,8 @@ export interface BinderState {
   readonly forTrade: boolean;
   /** What the binder is for; null without a scheme (tracer F1). */
   readonly scheme: PlaceScheme | null;
+  /** Anyone with its link can see it (decision mtg-i1y.122). */
+  readonly public: boolean;
 }
 
 export interface BoxState {
@@ -340,6 +342,7 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
           name: event.name,
           forTrade: false,
           scheme: null,
+          public: false,
         }),
         applied,
       };
@@ -352,6 +355,11 @@ export function applyEvent(state: CollectionState, event: VaultEvent): Collectio
       const binder = state.binders.get(event.binderId) ?? fail("PLACE_UNKNOWN");
       const schemed: BinderState = { ...binder, scheme: event.scheme };
       return { ...state, binders: copyOf(state.binders).set(binder.id, schemed), applied };
+    }
+    case "binder.shared": {
+      const binder = state.binders.get(event.binderId) ?? fail("PLACE_UNKNOWN");
+      const shared: BinderState = { ...binder, public: event.public };
+      return { ...state, binders: copyOf(state.binders).set(binder.id, shared), applied };
     }
     case "box.created":
       if (state.boxes.has(event.boxId)) fail("PLACE_ALREADY_EXISTS");

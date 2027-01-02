@@ -78,6 +78,8 @@ export const StoredPlace = z.discriminatedUnion("kind", [
     forTrade: z.boolean().default(false),
     /** What the binder is for (tracer F1); rows written before it have none. */
     scheme: PlaceScheme.nullable().default(null),
+    /** Anyone with its link can see it (decision mtg-i1y.122). */
+    public: z.boolean().default(false),
   }),
   z.strictObject({
     schemaVersion: z.literal(1),

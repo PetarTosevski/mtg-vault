@@ -531,6 +531,15 @@ export const BinderSchemeSet = z.strictObject({
 });
 export type BinderSchemeSet = z.infer<typeof BinderSchemeSet>;
 
+/** The user made a binder public, for anyone with its link to see, or private again (decision mtg-i1y.122). */
+export const BinderShared = z.strictObject({
+  ...envelope,
+  type: z.literal("binder.shared"),
+  binderId: BinderId,
+  public: z.boolean(),
+});
+export type BinderShared = z.infer<typeof BinderShared>;
+
 /** What a box is for, or null for a box without a scheme (tracer F2, mtg-i1y.103). */
 export const BoxSchemeSet = z.strictObject({
   ...envelope,
@@ -620,6 +629,7 @@ export const VaultEvent = z.discriminatedUnion("type", [
   CopyMarked,
   BinderMarked,
   BinderSchemeSet,
+  BinderShared,
   BoxSchemeSet,
   WishAdded,
   WishChanged,

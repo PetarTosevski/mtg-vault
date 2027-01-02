@@ -66,11 +66,14 @@ const PreconErrors = {
   PRECONS_NOT_LOADED: "The preconstructed products could not be loaded. Try again in a moment.",
 } as const satisfies Record<string, string>;
 
-/** A deck someone made public, opened by its link (decision mtg-i1y.119). */
+/** A deck or binder someone made public, opened by its link (decisions mtg-i1y.119, mtg-i1y.122). */
 const PublicDeckErrors = {
   PUBLIC_DECK_NOT_FOUND:
     "There is no public deck at this link. Its owner may have made it private.",
   PUBLIC_DECK_NOT_REACHED: "The deck could not be loaded. Check your connection and try again.",
+  PUBLIC_BINDER_NOT_FOUND:
+    "There is no public binder at this link. Its owner may have made it private.",
+  PUBLIC_BINDER_NOT_REACHED: "The binder could not be loaded. Check your connection and try again.",
 } as const satisfies Record<string, string>;
 
 /** Reading a card's recorded prices from the server (tracer PH1). */

@@ -18,6 +18,7 @@ import { Tick } from "./decks/Tick.tsx";
 import { DeckList, HolderList } from "./home/PlaceLists.tsx";
 import { NewPlace } from "./places/NewPlace.tsx";
 import { BinderPages } from "./places/BinderPages.tsx";
+import { BinderSharing } from "./places/BinderSharing.tsx";
 import { BoxView } from "./places/PlaceView.tsx";
 import { SchemeChoice, describeScheme } from "./places/SchemeChoice.tsx";
 import { Button, Heading, Muted, Row } from "./places/ui.tsx";
@@ -163,6 +164,7 @@ export function BinderScreen() {
         place={binder}
         onChange={(scheme) => void run((v) => v.setBinderScheme(binder.id, scheme))}
       />
+      <BinderSharing key={`sharing ${binder.id}`} binder={binder} />
       <BinderPages
         key={binder.id}
         vault={vault}

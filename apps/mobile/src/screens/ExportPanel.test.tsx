@@ -47,7 +47,10 @@ async function setup(status: CatalogStatus = { state: "ready", version: "fixture
     device: { pendingChanges: () => Promise.resolve(0), erase: () => Promise.resolve() },
     loadDeck: () => Promise.reject(new Error("not used")),
     loadPrecons: () => Promise.reject(new Error("not used")),
-    loadShared: () => Promise.reject(new Error("not used")),
+    loadShared: {
+      deck: () => Promise.reject(new Error("not used")),
+      binder: () => Promise.reject(new Error("not used")),
+    },
     games: gameStore(memoryLocalStore()),
     prices: new MemoryPriceHistory(),
     close: () => {},

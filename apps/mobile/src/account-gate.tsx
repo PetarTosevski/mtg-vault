@@ -12,7 +12,7 @@ import { AccountContext, type Account } from "./account-context.tsx";
 import { useSignInActions } from "./auth/sign-in-actions.ts";
 // No extension: Metro picks composition.web.ts for the web build.
 import { createAppServices } from "./composition";
-import { GuestDeck, sharedDeckId } from "./screens/shared/GuestDeck.tsx";
+import { GuestShared, sharedLink } from "./screens/shared/GuestShared.tsx";
 import { SignInScreen } from "./screens/SignInScreen.tsx";
 import { UsernameForm } from "./screens/UsernameForm.tsx";
 import { colors, fonts } from "./theme.ts";
@@ -37,13 +37,13 @@ export function AccountGate(props: {
   return <AccountVault key={me.id} accountId={me.id} username={me.username} {...props} />;
 }
 
-/** The sign-in screen; a public deck's link shows that deck instead (decision mtg-i1y.119). */
+/** The sign-in screen; a public deck's or binder's link shows that instead (decisions mtg-i1y.119, .122). */
 function SignedOut({ convex }: { convex: ConvexReactClient }) {
   const actions = useSignInActions();
   const router = useRouter();
-  const shared = sharedDeckId(usePathname());
+  const shared = sharedLink(usePathname());
   if (shared !== null)
-    return <GuestDeck deckId={shared} convex={convex} onEnter={() => router.replace("/")} />;
+    return <GuestShared link={shared} convex={convex} onEnter={() => router.replace("/")} />;
   return <SignInScreen actions={actions} />;
 }
 

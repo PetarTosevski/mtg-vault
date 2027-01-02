@@ -173,3 +173,4 @@ export {
 export { sameDestination } from "./destinations.ts";
 export { publicDeck, spotlightOf } from "./public-deck.ts";
 export type { ShownCard, Spotlight } from "./public-deck.ts";
+export { publicBinder } from "./public-binder.ts";

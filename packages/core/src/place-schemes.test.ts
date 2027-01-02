@@ -148,6 +148,7 @@ describe("placesFor (tracer F2)", () => {
     id: id(n) as BinderState["id"],
     name: `Binder ${n}`,
     forTrade: false,
+    public: false,
     scheme,
   });
   const box = (n: number, scheme: PlaceScheme | null, sections: string[] = []): BoxState => ({

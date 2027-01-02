@@ -99,6 +99,7 @@ export function copyHistory(
       case "binder.created":
       case "binder.marked":
       case "binder.scheme-set":
+      case "binder.shared":
       case "box.created":
       case "box.scheme-set":
       case "copy.edited":

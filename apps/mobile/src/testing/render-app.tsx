@@ -31,6 +31,7 @@ import {
 } from "../screens/PlacesScreens.tsx";
 import { GoldfishScreen } from "../screens/goldfish/GoldfishScreen.tsx";
 import { SharedDeckScreen, SpotlightScreen } from "../screens/shared/SharedDeckScreens.tsx";
+import { SharedBinderScreen } from "../screens/shared/SharedBinderScreen.tsx";
 import { ScanScreen } from "../screens/scan/ScanScreen.tsx";
 import { WishlistScreen } from "../screens/wishlist/WishlistScreen.tsx";
 import { ForSaleScreen, LentScreen, TradePileScreen } from "../screens/trade/MarkedScreens.tsx";
@@ -74,6 +75,7 @@ const routes = {
   "deck/[id]/goldfish": GoldfishScreen,
   "deck/[id]/spotlight": SpotlightScreen,
   "d/[id]": SharedDeckScreen,
+  "b/[id]": SharedBinderScreen,
   "binder/[id]": BinderScreen,
   "box/[id]": BoxScreen,
 };
@@ -102,7 +104,10 @@ export const testServices = (
       ? fetchDeck(source.address)
       : Promise.reject(new Error("no server in this test")),
   loadPrecons: () => Promise.reject(new Error("no server in this test")),
-  loadShared: () => Promise.reject(new Error("no server in this test")),
+  loadShared: {
+    deck: () => Promise.reject(new Error("no server in this test")),
+    binder: () => Promise.reject(new Error("no server in this test")),
+  },
   games: gameStore(memoryLocalStore()),
   prices: new MemoryPriceHistory(),
   close: () => {},

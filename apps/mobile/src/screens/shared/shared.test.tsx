@@ -1,11 +1,11 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { Vault, VaultError, publicDeck } from "@mtg/core";
+import { Vault, VaultError, publicBinder, publicDeck } from "@mtg/core";
 import { fixturePrintings } from "@mtg/core/fakes";
 import type { PublicDeck } from "@mtg/protocol";
 import { screen, userEvent, within } from "@testing-library/react-native";
-import { publicDeckLink } from "../../site.ts";
+import { publicBinderLink, publicDeckLink } from "../../site.ts";
 import { renderApp, testDeps, testServices } from "../../testing/render-app.tsx";
-import { sharedDeckId } from "./GuestDeck.tsx";
+import { sharedLink } from "./GuestShared.tsx";
 import { pictureName } from "./SharedDeck.tsx";
 
 const mockSavePicture = jest.fn<(view: unknown, name: string) => Promise<void>>();
@@ -46,13 +46,17 @@ async function goblins(vault: Vault) {
   return deckId;
 }
 
+const noShared = testServices(testDeps()).loadShared;
+
 describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
-  it("knows a public deck's link from any other address", () => {
-    expect(sharedDeckId("/d/abc-123")).toBe("abc-123");
-    expect(sharedDeckId("/d/abc-123/")).toBe("abc-123");
-    expect(sharedDeckId("/deck/abc-123")).toBeNull();
-    expect(sharedDeckId("/d/")).toBeNull();
+  it("knows a public link from any other address", () => {
+    expect(sharedLink("/d/abc-123")).toEqual({ kind: "deck", id: "abc-123" });
+    expect(sharedLink("/b/abc-123/")).toEqual({ kind: "binder", id: "abc-123" });
+    expect(sharedLink("/deck/abc-123")).toBeNull();
+    expect(sharedLink("/binder/abc-123")).toBeNull();
+    expect(sharedLink("/d/")).toBeNull();
     expect(publicDeckLink("abc")).toBe("https://vault.dualityheart.com/d/abc");
+    expect(publicBinderLink("abc")).toBe("https://vault.dualityheart.com/b/abc");
   });
 
   it("is private until its owner makes it public in two steps, then shows its link", async () => {
@@ -190,7 +194,9 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     await renderApp({
       at: `/d/${deckId}`,
       deps,
-      services: Promise.resolve(testServices(deps, { loadShared })),
+      services: Promise.resolve(
+        testServices(deps, { loadShared: { ...noShared, deck: loadShared } }),
+      ),
     });
     expect(await screen.findByRole("heading", { name: "Krenko, Mob Boss" })).toBeOnTheScreen();
     expect(screen.getByText("Public deck · Commander")).toBeOnTheScreen();
@@ -209,10 +215,111 @@ describe("public decks and their spotlight (decision mtg-i1y.119)", () => {
     await renderApp({
       at: "/d/nothing-here",
       deps,
-      services: Promise.resolve(testServices(deps, { loadShared })),
+      services: Promise.resolve(
+        testServices(deps, { loadShared: { ...noShared, deck: loadShared } }),
+      ),
     });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /^There is no public deck at this link/,
+    );
+  });
+});
+
+describe("public binders (decision mtg-i1y.122)", () => {
+  async function rares(vault: Vault) {
+    const binderId = await vault.createBinder("Rares");
+    const pocket = (page: number, column: number) =>
+      ({ kind: "binder", binderId, page, row: 1, column }) as const;
+    await vault.addCopy({
+      printingId: card("Sol Ring").id,
+      attributes: { finish: "nonfoil", condition: "LP", language: "de" },
+      to: pocket(1, 2),
+    });
+    await vault.addCopy({
+      printingId: card("Counterspell").id,
+      attributes: { ...nm, finish: "foil" },
+      to: pocket(4, 1),
+    });
+    return binderId;
+  }
+
+  it("is private until its owner makes it public in two steps, then shows its link", async () => {
+    const { store } = await renderApp({
+      at: "/binders",
+      seed: async (vault) => void (await rares(vault)),
+    });
+    const user = userEvent.setup();
+    const [open] = await screen.findAllByRole("link", { name: "Open binder Rares" });
+    await user.press(open!);
+    expect(await screen.findByText("Private: only you see this binder.")).toBeOnTheScreen();
+    await user.press(
+      screen.getByRole("button", { name: "Make Rares public, after a look at what that shows" }),
+    );
+    expect(screen.getByText(/^Anyone with the link sees its name, its pages/)).toBeOnTheScreen();
+    expect((await store.readAll()).some((event) => event.type === "binder.shared")).toBe(false);
+    await user.press(screen.getByRole("button", { name: "Make Rares public" }));
+    expect(await screen.findByLabelText("Link to the public binder")).toHaveTextContent(
+      /^https:\/\/vault\.dualityheart\.com\/b\/.+/,
+    );
+    await user.press(screen.getByRole("button", { name: "Hide the link and QR code of Rares" }));
+    expect(screen.queryByLabelText("Link to the public binder")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Show the link and QR code of Rares" }));
+    expect(screen.getByLabelText("QR code of the link to Rares")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Make Rares private" }));
+    expect(await screen.findByText("Private: only you see this binder.")).toBeOnTheScreen();
+    expect((await store.readAll()).at(-1)).toMatchObject({ type: "binder.shared", public: false });
+  });
+
+  it("shows someone else's binder page by page and as a list, with condition, language and price", async () => {
+    const other = await Vault.open(testDeps());
+    const binderId = await rares(other);
+    const sent = publicBinder(other.binders()[0]!, other.copies(), "Azula_99");
+    const deps = testDeps();
+    await renderApp({
+      at: `/b/${binderId}`,
+      deps,
+      services: Promise.resolve(
+        testServices(deps, {
+          loadShared: { ...noShared, binder: () => Promise.resolve(sent) },
+        }),
+      ),
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByRole("heading", { name: "Rares" })).toBeOnTheScreen();
+    expect(screen.getByText("by @Azula_99")).toBeOnTheScreen();
+    expect(screen.getByLabelText("QR code of the link to Rares")).toBeOnTheScreen();
+    // Only the pages that hold cards: 1, then 4.
+    expect(await screen.findByText("Page 1 · 1 of 2")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await user.press(screen.getByRole("button", { name: "Look at Sol Ring" }));
+    expect(screen.getByLabelText("Card looked at")).toHaveTextContent(
+      /^Sol RingCMM #410Non-foil · LP · German/,
+    );
+    await user.press(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Page 4 · 2 of 2")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Card looked at")).toBeNull();
+    expect(screen.getByRole("button", { name: "Look at Counterspell" })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "List" }));
+    const list = screen.getByLabelText("Cards in the binder");
+    expect(list).toHaveTextContent(/^Counterspell.*Foil · NM · English.*Sol Ring/);
+    await user.type(screen.getByLabelText("Find a card in this binder"), "sol");
+    expect(list).not.toHaveTextContent(/Counterspell/);
+    await user.type(screen.getByLabelText("Find a card in this binder"), "zzz");
+    expect(screen.getByText("No card here has that name.")).toBeOnTheScreen();
+    expect(await deps.store.readAll()).toHaveLength(0);
+  });
+
+  it("says so when a link leads to no public binder", async () => {
+    const deps = testDeps();
+    const binder = () => Promise.reject(new VaultError("PUBLIC_BINDER_NOT_FOUND"));
+    await renderApp({
+      at: "/b/nothing-here",
+      deps,
+      services: Promise.resolve(testServices(deps, { loadShared: { ...noShared, binder } })),
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^There is no public binder at this link/,
     );
   });
 });

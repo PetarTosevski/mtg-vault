@@ -7,9 +7,10 @@ import { publicDeckLink } from "../../site.ts";
 import { usePriceSource } from "../../use-worth.ts";
 import { useVault } from "../../vault-context.tsx";
 import { FORMAT_NAMES } from "../decks/formats.ts";
-import { ErrorText, Muted } from "../places/ui.tsx";
+import { Muted } from "../places/ui.tsx";
 import { SharedDeck } from "./SharedDeck.tsx";
-import { NO_DECK, useLoadedDeck } from "./use-loaded-deck.ts";
+import { NotShown } from "./NotShown.tsx";
+import { useLoaded } from "./use-loaded.ts";
 
 const HOME = { href: "/", name: "Back to the collection" } as const;
 
@@ -18,16 +19,12 @@ export function SharedDeckScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { catalog, catalogStatus, loadShared } = useVault();
   const source = usePriceSource();
-  const deck = useLoadedDeck(loadShared, id);
+  const deck = useLoaded(loadShared.deck, id);
   if (typeof deck === "string")
     return (
       <>
         <ScreenHeader title="Public deck" back={HOME} />
-        {deck === "loading" ? (
-          <Muted>{NO_DECK.loading}</Muted>
-        ) : (
-          <ErrorText>{NO_DECK[deck]}</ErrorText>
-        )}
+        <NotShown what="deck" why={deck} />
       </>
     );
   return (

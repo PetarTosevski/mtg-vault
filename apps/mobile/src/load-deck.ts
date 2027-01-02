@@ -1,6 +1,11 @@
 import type { DeckSource } from "@mtg/import-cards";
-import type { PublicDeck } from "@mtg/protocol";
-import { loadDeckThroughServer, loadPreconsThroughServer, loadPublicDeck } from "@mtg/sync-convex";
+import type { PublicBinder, PublicDeck } from "@mtg/protocol";
+import {
+  loadDeckThroughServer,
+  loadPreconsThroughServer,
+  loadPublicBinder,
+  loadPublicDeck,
+} from "@mtg/sync-convex";
 import type { ConvexReactClient } from "convex/react";
 import { fetchDeck } from "./fetch-deck.ts";
 
@@ -29,10 +34,13 @@ export function preconLoader(convex: ConvexReactClient): LoadPrecons {
   };
 }
 
-/** Loads a deck its owner made public, by its id; a VaultError says when there is none. */
-export type LoadShared = (deckId: string) => Promise<PublicDeck>;
+/** Loads what its owner made public, by its id; a VaultError says when there is none. */
+export interface LoadShared {
+  readonly deck: (deckId: string) => Promise<PublicDeck>;
+  readonly binder: (binderId: string) => Promise<PublicBinder>;
+}
 
-export const sharedLoader =
-  (convex: ConvexReactClient): LoadShared =>
-  (deckId) =>
-    loadPublicDeck(convex, deckId);
+export const sharedLoader = (convex: ConvexReactClient): LoadShared => ({
+  deck: (deckId) => loadPublicDeck(convex, deckId),
+  binder: (binderId) => loadPublicBinder(convex, binderId),
+});
