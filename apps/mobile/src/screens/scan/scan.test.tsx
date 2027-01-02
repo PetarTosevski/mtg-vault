@@ -1,9 +1,22 @@
-import { afterEach, describe, expect, it } from "@jest/globals";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { fixturePrintings } from "@mtg/core/fakes";
 import type { Vault } from "@mtg/core";
 import { act, screen, userEvent } from "@testing-library/react-native";
+import type * as React from "react";
 import { testCamera } from "../../testing/camera-stub.tsx";
 import { go, renderApp } from "../../testing/render-app.tsx";
+
+const mockAwake = new Set<string>();
+jest.mock("expo-keep-awake", () => {
+  const { useEffect } = jest.requireActual<typeof React>("react");
+  return {
+    useKeepAwake: (tag: string) =>
+      useEffect(() => {
+        mockAwake.add(tag);
+        return () => void mockAwake.delete(tag);
+      }, [tag]),
+  };
+});
 
 const BOLT_M10 = ["Lightning Bolt R", "Instant", "146/249 C", "M10 • EN Christopher Moeller"];
 const SOL = ["Sol Ring 1", "Artifact", "U 0410", "CMM • EN Mike Bierek"];
@@ -32,6 +45,20 @@ describe("scanning one card at a time", () => {
     await go(user, "Scan cards");
     expect(await screen.findByRole("heading", { name: "Scan cards" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Camera")).toBeOnTheScreen();
+  });
+
+  it("keeps the screen on while the camera is shown, and only then", async () => {
+    testCamera.allow("ask");
+    const user = userEvent.setup();
+    await renderApp({ at: "/scan", width: 390 });
+    const allow = await screen.findByRole("button", { name: "Allow the camera" });
+    expect(mockAwake.size).toBe(0);
+    await user.press(allow);
+    await screen.findByLabelText("Camera");
+    expect([...mockAwake]).toEqual(["scan"]);
+    await user.press(screen.getByRole("link", { name: "Back to adding cards" }));
+    await screen.findByRole("heading", { name: "Add cards" });
+    expect(mockAwake.size).toBe(0);
   });
 
   it("offers the printing read off the card, and adds it to Unfiled once confirmed", async () => {

@@ -1,3 +1,4 @@
+import { useKeepAwake } from "expo-keep-awake";
 import { useCallback, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { useCameraDevice, useCameraPermission } from "react-native-vision-camera";
@@ -26,11 +27,19 @@ function linesOf(read: ReadText): string[] {
     .map((line) => line.lineText);
 }
 
+/** Keeps the phone's screen on while it is mounted: a pile is scanned without touching it. */
+function KeepScreenOn() {
+  // Android may have put the app away already, which lets the screen sleep by itself.
+  useKeepAwake("scan", { suppressDeactivateWarnings: true });
+  return null;
+}
+
 /**
  * The phone's back camera, reading text on the device (decision mtg-i1y.49:
  * VisionCamera with ML Kit). Hands every reading's lines to `onLines` while
  * `active`. Asks for the camera only when the user presses the button, and
- * says where to allow it once the phone no longer asks.
+ * says where to allow it once the phone no longer asks. The screen stays on
+ * for as long as the camera is shown.
  */
 export function ScanCamera(props: { active: boolean; onLines: (lines: string[]) => void }) {
   const { onLines } = props;
@@ -59,6 +68,7 @@ export function ScanCamera(props: { active: boolean; onLines: (lines: string[]) 
   if (!device) return <Muted>This phone has no back camera to scan with.</Muted>;
   return (
     <>
+      <KeepScreenOn />
       <View style={styles.frame} accessibilityLabel="Camera" accessible>
         <Camera
           {...(!device.hasTorch ? FILL : light ? LIT : UNLIT)}

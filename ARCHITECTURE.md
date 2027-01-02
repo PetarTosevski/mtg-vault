@@ -275,6 +275,7 @@ Resend is called over plain `fetch`, so it needs no package. esbuild (bundles Co
 | expo-updates | 58.0.23 | Over-the-air JavaScript updates to installed builds (EAS Update, a service; free tier) |
 | react-native-view-shot | 6.1.1 | Draws the poster into a picture on phones (approved 2027-01-02) |
 | expo-sharing | 58.0.23 | The phone's share menu for that picture (approved 2027-01-02) |
+| expo-keep-awake | 58.0.4 | Keeps the phone's screen on while the scanning camera is shown; part of Expo already (approved 2027-01-02) |
 | html2canvas-pro | 2.6.8 | The same picture in the browser, loaded only when asked for (approved 2027-01-02) |
 | qrcode-generator | 2.0.4 | The QR code of a public deck's link, drawn with plain views (approved 2027-01-02) |
 | expo-dev-client | 58.0.23 | The development build, which loads code from a dev server |
