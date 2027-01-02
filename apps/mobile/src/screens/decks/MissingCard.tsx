@@ -24,6 +24,10 @@ export function MissingCard(props: {
   signs: readonly DeckSign[];
   /** On the wishlist for this deck (tracer W1). */
   wished: boolean;
+  /** How many of it are to buy: no loose copy fills them (decision mtg-i1y.118). */
+  toBuy: number;
+  /** How many decks use the card and how many copies the user owns; undefined while unknown. */
+  demand: { readonly decks: number; readonly owned: number } | undefined;
   onChoose: (copy: CopyState, instead: CopyState) => void;
   attempt: (work: (v: Vault) => Promise<void>) => Promise<void>;
 }) {
@@ -45,12 +49,13 @@ export function MissingCard(props: {
           <Text style={styles.missingText}>{`○ ${what}`}</Text>
           {props.wished ? <Text style={styles.wished}>★ Wishlisted</Text> : null}
           <Signs signs={props.signs} format={deck.format} />
-          {!picked && options.length === 0 ? (
-            <>
-              <Muted>You have no other copy of it.</Muted>
-              <CheapestNote oracleId={line.oracleId} />
-            </>
+          {!picked && options.length === 0 ? <Muted>You have no other copy of it.</Muted> : null}
+          {props.toBuy > 0 && props.demand && props.demand.owned > 0 ? (
+            <Text style={styles.short}>
+              {`⚠ You have ${props.demand.owned} ${props.demand.owned === 1 ? "copy" : "copies"}, and ${props.demand.decks} ${props.demand.decks === 1 ? "deck uses" : "decks use"} it: ${props.toBuy} to buy.`}
+            </Text>
           ) : null}
+          {props.toBuy > 0 ? <CheapestNote oracleId={line.oracleId} /> : null}
         </View>
       </View>
       {stacksOf(picked ? picks : options).map(({ key, first, count }) => (
@@ -103,6 +108,7 @@ const styles = StyleSheet.create({
   // Wide enough for "page 3, row 1, column 2": on a phone the buttons go below it instead.
   place: { flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 },
   name: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.text },
+  short: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.accent },
   wished: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.accent },
   missingText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
 });

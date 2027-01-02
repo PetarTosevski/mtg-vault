@@ -7,7 +7,9 @@ import {
   fillList,
   isGoodEnough,
   isVaultError,
+  cardDemand,
   notOwned,
+  toBuy,
   pullList,
   wishedPrinting,
 } from "./index.ts";
@@ -118,6 +120,19 @@ describe("the wishlist (tracer W1)", () => {
       { oracleId: boltLea!.oracleId, count: 2 },
       { oracleId: krenko!.oracleId, count: 1 },
     ]);
+    // To buy: the Sol Ring too, since Azula needs the one there is (decision mtg-i1y.118).
+    expect(toBuy(pulls)).toEqual([
+      { oracleId: sol!.oracleId, count: 1 },
+      { oracleId: boltLea!.oracleId, count: 2 },
+      { oracleId: krenko!.oracleId, count: 1 },
+    ]);
+    const gone = await vault.createDeck("Gone", "modern", "list");
+    await vault.listCard(gone, sol!.id);
+    await vault.deleteDeck(gone);
+    const demand = cardDemand(vault.decks(), vault.copies(), oracleOf);
+    expect(demand.get(sol!.oracleId)).toEqual({ decks: 2, owned: 1 });
+    expect(demand.get(boltLea!.oracleId)).toEqual({ decks: 1, owned: 1 });
+    expect(demand.get(krenko!.oracleId)).toEqual({ decks: 1, owned: 0 });
   });
 });
 

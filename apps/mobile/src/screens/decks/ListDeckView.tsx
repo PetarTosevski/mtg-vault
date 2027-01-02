@@ -5,7 +5,9 @@ import {
   choosePull,
   isVaultError,
   isWishedFor,
+  cardDemand,
   notOwned,
+  toBuy,
   pullList,
   slotsOf,
   proxiesPlayed,
@@ -224,6 +226,7 @@ export function ListDeckView(props: DeckBodyProps) {
       attempt={attempt}
     />
   );
+  const demand = cardDemand(vault.decks(), vault.copies(), list.oracleOf);
   const missingCard = (pull: PullLine) => (
     <MissingCard
       key={`${pull.line.part}:${pull.line.oracleId}`}
@@ -233,6 +236,8 @@ export function ListDeckView(props: DeckBodyProps) {
       printingOf={list.printingOf}
       signs={signsOf(missingKey(pull.line, 0))}
       wished={isWishedFor(wishes, pull.line.oracleId, deck.id)}
+      toBuy={pull.line.missing - pull.picks.length}
+      demand={demand.get(pull.line.oracleId)}
       onChoose={(copy, instead) => choose(pull, copy, instead)}
       attempt={attempt}
     />
@@ -398,7 +403,7 @@ export function ListDeckView(props: DeckBodyProps) {
                 />
               </Row>
             ) : null}
-            <NotOwnedCost cards={notOwned(pulls)} />
+            <NotOwnedCost cards={toBuy(pulls)} />
             {toWish.length > 0 ? (
               <Row>
                 <Button

@@ -159,7 +159,9 @@ export {
   byPriority,
   isGoodEnough,
   isWishedFor,
+  cardDemand,
   notOwned,
+  toBuy,
   wishedPrinting,
   type CardPrintings,
 } from "./wishes.ts";

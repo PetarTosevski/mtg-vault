@@ -46,7 +46,7 @@ describe("the wishlist (tracer W1)", () => {
     await openDeck(user, "Burn");
     // What they would cost, each at its cheapest printing (decision mtg-i1y.118).
     expect(
-      await screen.findByText(/^2 not owned: about \S+ at their cheapest printings \(/),
+      await screen.findByText(/^2 to buy: about \S+ at their cheapest printings \(/),
     ).toBeOnTheScreen();
     expect(screen.getByText(/^Cheapest: \S+ · M10 #146$/)).toBeOnTheScreen();
     await press(user, "Add 2 not owned to the wishlist");

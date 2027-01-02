@@ -5,10 +5,11 @@ import type {
   DeckId,
   OracleId,
   PriceMarket,
+  PrintingId,
   WishPriority,
   WishTarget,
 } from "@mtg/protocol";
-import type { WishState } from "./collection.ts";
+import type { CopyState, DeckState, WishState } from "./collection.ts";
 import type { PullLine } from "./pull-list.ts";
 import { shownPrice } from "./prices.ts";
 
@@ -84,6 +85,52 @@ export function notOwned(pulls: readonly PullLine[]): { oracleId: OracleId; coun
     if (count > 0) counts.set(line.oracleId, (counts.get(line.oracleId) ?? 0) + count);
   }
   return [...counts].map(([oracleId, count]) => ({ oracleId, count }));
+}
+
+/**
+ * A deck's cards to buy, and how many (decision mtg-i1y.118): those it misses
+ * that no loose copy can fill. A copy in another deck does not count: that
+ * deck needs it too.
+ */
+export function toBuy(pulls: readonly PullLine[]): { oracleId: OracleId; count: number }[] {
+  const counts = new Map<OracleId, number>();
+  for (const { line, picks } of pulls) {
+    const count = line.missing - picks.length;
+    if (count > 0) counts.set(line.oracleId, (counts.get(line.oracleId) ?? 0) + count);
+  }
+  return [...counts].map(([oracleId, count]) => ({ oracleId, count }));
+}
+
+/**
+ * For each card, how many of the user's decks use it (list it or hold a copy
+ * of it) and how many copies the user owns: to warn that one copy is wanted
+ * in three decks. `oracleOf` gives a printing's card.
+ */
+export function cardDemand(
+  decks: readonly Pick<DeckState, "id" | "lines" | "deleted">[],
+  copies: readonly CopyState[],
+  oracleOf: (printingId: PrintingId) => OracleId | undefined,
+): Map<OracleId, { decks: number; owned: number }> {
+  const using = new Map<OracleId, Set<DeckId>>();
+  const owned = new Map<OracleId, number>();
+  const use = (oracleId: OracleId, deckId: DeckId) =>
+    using.set(oracleId, (using.get(oracleId) ?? new Set<DeckId>()).add(deckId));
+  const live = new Set(decks.filter((deck) => !deck.deleted).map((deck) => deck.id));
+  for (const deck of decks)
+    if (live.has(deck.id)) for (const line of deck.lines) use(line.oracleId, deck.id);
+  for (const copy of copies) {
+    const oracleId = copy.gone ? undefined : oracleOf(copy.printingId);
+    if (oracleId === undefined) continue;
+    owned.set(oracleId, (owned.get(oracleId) ?? 0) + 1);
+    if (copy.location.kind === "deck" && live.has(copy.location.deckId))
+      use(oracleId, copy.location.deckId);
+  }
+  return new Map(
+    [...using].map(([oracleId, in_]) => [
+      oracleId,
+      { decks: in_.size, owned: owned.get(oracleId) ?? 0 },
+    ]),
+  );
 }
 
 /** Whether a card is on the wishlist for a deck. */

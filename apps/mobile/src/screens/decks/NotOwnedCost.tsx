@@ -6,8 +6,9 @@ import { MARKET_NAMES, usePriceSource } from "../../use-worth.ts";
 import { Muted } from "../places/ui.tsx";
 
 /**
- * What the cards of a deck the user does not own would cost (decision
- * mtg-i1y.118): each at its cheapest printing, by the market the app shows.
+ * What the cards a deck still has to buy would cost (decision mtg-i1y.118):
+ * those no loose copy fills, a copy in another deck not counting, each at its
+ * cheapest printing, by the market the app shows.
  */
 export function NotOwnedCost({
   cards,
@@ -30,8 +31,8 @@ export function NotOwnedCost({
   return (
     <Muted>
       {priced === 0
-        ? `${count} not owned: ${MARKET_NAMES[source]} has no price for ${count === 1 ? "it" : "them"}.`
-        : `${count} not owned: about ${formatMoney(cost)} at ${count === 1 ? "its" : "their"} cheapest printings (${MARKET_NAMES[source]}).${without}`}
+        ? `${count} to buy: ${MARKET_NAMES[source]} has no price for ${count === 1 ? "it" : "them"}.`
+        : `${count} to buy: about ${formatMoney(cost)} at ${count === 1 ? "its" : "their"} cheapest printings (${MARKET_NAMES[source]}).${without}`}
     </Muted>
   );
 }
